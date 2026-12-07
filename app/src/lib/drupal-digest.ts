@@ -2,11 +2,8 @@
  * Extracts Drupal project resources from Drupal Module Watch and the older
  * Module Discovery & Release Updates digest. Pure — no I/O.
  *
- * The email is HTML. It's flattened to one line per block, with links kept as
- * `[text](url)`, then read by its fixed labels: a module is the line just above
- * a "Status:" line; its link is the drupal.org/project URL on the "Link:" line;
- * its description is the line after "What does it do?". "Module of the Day"
- * marks one of them (starred), and is never a module of its own.
+ * Module Watch uses one heading per module card. The older digest uses labeled
+ * lines, with "Module of the Day" marking a module already in the list.
  */
 
 export type DigestModule = {
@@ -18,7 +15,15 @@ export type DigestModule = {
 };
 
 const PROJECT_URL = /https?:\/\/(?:www\.)?drupal\.org\/project\/([a-z0-9_]+)/i;
+const PROJECT_PAGE = /https?:\/\/(?:www\.)?drupal\.org\/project\/([a-z0-9_]+)\/?(?=$|[\s)\]?#])/i;
+const PROJECT_LABEL = /^(?:view on drupal\.org|drupal\.org project|project page)\b/i;
+const STANDALONE_LINK = /^(?:\[[^\]]*\]\(https?:\/\/[^)\s]+\)|https?:\/\/\S+)$/i;
 const LINK = /\[([^\]]*)\]\(([^)\s]+)\)/g;
+
+function decodeCodePoint(entity: string, value: string, radix: number) {
+  const code = Number.parseInt(value, radix);
+  return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+}
 
 function decodeEntities(text: string) {
   return text
@@ -30,8 +35,8 @@ function decodeEntities(text: string) {
     .replace(/&#39;|&apos;/g, "'")
     .replace(/&mdash;/g, "—")
     .replace(/&ndash;/g, "–")
-    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => String.fromCodePoint(parseInt(code, 16)));
+    .replace(/&#(\d+);/g, (entity, code: string) => decodeCodePoint(entity, code, 10))
+    .replace(/&#x([0-9a-f]+);/gi, (entity, code: string) => decodeCodePoint(entity, code, 16));
 }
 
 /** HTML → trimmed, non-empty lines; `<a href>` becomes `[text](href)`. */
@@ -51,12 +56,12 @@ export function htmlToLines(html: string): string[] {
 /** Drops the markdown link syntax, keeping the text. */
 const plain = (line: string) => line.replace(LINK, "$1").trim();
 
-function projectUrl(line: string): string | null {
+function projectUrl(line: string, pattern = PROJECT_URL): string | null {
   for (const match of line.matchAll(LINK)) {
-    const project = match[2].match(PROJECT_URL);
+    const project = match[2].match(pattern);
     if (project) return `https://www.drupal.org/project/${project[1].toLowerCase()}`;
   }
-  const bare = line.match(PROJECT_URL);
+  const bare = line.match(pattern);
   return bare ? `https://www.drupal.org/project/${bare[1].toLowerCase()}` : null;
 }
 
@@ -66,11 +71,17 @@ function parseModuleWatch(html: string): DigestModule[] {
 
   for (const [, heading, body] of cards) {
     const title = plain(htmlToLines(heading).join(" "))
-      .replace(/\s+[—–-]\s+v?\d+\.\d.*$/i, "")
+      .replace(/\s+[—–-]\s+v?\d+\.[\dx].*$/i, "")
       .replace(/\s+\((?:stable|alpha|beta|rc|release candidate)\)$/i, "");
     const lines = htmlToLines(body);
-    const linkIndex = lines.findIndex((line) => /^view on drupal\.org\b/i.test(plain(line)));
-    const url = linkIndex >= 0 ? projectUrl(lines[linkIndex]) : null;
+    // Digests use several labels and sometimes display the URL itself. Limit
+    // candidates to project pages within this card, so release notes don't win.
+    const projects = lines.map((line) => projectUrl(line, PROJECT_PAGE));
+    const labeledIndex = lines.findIndex((line, index) => projects[index] && PROJECT_LABEL.test(plain(line)));
+    const linkIndex = labeledIndex < 0
+      ? lines.findIndex((line, index) => projects[index] && STANDALONE_LINK.test(line))
+      : labeledIndex;
+    const url = projects[linkIndex];
     if (!title || !url || modules.has(url)) continue;
 
     const beforeLink = lines.slice(0, linkIndex);
@@ -78,8 +89,13 @@ function parseModuleWatch(html: string): DigestModule[] {
     const intro = releaseNotesIndex < 0 ? beforeLink : beforeLink.slice(0, releaseNotesIndex);
     const descriptionIndex = intro.findIndex((line) => /^what does it do\?/i.test(plain(line)));
     // When there's no description label, the body starts with the release metadata.
-    const description = plain(intro.slice(descriptionIndex < 0 ? 1 : descriptionIndex).join(" "))
+    const introduction = plain(intro.slice(descriptionIndex < 0 ? 1 : descriptionIndex).join(" "))
       .replace(/^what does it do\?\s*/i, "");
+    // Some issues put the project link above the description.
+    const fallback = lines.slice(linkIndex + 1)
+      .map((line) => line.replace(/^what does it do\?\s*/i, ""))
+      .find((line) => line && !line.startsWith("[") && !/^what['’]s new\?/i.test(line));
+    const description = introduction || plain(fallback ?? "");
     modules.set(url, { title, url, description, moduleOfTheDay: false });
   }
 

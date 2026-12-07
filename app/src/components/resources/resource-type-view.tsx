@@ -123,7 +123,7 @@ export function ResourceTypeView({
           <div className="min-w-0">
             <div aria-hidden="true" className="rs-type-list-heading text-2xs font-semibold tracking-[0.1em] text-text-subtle uppercase">
               <span className="col-span-2">Resource</span>
-              <span>Added</span>
+              <span>Date</span>
             </div>
             <ul aria-label={`${label} resources`} className="rs-rows">
               {shown.map((resource) => <ResourceRow key={resource.id} resource={resource} inTypeList onEdit={() => setComposer({ resource })} />)}

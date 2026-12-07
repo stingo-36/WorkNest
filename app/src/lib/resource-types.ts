@@ -33,6 +33,17 @@ export function resourceTypeKey(type: string) {
 /** The fields search looks at — a Prisma Resource or the client's ResourceItem. */
 type SearchableResource = { title: string; description: string; content: string; url: string | null; type: string; tags: string[] };
 
+type DatedResource = { source: string | null; sourceEmailDate: string | null; createdAt: string };
+
+export function resourceDate(resource: DatedResource) {
+  return resource.source === "gmail" ? resource.sourceEmailDate : resource.createdAt;
+}
+
+/** Use the displayed date, with undated imports below dated resources. */
+export function compareResourceDates(a: DatedResource, b: DatedResource) {
+  return (resourceDate(b) ?? "").localeCompare(resourceDate(a) ?? "") || b.createdAt.localeCompare(a.createdAt);
+}
+
 /** `/resources/<slug>`: the type's key, so "Website" and a custom "Websites" share one page. */
 export const typeSlug = (type: string) => encodeURIComponent(resourceTypeKey(type));
 

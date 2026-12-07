@@ -5,7 +5,7 @@
 > and `app/src/app/(auth)/auth-motion.css` (login / register). This file explains the system and the rules. If you change a token,
 > update the table here in the same change.
 >
-> Last synced with the codebase: **2026-11-28**
+> Last synced with the codebase: **2026-12-07**
 
 ---
 
@@ -188,7 +188,7 @@ components"); keep them distinct when adding to a page:
 | Favourites | `PageHead` → **underline tabs** (All · Important · Notes · Resources, `?show=`) → Important as a two-column section, then Notes and Resources side by side; items = disc + meta + big title |
 | Notes | layout "F": title + search + New note → **summary column** (notebook count, cover-colour bars, sections/pages/starred) + **bookshelf** of accent-coloured covers |
 | Note reader | **three-column docs** (contents · page · on this page at xl) |
-| Resources | Notes pattern (2026-11-17): `PageHead` (date, counts, `SearchPill`, `primaryPill`) → type rows (`.rt-tile` in a `.rt-tone-0…7` tone, name + `.rt-fresh` "N new", newest titles, items, added) beside a sticky preview (tone band, Gmail line, numbered `.rp-item`s with one-tap `.rs-act` Open / Copy + star, Add + Open) at xl (2026-11-20; lg before). **Search** shows `.rs-rows` of `.rs-row` (tile, title, `.rt-chip` type in its tone, site or `.rs-code-row`, actions; actions wrap under the text below md). A merge note (primary-subtle box, `role="note"`) sits under the type rows. **Type page:** back link → `.rt-banner` in the type tone with white `.rt-banner-add` → `.rt-import` Gmail line → `.rt-filter` pills + search → `.rs-cards` link cards (1/2/3 across; `.rs-card-new` ring + `.rs-new` for today's Gmail imports) or `.rs-terms` dark code cards. Drupal uses `.rs-rows` with an Added column and visible Open, star, edit and delete actions. On phones the date and actions sit below the resource text. New Gmail rows use `bg-primary-subtle` and the Gmail badge |
+| Resources | Notes pattern (2026-11-17): `PageHead` (date, counts, `SearchPill`, `primaryPill`) → type rows (`.rt-tile` in a `.rt-tone-0…7` tone, name + `.rt-fresh` "N new", newest titles, items, latest date) beside a sticky preview (tone band, Gmail line, numbered `.rp-item`s with one-tap `.rs-act` Open / Copy + star, Add + Open) at xl (2026-11-20; lg before). **Search** shows `.rs-rows` of `.rs-row` (tile, title, `.rt-chip` type in its tone, site or `.rs-code-row`, actions; actions wrap under the text below md). A merge note (primary-subtle box, `role="note"`) sits under the type rows. **Type page:** back link → `.rt-banner` in the type tone with white `.rt-banner-add` → `.rt-import` Gmail line → `.rt-filter` pills + search → `.rs-cards` link cards (1/2/3 across; `.rs-card-new` ring + `.rs-new` for today's Gmail imports) or `.rs-terms` dark code cards. Drupal uses `.rs-rows` with a Date column (Gmail source date or manual added date) and visible Open, star, edit and delete actions. On phones the date and actions sit below the resource text. New Gmail rows use `bg-primary-subtle` and the Gmail badge |
 | Profile | `.pf` scope: 17–19rem sticky left column (`.pf-id` deep-ocean identity card + `.pf-nav` grouped menu; chips under lg) → "Settings · group" title + `.pf-card` cards with `.pf-card-head` icon tile (`ListCard`, `SettingsRows`, Password) |
 | Achievements | totals strip → **centred rail, alternating cards** from lg |
 | Reports | **sprint card rail** → paper on a desk |

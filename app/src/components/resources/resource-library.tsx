@@ -11,13 +11,12 @@ import { PageHead, SearchPill, primaryPill } from "@/components/shell/page-head"
 import { mergeResourceTypes, undoMergeResourceTypes } from "@/actions/content";
 import { FormError } from "@/components/ui/field";
 import { toast } from "@/components/ui/toast";
-import { CODE_TYPES, GmailUndoButton, ResourceComposer, ResourceQuickActions, ResourceRow, isNewImport, safeHost, type ResourceItem } from "@/components/resources/resource-cards";
+import { CODE_TYPES, GmailUndoButton, ResourceComposer, ResourceDate, ResourceQuickActions, ResourceRow, isNewImport, safeHost, type ResourceItem } from "@/components/resources/resource-cards";
 import { TypeIcon, TypeIconsProvider, type TypeIconMap } from "@/components/resources/type-icon";
-import { matchesSearch, orderTypes, resourceTypeKey, typeMeta, typeSlug, typeTone } from "@/lib/resource-types";
+import { compareResourceDates, matchesSearch, orderTypes, resourceDate, resourceTypeKey, typeMeta, typeSlug, typeTone } from "@/lib/resource-types";
 
 export type { ResourceItem } from "@/components/resources/resource-cards";
 
-const dayLabel = (iso: string) => format(new Date(iso), "d MMM");
 const PREVIEW_ITEMS = 8;
 
 type TypeGroup = { type: string; items: ResourceItem[]; fresh: number };
@@ -32,7 +31,7 @@ const MERGE_HIDDEN_KEY = "worknest.resources.mergeHidden";
 /**
  * Resources as a library of types (2026-11-17, modelled on Notes; was a hero
  * with type chips and cards): one row per type — tone tile, name, its first
- * titles, count, last added — beside a preview of the picked type (≥ lg) with
+ * titles, count, latest date — beside a preview of the picked type (≥ lg) with
  * its items and an Open button. Below xl a row opens the type's page.
  * 2026-11-20: search lists the matching resources themselves; preview items
  * open / copy in one tap; a note offers to merge look-alike types.
@@ -73,13 +72,13 @@ export function ResourceLibrary({
     .map((type) => {
       const items = resources
         .filter((resource) => resourceTypeKey(resource.type) === resourceTypeKey(type))
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        .sort(compareResourceDates);
       return { type, items, fresh: items.filter(isNewImport).length };
     })
     .filter((group) => group.items.length > 0), [order, resources]);
   // Search lists the resources themselves, newest first, across every type.
   const results = useMemo(() => (query.trim()
-    ? resources.filter((resource) => matchesSearch(resource, query)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    ? resources.filter((resource) => matchesSearch(resource, query)).sort(compareResourceDates)
     : []), [resources, query]);
   const picked = groups.find((group) => resourceTypeKey(group.type) === pickedKey) ?? groups[0] ?? null;
 
@@ -146,7 +145,7 @@ export function ResourceLibrary({
           <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(20rem,1fr)]">
             <section aria-label="Resource types" className="min-w-0">
               <div className="hidden grid-cols-[minmax(0,1fr)_4.5rem_6rem_2.75rem] gap-3 border-b border-[var(--c-tk-rule)] px-3 pb-2.5 text-2xs font-semibold tracking-[0.1em] text-text-subtle uppercase md:grid">
-                <span>Type</span><span>Items</span><span>Added</span><span className="sr-only">Open</span>
+                <span>Type</span><span>Items</span><span>Latest date</span><span className="sr-only">Open</span>
               </div>
               <ul className="flex flex-col">
                 {groups.map((group) => (
@@ -191,6 +190,7 @@ export function ResourceLibrary({
 /** One type row. Below xl the name opens the type; from xl (room for the preview) a click previews it on the right. */
 function TypeRow({ group, href, picked, onPick }: { group: TypeGroup; href: string; picked: boolean; onPick: () => void }) {
   const label = typeMeta(group.type).plural;
+  const latestDate = resourceDate(group.items[0]);
   return (
     <li className={cn("relative grid grid-cols-[minmax(0,1fr)_2.75rem] items-center gap-3 border-b border-[var(--c-tk-rule)] px-3 py-3.5 transition-colors duration-150 md:grid-cols-[minmax(0,1fr)_4.5rem_6rem_2.75rem]", picked ? "xl:rounded-xl xl:bg-primary-subtle" : "hover:bg-surface/60")}>
       <div className="flex min-w-0 items-center gap-3">
@@ -210,7 +210,9 @@ function TypeRow({ group, href, picked, onPick }: { group: TypeGroup; href: stri
         </div>
       </div>
       <span className="hidden text-base text-text tabular-nums md:block">{group.items.length}</span>
-      <span className="hidden text-sm text-text-muted md:block">{dayLabel(group.items[0].createdAt)}</span>
+      <span className="hidden text-sm text-text-muted md:block">
+        {latestDate ? <ResourceDate date={latestDate} /> : "—"}
+      </span>
       <ChevronRight className="size-4 justify-self-end text-text-subtle" aria-hidden="true" />
     </li>
   );
@@ -224,6 +226,7 @@ function TypePreview({ group, href, gmail, onAdd }: { group: TypeGroup; href: st
   const label = typeMeta(group.type).plural;
   const count = `${group.items.length} ${group.items.length === 1 ? "item" : "items"}`;
   const isCode = CODE_TYPES.has(resourceTypeKey(group.type));
+  const latestDate = resourceDate(group.items[0]);
 
   return (
     <aside aria-label={`Preview: ${label}`} className="sticky top-[calc(var(--dock-clearance)+1.5rem)] hidden overflow-hidden rounded-[var(--radius-2xl)] border border-border bg-surface shadow-card xl:block">
@@ -260,7 +263,9 @@ function TypePreview({ group, href, gmail, onAdd }: { group: TypeGroup; href: st
         ))}
       </ol>
       <div className="flex items-center gap-2 border-t border-border px-6 py-4">
-        <span className="min-w-0 flex-1 text-sm text-text-muted">{count} · {dayLabel(group.items[0].createdAt)}</span>
+        <span className="min-w-0 flex-1 text-sm text-text-muted">
+          {count}{latestDate ? <> · <ResourceDate date={latestDate} /></> : null}
+        </span>
         <button type="button" onClick={onAdd} className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-border-strong bg-surface px-4 text-sm font-semibold text-text transition-colors duration-150 hover:bg-surface-2">
           <Plus className="size-4" aria-hidden="true" />Add
         </button>

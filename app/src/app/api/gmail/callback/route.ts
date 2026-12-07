@@ -1,11 +1,11 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 
 import { connectGmail, syncGmail } from "@/lib/gmail";
 import { getCurrentUser } from "@/lib/session";
 
 const STATE_COOKIE = "wn_gmail_state";
 
-/** Google sends the user back here after consent. Stores the connection, runs a first import. */
+/** Google sends the user back here after consent. Stores the connection and queues the first import. */
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.redirect(new URL("/login", request.url));
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
   } catch {
     return back("failed");
   }
-  // First import right away, so the Drupal type fills without waiting a day. A failure here is shown on the card.
-  await syncGmail(user.id).catch(() => undefined);
+  // Return to Settings before a first import scans the label's history.
+  after(() => syncGmail(user.id).catch(() => undefined));
   return back("connected");
 }

@@ -3,8 +3,8 @@
 import { ArrowUpRight, Check, Clipboard, Mail, Pencil, Star, Trash2 } from "lucide-react";
 import Autocomplete from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
-import { format, isToday, parseISO } from "date-fns";
-import { useEffect, useState, useTransition } from "react";
+import { isToday } from "date-fns";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { createResource, deleteResource, toggleResourceFavorite, updateResource } from "@/actions/content";
@@ -20,7 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { TypeIcon } from "@/components/resources/type-icon";
 import { MarkdownContent, MarkdownEditor } from "@/components/work-log/markdown-editor";
-import { guessResourceType, guessTitleFromUrl, isWebLink, resourceTypeKey, typeMeta, typeTone } from "@/lib/resource-types";
+import { guessResourceType, guessTitleFromUrl, isWebLink, resourceDate, resourceTypeKey, typeMeta, typeTone } from "@/lib/resource-types";
 
 /**
  * The pieces both Resources screens share (split out of resource-library.tsx on
@@ -39,6 +39,7 @@ export type ResourceItem = {
   favorite: boolean;
   /** "gmail" when Gmail import added it. */
   source: string | null;
+  sourceEmailDate: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -430,12 +431,13 @@ export function ResourceQuickActions({ resource, className }: { resource: Resour
 
 /**
  * Shared resource row with Copy / Open, star, edit and delete. The Drupal list
- * shows the added date in place of the search result's type chip.
+ * shows the email or added date in place of the search result's type chip.
  */
 export function ResourceRow({ resource, onEdit, inTypeList = false }: { resource: ResourceItem; onEdit: () => void; inTypeList?: boolean }) {
   const { remove, pending, dialog } = useRemove(resource);
   const code = CODE_TYPES.has(resourceTypeKey(resource.type)) ? resource.content : "";
   const newImport = inTypeList && isNewImport(resource);
+  const date = resourceDate(resource);
   return (
     <li className={cn("rs-row", inTypeList && "rs-type-row", newImport && "bg-primary-subtle")}>
       {code ? (
@@ -468,8 +470,17 @@ export function ResourceRow({ resource, onEdit, inTypeList = false }: { resource
       </div>
       {inTypeList ? (
         <p className="rs-row-added text-sm whitespace-nowrap text-text-muted">
-          <span className="md:sr-only">Added </span>
-          <time dateTime={resource.createdAt} suppressHydrationWarning>{format(parseISO(resource.createdAt), "d MMM yyyy")}</time>
+          {date ? (
+            <>
+              <span className="md:sr-only">{resource.source === "gmail" ? "Email date " : "Added "}</span>
+              <ResourceDate date={date} includeYear />
+            </>
+          ) : (
+            <>
+              <span aria-hidden="true">—</span>
+              <span className="sr-only">Email date unavailable</span>
+            </>
+          )}
         </p>
       ) : null}
       <span className="rs-row-actions flex items-center">
@@ -480,6 +491,20 @@ export function ResourceRow({ resource, onEdit, inTypeList = false }: { resource
       {dialog}
     </li>
   );
+}
+
+const subscribeToDate = () => () => {};
+
+export function ResourceDate({ date, includeYear = false }: { date: string; includeYear?: boolean }) {
+  // The server renders UTC. Once hydrated, use the browser's calendar date as Gmail does.
+  const hydrated = useSyncExternalStore(subscribeToDate, () => true, () => false);
+  const label = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: includeYear ? "numeric" : undefined,
+    timeZone: hydrated ? undefined : "UTC",
+  }).format(new Date(date));
+  return <time dateTime={date}>{label}</time>;
 }
 
 /** Markdown description as one plain line (links and images reduced to their text). */

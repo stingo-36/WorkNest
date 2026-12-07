@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { ResourceTypeView } from "@/components/resources/resource-type-view";
 import { listResources } from "@/lib/content";
 import { getGmailStatus, latestGmailImport, syncGmail } from "@/lib/gmail";
-import { orderTypes, resourceTypeKey, typeMeta } from "@/lib/resource-types";
+import { compareResourceDates, orderTypes, resourceTypeKey, typeMeta } from "@/lib/resource-types";
 import { requireUserId } from "@/lib/session";
 import { getOrderedList, getResourceTypeIcons, getSavedTags } from "@/lib/user-lists";
 
@@ -28,7 +28,12 @@ export default async function ResourceTypePage({ params, searchParams }: Props) 
     getSavedTags(userId, "ResourceTag"),
     getGmailStatus(userId),
   ]);
-  const items = all.map((resource) => ({ ...resource, createdAt: resource.createdAt.toISOString(), updatedAt: resource.updatedAt.toISOString() }));
+  const items = all.map((resource) => ({
+    ...resource,
+    createdAt: resource.createdAt.toISOString(),
+    updatedAt: resource.updatedAt.toISOString(),
+    sourceEmailDate: resource.sourceEmailDate?.toISOString() ?? null,
+  }));
   const type = orderTypes(typeList, items).find((candidate) => resourceTypeKey(candidate) === key);
   if (!type) notFound();
 
@@ -38,7 +43,7 @@ export default async function ResourceTypePage({ params, searchParams }: Props) 
   return (
     <ResourceTypeView
       type={type}
-      resources={items.filter((resource) => resourceTypeKey(resource.type) === key).sort((a, b) => b.createdAt.localeCompare(a.createdAt))}
+      resources={items.filter((resource) => resourceTypeKey(resource.type) === key).sort(compareResourceDates)}
       typeList={typeList}
       typeIcons={typeIcons}
       savedTags={savedTags}
