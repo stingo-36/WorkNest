@@ -4,7 +4,7 @@
 > changes scope, or is retired, update the matching section here (see
 > `AGENTS.md → Keeping the docs current`).
 >
-> Last synced with the codebase: **2026-11-28**
+> Last synced with the codebase: **2026-12-07**
 
 ---
 
@@ -58,7 +58,7 @@ placeholder page) · **Retired** (redirects).
 | Tickets | `/tickets` | Live · hidden when *Tickets* is off in Profile | Master-detail ticket manager — see §5.2. |
 | Tracker | `/tracker` | Live — **post-login landing page** | To-do · Follow-ups · Personal · Notes · Archived tabs (`?view=`), a plain header (2026-11-17: date · sprint day, greeting, three summary pills — overdue · follow-ups need you · people waiting on your reply — and underline tabs whose counts are only what needs you; search in the desktop top bar), Work to-dos as one white list card in two groups (**Needs you**: late, due today, then follow-ups that need you — first 6 + "Show N more", the just-added to-do always shown and highlighted, and a line when personal to-dos are due or late · **Coming up** by day, No date last) beside a **People** card (Waiting on you with Reply · You're waiting on with Nudge; both open the thread), Follow-ups laid out like Notes — a **New update** composer card (type dropdown — General / Waiting on / I told / They told me — title, optional rich first message, who/where, reminder or "said on" date, star) beside the follow-up list (Your turn · Nudge due · Waiting), rows open the entry dialog (2026-11-01); **Personal** is its own tab (2026-11-17; was an All / Work / Personal switch on To-do) showing sticky notes whose dialog has an Edit action and puts the content and timeline in one column — see §5.3. |
 | Notes | `/notes`, `/notes/new`, `/notes/[id]`, `/notes/[id]/edit` | Live | Notebooks: note → sections → pages — see §5.4. |
-| Resources | `/resources`, `/resources/<type>` | Live | Typed personal library, one page per type; the Drupal type can fill itself from a Gmail label — see §5.5. |
+| Resources | `/resources`, `/resources/<type>` | Live | Typed personal library, one page per type. Gmail imports use their source email dates — see §5.5. |
 | Favourites | `/favourites` | Live | Everything starred in one place — see §5.6. |
 | Ask | top bar button (≥1024) / tab bar item (phones); full-height side drawer on desktop | Live | Chat that answers questions about your own records, with numbered links to the sources, looks things up across your logs and Tracker, and proposes Tracker changes (add, done, reopen, reschedule, update) you confirm with one click — see §5.13. |
 | Quick log | full-screen dialog (sidebar button, phone tab bar +, Work Logs header) | Live | Paste rough text → AI draft → review → apply, for a work log, to-dos or follow-ups — see §5.10. |
@@ -442,8 +442,8 @@ date is when WorkNest should prompt the user to follow up again if nobody has re
   **Resources** with today's date and counts (*resources · types · starred · new today*),
   a search pill (⌘K; text and `#tag`) and **Add resource**. Below, one **row per type** —
   a tile in the type's tone (eight Ocean tones, fixed per type name) with its icon, the
-  type name (+ "N new" for today's Gmail imports), its newest titles, item count and last
-  added — beside a **preview** of the picked type (≥ xl; 2026-11-20, was lg): tone band,
+  type name (+ "N new" for today's Gmail imports), its newest titles, item count and latest
+  date — beside a **preview** of the picked type (≥ xl; 2026-11-20, was lg): tone band,
   the Gmail line (*From Gmail · last email added N* · **Undo**) when Gmail fills it, its
   newest items — each **Open ↗** (links) or **Copy** (commands / snippets) and ★ in one
   tap — then **+ Add** (to that type) and **Open**. Below xl a row opens the type. The type
@@ -471,14 +471,16 @@ date is when WorkNest should prompt the user to follow up again if nobody has re
   search, then the cards: **link cards** (initials tile, title ↗ + site, star,
   description, tags, edit/delete on hover; a Gmail import added today has a blue ring and
   "New · from Gmail") or, for commands/snippets, **dark code cards** (Copy, `$` prompt).
-  **Drupal** uses one row per resource with its description, tags, added date and a visible
-  **Open** button that opens the resource link in a new tab. New Gmail imports are highlighted.
-- **Gmail import → Drupal (2026-11-17):** with Gmail connected (§5.7), each email under
-  the chosen label (default *Drupal Daily*) is read once. Drupal Module Watch and the
-  older digest both import the module name, project link, and description as resources of the chosen
+  **Drupal** uses one row per resource with its description, tags, date and a visible
+  **Open** button that opens the resource link in a new tab. Resources sort by the email
+  date for Gmail imports and the added date for manual entries. New Gmail imports are highlighted.
+- **Gmail import → Drupal (2026-11-17):** with Gmail connected (§5.7), WorkNest checks
+  the full chosen label (default *Drupal Daily*). Drupal Module Watch and the
+  older digest both import the module name, project link, description and email date as resources of the chosen
   type (default *Drupal*), tagged `drupal`; *Module of the Day* is starred. Modules whose
   URL is already in the library are skipped. Checks run after a Resources page loads, at
-  most every six hours, plus **Check now** in Profile. **Undo last email** (2026-11-21:
+  most every six hours, plus **Check now** in Profile. The next check fills in dates for
+  existing imports whose source is still in the label. **Undo last email** (2026-11-21:
   asks first) removes everything the latest email added; that email is never imported
   again — the confirmation says so. Resources added by hand are never touched.
   Types that read the same on screen (built-in *Website* shows as "Websites", like a
@@ -516,7 +518,8 @@ two columns.
 - **Gmail import** (its own section, 2026-11-17): **Connect Gmail** (Google consent,
   read-only `gmail.readonly`; the refresh token is stored encrypted), then the label to
   read and the resource type its modules go to, **Check now**, **Disconnect** (also
-  revokes the grant). Shows the connected address, last check and last error. Off with a
+  revokes the grant). Shows the connected address, last check and last error. **Check now**
+  also reports the number of emails under the label and modules added. Off with a
   note when the server has no `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
 - **AI summaries** (a card under Account): the user's own **OpenRouter API key** (checked with OpenRouter on
   save, stored encrypted, never shown again — only its last 4 characters) and an

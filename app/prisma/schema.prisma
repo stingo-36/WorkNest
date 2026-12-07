@@ -623,6 +623,8 @@ model Resource {
   source          String?
   /// The Gmail message it came from — Undo removes everything with this id.
   sourceMessageId String?
+  /// The original Gmail message timestamp, separate from when this resource was imported.
+  sourceEmailDate DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -650,14 +652,16 @@ model GmailConnection {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-/// Every email the importer has read, so it's never read twice — even after Undo.
+/// Which emails the importer has checked, including emails the user has undone.
 model GmailImport {
-  userId     String
-  messageId  String
-  subject    String   @default("")
-  added      Int      @default(0)
-  undone     Boolean  @default(false)
-  importedAt DateTime @default(now())
+  userId         String
+  messageId      String
+  subject        String   @default("")
+  added          Int      @default(0)
+  undone         Boolean  @default(false)
+  importedAt     DateTime @default(now())
+  /// Legacy receipts are checked once to collect source dates or retry zero-result emails.
+  checkedVersion Int      @default(0)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

@@ -35,6 +35,11 @@ export default async function ResourcesPage() {
   );
 }
 
-function toItem<T extends { createdAt: Date; updatedAt: Date }>(resource: T) {
-  return { ...resource, createdAt: resource.createdAt.toISOString(), updatedAt: resource.updatedAt.toISOString() };
+function toItem<T extends { createdAt: Date; updatedAt: Date; sourceEmailDate: Date | null }>(resource: T) {
+  return {
+    ...resource,
+    createdAt: resource.createdAt.toISOString(),
+    updatedAt: resource.updatedAt.toISOString(),
+    sourceEmailDate: resource.sourceEmailDate?.toISOString() ?? null,
+  };
 }

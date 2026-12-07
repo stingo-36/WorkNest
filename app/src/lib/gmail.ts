@@ -5,9 +5,8 @@ import { parseDrupalDigest } from "@/lib/drupal-digest";
 import { open, seal } from "@/lib/secret-box";
 
 /**
- * Profile → Gmail import. One read-only Gmail account per user; every email
- * under the chosen label (default "Drupal Daily") is read once and each module
- * in it becomes a resource of the chosen type (default "Drupal").
+ * Profile → Gmail import. One read-only Gmail account per user. New emails
+ * under the chosen label are checked for modules and their original dates.
  *
  * Plain fetch against Google's OAuth and Gmail REST endpoints — no SDK. Needs
  * GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (a Google Cloud OAuth "Web" client
@@ -18,8 +17,8 @@ const SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 /** Pages load at most this often trigger a background check. */
 const STALE_MS = 6 * 60 * 60 * 1000;
-/** Only recent mail; older digests were either imported already or are old news. */
-const LOOKBACK = "newer_than:14d";
+const MESSAGE_PAGE_SIZE = 500;
+const CHECKED_VERSION = 1;
 
 export function gmailConfigured() {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
@@ -109,7 +108,10 @@ export async function disconnectGmail(userId: string) {
 }
 
 type GmailPart = { mimeType?: string; body?: { data?: string }; parts?: GmailPart[] };
-type GmailMessage = { id: string; payload?: GmailPart & { headers?: Array<{ name: string; value: string }> } };
+type GmailMessage = { internalDate?: string; payload?: GmailPart & { headers?: Array<{ name: string; value: string }> } };
+type GmailLabel = { id: string; name: string };
+type GmailMessagePage = { messages?: Array<{ id: string }>; nextPageToken?: string };
+type GmailImportRule = { refreshToken: string; label: string; resourceType: string };
 
 /** The HTML body (or the plain text if there's no HTML) of a message. */
 function messageBody(part: GmailPart | undefined): string {
@@ -125,65 +127,149 @@ function messageBody(part: GmailPart | undefined): string {
   return find(part, "text/html") ?? find(part, "text/plain")?.replace(/\n/g, "<br>") ?? "";
 }
 
-/** Gmail's search names a label with spaces as hyphens: "Drupal Daily" → label:drupal-daily. */
-const labelQuery = (label: string) => `label:${label.trim().toLowerCase().replace(/[\s/]+/g, "-")}`;
+function messageHeader(message: GmailMessage, name: string) {
+  return message.payload?.headers?.find((header) => header.name.toLowerCase() === name)?.value ?? "";
+}
 
-export type SyncResult = { checked: number; added: number };
+function messageDate(message: GmailMessage) {
+  const timestamp = message.internalDate ? Number(message.internalDate) : NaN;
+  const received = new Date(timestamp);
+  if (Number.isFinite(received.getTime())) return received;
+  const sent = new Date(messageHeader(message, "date"));
+  return Number.isFinite(sent.getTime()) ? sent : null;
+}
+
+async function listLabelMessages(accessToken: string, labelName: string) {
+  const { labels = [] } = await gmailGet<{ labels?: GmailLabel[] }>(accessToken, "/labels");
+  const label = labels.find(({ name }) => name === labelName);
+  const caseMatches = labels.filter(({ name }) => name.toLowerCase() === labelName.toLowerCase());
+  const labelId = label?.id ?? (caseMatches.length === 1 ? caseMatches[0].id : null);
+  if (!labelId) throw new Error(`Couldn't find the Gmail label “${labelName}”. Check the label name in Gmail.`);
+
+  const ids = new Set<string>();
+  const params = new URLSearchParams({ labelIds: labelId, maxResults: String(MESSAGE_PAGE_SIZE) });
+  let page: GmailMessagePage;
+  do {
+    page = await gmailGet<GmailMessagePage>(accessToken, `/messages?${params}`);
+    for (const message of page.messages ?? []) ids.add(message.id);
+    if (page.nextPageToken) params.set("pageToken", page.nextPageToken);
+  } while (page.nextPageToken);
+  return [...ids];
+}
+
+async function saveGmailMessage(userId: string, rule: GmailImportRule, id: string, message: GmailMessage) {
+  const sourceEmailDate = messageDate(message);
+  return prisma.$transaction(async (tx) => {
+    // Serialize writes to the same account. An overlapping sync must recheck
+    // the receipt and existing URLs after the earlier transaction commits.
+    const connection = await tx.$queryRaw<Array<{ userId: string }>>`
+      SELECT "userId" FROM "GmailConnection"
+      WHERE "userId" = ${userId} AND "refreshToken" = ${rule.refreshToken}
+        AND "label" = ${rule.label} AND "resourceType" = ${rule.resourceType}
+      FOR UPDATE
+    `;
+    if (!connection.length) throw new Error("Gmail import settings changed. Check again.");
+
+    const key = { userId, messageId: id };
+    const receipt = await tx.gmailImport.findUnique({ where: { userId_messageId: key } });
+    if (receipt?.undone || (receipt?.checkedVersion ?? 0) >= CHECKED_VERSION) return null;
+
+    // Previously imported emails are revisited for dates only. This also
+    // preserves resources that were edited or deleted after the first import.
+    if (receipt && receipt.added > 0) {
+      if (sourceEmailDate) {
+        await tx.resource.updateMany({
+          where: { userId, source: "gmail", sourceMessageId: id, sourceEmailDate: null },
+          data: { sourceEmailDate },
+        });
+      }
+      await tx.gmailImport.update({ where: { userId_messageId: key }, data: { checkedVersion: CHECKED_VERSION } });
+      return 0;
+    }
+
+    const subject = messageHeader(message, "subject");
+    const modules = parseDrupalDigest(messageBody(message.payload), subject);
+    const existing = new Set((await tx.resource.findMany({
+      where: { userId, url: { in: modules.map((module) => module.url) } },
+      select: { url: true },
+    })).map((row) => row.url));
+    const fresh = modules.filter((module) => !existing.has(module.url));
+    if (fresh.length) {
+      await tx.resource.createMany({
+        data: fresh.map((module) => ({
+          userId,
+          type: rule.resourceType,
+          title: module.title.slice(0, 200),
+          url: module.url,
+          description: module.description,
+          tags: ["drupal"],
+          favorite: module.moduleOfTheDay,
+          source: "gmail",
+          sourceMessageId: id,
+          sourceEmailDate,
+        })),
+      });
+    }
+    const result = { subject: subject.slice(0, 300), added: fresh.length, checkedVersion: CHECKED_VERSION };
+    await tx.gmailImport.upsert({
+      where: { userId_messageId: key },
+      create: { ...key, ...result },
+      update: { ...result, ...(fresh.length ? { importedAt: new Date() } : {}) },
+    });
+    return fresh.length;
+  });
+}
+
+export type SyncResult = { checked: number; added: number; matched: number };
 
 /**
- * Read new emails under the label and add their modules. Skips emails already
- * read (GmailImport) and modules already in the library (same URL). With
- * `onlyIfStale`, does nothing when the last check was under six hours ago.
+ * Scan the entire label for unchecked emails and backfill legacy dates.
+ * With `onlyIfStale`, does nothing when the last check was under six hours ago.
  */
 export async function syncGmail(userId: string, { onlyIfStale = false } = {}): Promise<SyncResult | null> {
   if (!gmailConfigured()) return null;
   const connection = await prisma.gmailConnection.findUnique({ where: { userId } });
   if (!connection) return null;
   if (onlyIfStale && connection.lastSyncAt && Date.now() - connection.lastSyncAt.getTime() < STALE_MS) return null;
+  const { refreshToken: savedToken, label, resourceType } = connection;
+  const rule = { refreshToken: savedToken, label, resourceType };
 
   try {
     const refreshToken = open(connection.refreshToken);
     if (!refreshToken) throw new Error("The saved Gmail connection can't be read any more. Connect Gmail again.");
     const { access_token: accessToken } = await tokenRequest({ refresh_token: refreshToken, grant_type: "refresh_token" });
 
-    const list = await gmailGet<{ messages?: Array<{ id: string }> }>(accessToken!, `/messages?maxResults=20&q=${encodeURIComponent(`${labelQuery(connection.label)} ${LOOKBACK}`)}`);
-    const ids = (list.messages ?? []).map((message) => message.id);
-    const seen = new Set((await prisma.gmailImport.findMany({ where: { userId, messageId: { in: ids } }, select: { messageId: true } })).map((row) => row.messageId));
-
+    const ids = await listLabelMessages(accessToken!, label);
+    let checked = 0;
     let added = 0;
-    // Oldest first, so the newest email's modules are the newest resources.
-    for (const id of ids.filter((messageId) => !seen.has(messageId)).reverse()) {
-      const message = await gmailGet<GmailMessage>(accessToken!, `/messages/${id}?format=full`);
-      const subject = message.payload?.headers?.find((header) => header.name.toLowerCase() === "subject")?.value ?? "";
-      const modules = parseDrupalDigest(messageBody(message.payload), subject);
-      const existing = new Set(
-        (await prisma.resource.findMany({ where: { userId, url: { in: modules.map((module) => module.url) } }, select: { url: true } })).map((row) => row.url),
-      );
-      const fresh = modules.filter((module) => !existing.has(module.url));
-      await prisma.$transaction([
-        ...fresh.map((module) => prisma.resource.create({
-          data: {
-            userId,
-            type: connection.resourceType,
-            title: module.title.slice(0, 200),
-            url: module.url,
-            description: module.description,
-            tags: ["drupal"],
-            favorite: module.moduleOfTheDay,
-            source: "gmail",
-            sourceMessageId: id,
-          },
-        })),
-        prisma.gmailImport.create({ data: { userId, messageId: id, subject: subject.slice(0, 300), added: fresh.length } }),
-      ]);
-      added += fresh.length;
+    // Preserve oldest-first import order without putting an entire label's
+    // message IDs into a single database query.
+    ids.reverse();
+    for (let offset = 0; offset < ids.length; offset += MESSAGE_PAGE_SIZE) {
+      const batch = ids.slice(offset, offset + MESSAGE_PAGE_SIZE);
+      const receipts = new Map((await prisma.gmailImport.findMany({
+        where: { userId, messageId: { in: batch } },
+        select: { messageId: true, checkedVersion: true, added: true, undone: true },
+      })).map((receipt) => [receipt.messageId, receipt]));
+      for (const id of batch) {
+        const receipt = receipts.get(id);
+        if (receipt?.undone || (receipt?.checkedVersion ?? 0) >= CHECKED_VERSION) continue;
+        const query = receipt && receipt.added > 0 ? "format=metadata&metadataHeaders=Date" : "format=full";
+        const message = await gmailGet<GmailMessage>(accessToken!, `/messages/${encodeURIComponent(id)}?${query}`);
+        const count = await saveGmailMessage(userId, rule, id, message);
+        if (count !== null) {
+          checked++;
+          added += count;
+        }
+      }
     }
 
-    await prisma.gmailConnection.update({ where: { userId }, data: { lastSyncAt: new Date(), lastSyncError: null } });
-    return { checked: ids.length - seen.size, added };
+    const { count } = await prisma.gmailConnection.updateMany({ where: { userId, ...rule }, data: { lastSyncAt: new Date(), lastSyncError: null } });
+    if (!count) throw new Error("Gmail import settings changed. Check again.");
+    return { checked, added, matched: ids.length };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Gmail import failed";
-    await prisma.gmailConnection.update({ where: { userId }, data: { lastSyncAt: new Date(), lastSyncError: message.slice(0, 300) } });
+    await prisma.gmailConnection.updateMany({ where: { userId, ...rule }, data: { lastSyncAt: new Date(), lastSyncError: message.slice(0, 300) } });
     throw error;
   }
 }

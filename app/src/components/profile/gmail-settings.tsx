@@ -59,7 +59,8 @@ export function GmailSettingsCard({ initial, resourceTypes }: { initial: GmailSt
       const result = await syncGmailNow();
       if (!result.ok) { toast.error(result.error.message); return; }
       setStatus(result.data.status);
-      toast.success(result.data.added ? `Added ${result.data.added} to ${typeMeta(status.resourceType).plural}` : "Nothing new");
+      const { matched, added } = result.data;
+      toast.success(`${matched} ${matched === 1 ? "email" : "emails"} in the label · ${added} ${added === 1 ? "module" : "modules"} added`);
     });
   }
 

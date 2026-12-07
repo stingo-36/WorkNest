@@ -4,7 +4,7 @@
 > delete a module, route, model or script, update the relevant section in the same
 > change.
 >
-> Last synced with the codebase: **2026-11-28**
+> Last synced with the codebase: **2026-12-07**
 
 ---
 
@@ -46,7 +46,7 @@
     ├── components.json        shadcn config (utils alias → @/components/cn)
     ├── prisma/
     │   ├── schema.prisma      the data model (§5)
-    │   ├── migrations/        migrations from init 2026-09-11 → retry_module_watch_imports 2026-11-28
+    │   ├── migrations/        migrations from init 2026-09-11 → gmail_import_email_dates 2026-12-07
     │   └── seed*.ts           seed scripts (§8)
     ├── scripts/
     │   ├── hosted-db.mjs      migrate (+ optional seed) the hosted DB
@@ -81,9 +81,9 @@ authenticated shell.
 | `/tracker` | `(app)/tracker/page.tsx` | `TrackerBoard` (`components/tracker/`, split 2026-11-27: `tracker-board.tsx` frame + tab switch, `tabs/{todo,personal,follow-ups,notes,archived}.tsx` one file per tab, `entry-dialog.tsx` the opened entry, `rows.tsx` to-do / follow-up rows, `kit.tsx` shared types, row parts, add pill, `useRun`; state rules come from `lib/tracker-rules.ts`) — two-column queue per tab (To-do: Today | Upcoming; Follow-ups: Needs you | Waiting; Notes: composer | notes), latest update inline, finished entries in a collapsed group; entry dialog body is single-column for Personal to-dos and Notes, with inline title and details editing for Personal to-dos via `editPersonalTodo` and their timeline below the task text; work to-dos and follow-ups use the split layout; rich editor + read-only renderer in `components/tracker/update-editor.tsx` (Notes TipTap schema + upload-only images), legacy plain-text rendering in `note-text.tsx`; default landing after login; `?view=todo\|followups\|personal\|notes\|archived` picks the tab; `?open=<id>` opens that entry (Ask's source links; dropped from the URL once opened) |
 | `/notes`, `/notes/new`, `/notes/[noteId]`, `/notes/[noteId]/edit` | `(app)/notes/**` | notebooks; the list is `NoteLibrary` (layout "F": header, summary column, bookshelf) |
 | `/resources` | `(app)/resources/page.tsx` | `ResourceLibrary`; queues a stale Gmail check with `after()` |
-| `/resources/[type]` | `(app)/resources/[type]/page.tsx` | `ResourceTypeView`; slug = `resourceTypeKey(type)` (404 for an unknown type). Drupal renders `ResourceRow` with added dates and Open actions |
+| `/resources/[type]` | `(app)/resources/[type]/page.tsx` | `ResourceTypeView`; slug = `resourceTypeKey(type)` (404 for an unknown type). Drupal renders `ResourceRow` with email dates for Gmail imports, added dates for manual resources, and Open actions |
 | `/favourites` | `(app)/favourites/page.tsx` | reads Prisma directly; `?show=important\|notes\|resources` picks the tab |
-| `/profile` | `(app)/profile/page.tsx` | `ProfileForm` |
+| `/profile` | `(app)/profile/page.tsx` | `ProfileForm`; Gmail Check now reports the number of emails in the label and modules added |
 | `/achievements` | `(app)/achievements/page.tsx` | `AchievementsBoard` (account menu) |
 | `/reports` | `(app)/reports/page.tsx` | `ReportView` (account menu); `?sprint=YYYY-MM-DD` |
 | `/admin` | `(app)/admin/page.tsx` → `components/admin/admin-dashboard.tsx` | Admin-only operations console: totals, searchable account master/detail, password reset, record erasure and account deletion; every action server-guarded by `requireAdmin()` |
@@ -108,7 +108,7 @@ authenticated shell.
 | `GET/POST /api/mobile/resources` | route handler | bearer token; GET → library (newest first) + the user's resource types; POST saves with `createResourceSchema` |
 | `PATCH /api/mobile/resources/[resourceId]` | route handler | bearer token; star/unstar (`toggleResourceFavoriteSchema`) |
 | `GET /api/gmail/connect` | route handler | session; sets a `wn_gmail_state` cookie and redirects to Google consent (`gmail.readonly`, offline) |
-| `GET /api/gmail/callback` | route handler | session; checks state, stores the sealed refresh token, runs a first import, back to `/profile?section=gmail&gmail=<result>` |
+| `GET /api/gmail/callback` | route handler | session; checks state, stores the sealed refresh token, returns to `/profile?section=gmail&gmail=<result>` and runs the first import with `after()` |
 
 `(app)/layout.tsx` runs `requireUser()` + `getUserSettings()` once, wraps children in
 `MuiProvider` + `AppShell`, and passes `ticketsEnabled` and `isAdmin` to the nav. `AppShell` mounts
@@ -209,7 +209,7 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `lib/account-security.ts` | self-service password change: verifies the current bcrypt hash, writes a new cost-12 hash and increments `authVersion` |
 | `lib/ai-settings.ts` | per-user OpenRouter key/model and Groq key: `getAiSettings` (client-safe view, never a key; `aiOn`, `keySource`, `groqSource`), `getOpenRouterConfig` (user keys → env fallbacks, for OpenRouter and the Groq backup; null only when neither exists), `checkOpenRouterKey` / `checkGroqKey`, save/clear for each |
 | `lib/secret-box.ts` | AES-256-GCM `seal`/`open` for stored secrets, keyed off `AUTH_SECRET` |
-| `lib/gmail.ts` | Gmail import: OAuth URL / code exchange (plain fetch), `getGmailStatus`, `saveGmailRule`, `disconnectGmail` (revokes), `syncGmail` (label search, 14 days, unseen emails only, skips known URLs; `onlyIfStale` = 6 h), `latestGmailImport`, `undoGmailImport` |
+| `lib/gmail.ts` | Gmail import: OAuth URL / code exchange (plain fetch), `getGmailStatus`, `saveGmailRule`, `disconnectGmail` (revokes), `syncGmail` (paginates by label ID, skips processed receipts and known URLs, backfills legacy dates; `onlyIfStale` = 6 h), `latestGmailImport`, `undoGmailImport` |
 | `lib/drupal-digest.ts` | pure: Drupal Module Watch and legacy Drupal digest HTML → `{ title, url, description, moduleOfTheDay }[]` |
 | `lib/resource-types.ts` | type labels/keys plus the shared Resources helpers: `typeSlug`, `typeTone`, `matchesSearch`, `orderTypes` (client + server) |
 | `lib/mobile-api.ts` | Kaizen phone link: stateless HMAC token (`wn1.<userId>.<authVersion>.<sig>`, keyed off `AUTH_SECRET`) `createMobileToken` / `verifyMobileToken`, CORS `mobileJson` / `preflight`, `listMobileTracker` (the phone's list shape) |
@@ -272,9 +272,9 @@ User ─┬─ WorkLog ─┬─ Meeting ── MeetingMinutesLink ──► Fol
 | `FollowUpUpdateRevision` | `updateId` → `FollowUpUpdate`, `userId`, `note`, `doc Json?`, `createdAt` (when it was replaced). The text an edit replaced — written in the same transaction as `editFollowUpUpdate`; append-only, cascades with its update. Read on demand by `listUpdateRevisions`. Added 2026-11-25 |
 | `FollowUpFile` | `userId`, `followUpId?` (set when the update that references it is saved), `name`, `mimeType`, `size`, `data Bytes` (≤4 MB). Uploaded while writing; deleted with the entry or account. |
 | `Note` / `NoteSection` / `NotePage` | icon (`iconName`, `iconLibrary` si/lu/fa6), `favorite`, `deletedAt` (trash); sections & pages ordered by `order`; page `content Json` |
-| `Resource` | `type` (free text from the user's list; was an enum), `url?`, `content`, `tags[]`, `favorite`, `source?` ("gmail"), `sourceMessageId?` (Undo key) |
+| `Resource` | `type` (free text from the user's list; was an enum), `url?`, `content`, `tags[]`, `favorite`, `source?` ("gmail"), `sourceMessageId?` (Undo key), `sourceEmailDate?` (Gmail message timestamp, with Date header fallback) |
 | `GmailConnection` | one per user (`userId` PK): `email`, sealed `refreshToken`, `label` (default "Drupal Daily"), `resourceType` (default "Drupal"), `lastSyncAt?`, `lastSyncError?` |
-| `GmailImport` | `(userId, messageId)` PK — every email read, `added`, `undone`; successful and undone imports are retained. A one-time migration clears zero-result receipts for Drupal Module Watch so the new parser can retry them within the normal lookback |
+| `GmailImport` | `(userId, messageId)` PK — emails checked, `added`, `undone`, `checkedVersion`. The first check after migration fetches metadata for legacy successful receipts and retries legacy zero-result receipts once. Undone receipts remain excluded |
 | `SprintReport` | one per `(userId, sprintStart)` (`@db.Date`, UTC midnight like `WorkLog.date`); `content` (Markdown), `model?` (null = built), `generatedAt`, `editedAt?` (owner edited the text; cleared on regenerate) |
 | `Achievement` | `title`, `type` (free text), `status` (`AchievementStatus` InProgress/Completed), `assignedBy?`, `startDate?`/`endDate?` `@db.Date`, `description` |
 | `AchievementFile` | `name`, `mimeType`, `size`, `data Bytes` (≤10 MB); `userId` denormalised for owner-only download. **`data` never selected in lists.** |
