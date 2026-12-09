@@ -1,5 +1,6 @@
 "use client";
 
+import type { JSONContent } from "@tiptap/core";
 import { useReducedMotion } from "framer-motion";
 import { ChevronRight, List, Maximize2, Minimize2, Pencil, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -7,6 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 
 import { deleteNote, toggleNoteFavorite } from "@/actions/notes";
 import { cn } from "@/components/cn";
+import { ArtifactStudy } from "@/components/notes/ArtifactStudy";
+import type { ArtifactAttrs } from "@/components/notes/editor-extensions";
 import { NoteViewer } from "@/components/notes/NoteViewer";
 import { isJumping, NOTE_SCROLL_END, smoothScrollTo } from "@/components/notes/smooth-scroll";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -56,6 +59,7 @@ export function NoteReader({
   const [contentsOpen, setContentsOpen] = useState(false);
   const tocRef = useRef<HTMLDivElement>(null);
   const fullscreen = useNoteFullscreen();
+  const { study, edited, openers, onStudyEdit, closeStudy } = useArtifactStudy(sections, fullscreen);
 
   /*
     Which heading you are reading: the last one whose top has crossed the
@@ -237,7 +241,11 @@ export function NoteReader({
                     <h3 id={`${pageAnchor(page.id)}-title`} className="mb-5 text-2xl font-semibold tracking-[-0.02em] text-balance text-text md:text-3xl">
                       {page.title}
                     </h3>
-                    <NoteViewer content={page.content} priority={eager} />
+                    <NoteViewer
+                      content={edited[page.id] ?? page.content}
+                      priority={eager}
+                      onOpenArtifact={openers[page.id]}
+                    />
                   </article>
                 );
               })
@@ -249,10 +257,11 @@ export function NoteReader({
         </p>
       </div>
     );
-  }, [sections, note.description, note.title, note.updatedLabel]);
+  }, [sections, edited, openers, note.description, note.title, note.updatedLabel]);
 
   return (
-    <div style={{ "--note": accent } as CSSProperties} data-note-fullscreen={fullscreen.on ? "" : undefined} className="grid min-w-0 gap-8 lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)] xl:gap-12">
+    <>
+    <div inert={study !== null} style={{ "--note": accent } as CSSProperties} data-note-fullscreen={fullscreen.on ? "" : undefined} className="grid min-w-0 gap-8 lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)] xl:gap-12">
       {/* Chapter list — the note's identity and every section with all its topics. */}
       <aside className="hidden lg:block">
         <div className="sticky top-[calc(var(--dock-clearance)+1.5rem)] flex max-h-[calc(100dvh-var(--dock-clearance)-3rem)] flex-col gap-4 rounded-2xl border border-border bg-surface p-3">
@@ -352,7 +361,72 @@ export function NoteReader({
       </div>
 
     </div>
+    {study ? (
+      <ArtifactStudy
+        noteId={note.id}
+        page={{ ...study.page, content: edited[study.page.id] ?? study.page.content }}
+        artifact={study.artifact}
+        fullscreen={fullscreen}
+        onEdit={onStudyEdit}
+        onClose={closeStudy}
+      />
+    ) : null}
+    </>
   );
+}
+
+type Study = { page: ReaderPage; artifact: ArtifactAttrs; opener: HTMLElement | null; wasFullscreen: boolean };
+
+/**
+ * Which artifact is open beside its notes. Opening adds a history entry, so the
+ * phone's back gesture (and the browser's Back) closes the artifact instead of
+ * leaving the notebook; every way out goes through that one `popstate`.
+ */
+function useArtifactStudy(sections: ReaderSection[], fullscreen: { on: boolean; toggle: () => void }) {
+  const [study, setStudy] = useState<Study | null>(null);
+  /** Pages whose notes changed while studying, shown here before the server's copy arrives. */
+  const [edited, setEdited] = useState<Record<string, JSONContent>>({});
+  const latest = useRef<JSONContent | null>(null);
+  const screen = useRef(fullscreen);
+  useEffect(() => {
+    screen.current = fullscreen;
+  }, [fullscreen]);
+
+  const openers = useMemo(() => {
+    const open = (page: ReaderPage) => (artifact: ArtifactAttrs, options: { fullscreen: boolean }) => {
+      latest.current = null;
+      window.history.pushState(null, "", `#artifact-${artifact.artifactId}`);
+      setStudy({ page, artifact, opener: document.activeElement as HTMLElement | null, wasFullscreen: screen.current.on });
+      if (options.fullscreen && !screen.current.on) screen.current.toggle();
+    };
+    return Object.fromEntries(sections.flatMap((section) => section.pages.map((page) => [page.id, open(page)])));
+  }, [sections]);
+
+  useEffect(() => {
+    if (!study) return;
+    const onPopState = () => {
+      const content = latest.current;
+      if (content) setEdited((pages) => ({ ...pages, [study.page.id]: content }));
+      if (screen.current.on && !study.wasFullscreen) screen.current.toggle();
+      setStudy(null);
+      // Once the reader is no longer inert. Edited notes redraw the page, card included.
+      window.setTimeout(() => {
+        const card = study.opener?.isConnected
+          ? study.opener
+          : document.getElementById(pageAnchor(study.page.id))?.querySelector<HTMLElement>(`[data-artifact-open="${CSS.escape(study.artifact.artifactId)}"]`);
+        card?.focus({ preventScroll: true });
+      }, 100);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [study]);
+
+  const onStudyEdit = useCallback((content: JSONContent) => {
+    latest.current = content;
+  }, []);
+  const closeStudy = useCallback(() => window.history.back(), []);
+
+  return { study, edited, openers, onStudyEdit, closeStudy };
 }
 
 /**

@@ -10,7 +10,7 @@ description: File-level map of the WorkNest codebase — which route, action, li
 > section in the last column if you need the *why*. `npm run docs:check` fails when a
 > file is missing from this map or a listed path no longer exists — keep it green.
 >
-> Last synced with the codebase: **2026-11-27**
+> Last synced with the codebase: **2026-12-09**
 
 Paths are relative to `app/src/` unless they start with `app/` or `/`.
 Docs: **PRD** = `PRD.md`, **Arch** = `Architecture.md`, **DS** = `Design-System.md`,
@@ -68,11 +68,12 @@ Models: `FollowUp`, `FollowUpUpdate` (append-only), `FollowUpFile`
 - UI (split 2026-11-27 — open only the tab you're changing): `components/tracker/tracker-board.tsx` (frame: header, tabs, search, `?open=`), `components/tracker/tabs/todo.tsx` (Needs you, Coming up, People card, add to-do), `components/tracker/tabs/personal.tsx` (sticky notes), `components/tracker/tabs/follow-ups.tsx` (Your turn / Time to ping / Waiting, New follow-up), `components/tracker/tabs/notes.tsx` (notes list, tag filter, New note), `components/tracker/tabs/archived.tsx`, `components/tracker/entry-dialog.tsx` (the opened entry: details, messages, revisions, timeline), `components/tracker/rows.tsx` (to-do and follow-up rows, shared by To-do and Follow-ups), `components/tracker/kit.tsx` (types, row parts, pills, add pill, date panel, `useRun`, `useCreate`), `components/tracker/update-editor.tsx` (rich editor + renderer), `components/tracker/note-text.tsx` (legacy plain text)
 
 ### Notes — PRD §5.4 · DS "Notes F layout"
-Models: `Note` → `NoteSection` → `NotePage` (TipTap JSON)
+Models: `Note` → `NoteSection` → `NotePage` (TipTap JSON), `NoteArtifact` (HTML pages, by id from the JSON)
 - Routes: `app/(app)/notes/page.tsx`, `app/(app)/notes/new/page.tsx`, `app/(app)/notes/[noteId]/page.tsx`, `app/(app)/notes/[noteId]/edit/page.tsx`
 - Actions: `actions/notes.ts` (incl. `importNotebook` and `saveNotebookDetails` for Ask) · Lib: `lib/note-store.ts` (data), `lib/notes.ts` (shapes/schemas), `lib/note-import.ts` (pasted document → pages), `lib/note-icons.ts`, `lib/note-colors.ts`
 - List: `components/notes/NoteLibrary.tsx` · Read: `NoteReader.tsx`, `NoteViewer.tsx`, `smooth-scroll.ts`, `doc-height.ts`
 - Edit: `components/notes/NoteForm.tsx`, `SectionEditor.tsx`, `PageEditor.tsx`, `RichTextEditor.tsx`, `editor-extensions.ts`, `CodeBlock.tsx`, `NoteIcon.tsx`, `NoteIconPicker.tsx`, `note-field.tsx`
+- Artifacts (Claude HTML exports): `components/notes/ArtifactBlock.tsx` (editor block + reading card), `ArtifactDialog.tsx` (add / replace), `ArtifactStudy.tsx` (artifact beside My notes, full screen), `page-notes.ts` (page text apart from its artifacts) · Lib: `lib/note-artifacts.ts` (sandbox, limits, helper script), `lib/note-artifact-store.ts` · Routes: `app/api/note-artifacts/route.ts`, `app/api/note-artifacts/[artifactId]/route.ts`
 
 ### Resources — PRD §5.5
 Models: `Resource` (+ `UserList` for types), `GmailConnection`, `GmailImport`

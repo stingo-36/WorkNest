@@ -25,6 +25,7 @@ function walk(node: DocNode, out: string[], prefix: string) {
   if (node.type === "text") { out.push(node.text ?? ""); return; }
   if (node.type === "hardBreak") { out.push("\n"); return; }
   if (node.type === "image") { out.push(`[image: ${String(node.attrs?.alt || "image")}]`); return; }
+  if (node.type === "artifact") { out.push(`[artifact: ${String(node.attrs?.title || "untitled")}]\n`); return; }
   const children = node.content ?? [];
   if (node.type === "bulletList" || node.type === "orderedList" || node.type === "taskList") {
     children.forEach((child, i) => {

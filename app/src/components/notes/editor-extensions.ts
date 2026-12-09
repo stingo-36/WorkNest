@@ -1,5 +1,5 @@
 import type { Extensions, JSONContent, NodeViewRenderer } from "@tiptap/core";
-import { mergeAttributes } from "@tiptap/core";
+import { mergeAttributes, Node } from "@tiptap/core";
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import { Heading } from "@tiptap/extension-heading";
 import { Highlight } from "@tiptap/extension-highlight";
@@ -10,6 +10,8 @@ import { TextStyle } from "@tiptap/extension-text-style";
 import { Placeholder } from "@tiptap/extensions";
 import StarterKit from "@tiptap/starter-kit";
 import { common, createLowlight } from "lowlight";
+
+import { ARTIFACT_NODE } from "@/lib/note-artifacts";
 
 /**
  * One lowlight registry for the whole app. `common` ships the grammars we care
@@ -54,6 +56,34 @@ export const EMPTY_NOTE_DOC: JSONContent = {
   content: [{ type: "paragraph" }],
 };
 
+/** The attributes an artifact block stores; the HTML itself is a `NoteArtifact` row. */
+export type ArtifactAttrs = { artifactId: string; title: string; size: number };
+
+/**
+ * A whole HTML page (a Claude artifact) placed in a note. Only its id, title and
+ * size live in the document. Without a node view it renders as its title, which
+ * is all that plain HTML output or a paste elsewhere needs.
+ */
+const Artifact = Node.create({
+  name: ARTIFACT_NODE,
+  group: "block",
+  atom: true,
+  draggable: true,
+  addAttributes() {
+    return {
+      artifactId: { default: "", parseHTML: (el) => el.dataset.artifactId ?? "", renderHTML: (attrs) => ({ "data-artifact-id": attrs.artifactId }) },
+      title: { default: "Artifact", parseHTML: (el) => el.textContent?.trim() || "Artifact", renderHTML: () => ({}) },
+      size: { default: 0, parseHTML: (el) => Number(el.dataset.size) || 0, renderHTML: (attrs) => ({ "data-size": attrs.size }) },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "div[data-artifact-id]" }];
+  },
+  renderHTML({ node, HTMLAttributes }) {
+    return ["div", HTMLAttributes, String(node.attrs.title)];
+  },
+});
+
 export type NoteExtensionOptions = {
   /** Placeholder text for the empty document. Omitted → no placeholder plugin. */
   placeholder?: string;
@@ -62,6 +92,8 @@ export type NoteExtensionOptions = {
    * module stays free of React imports and can be used from server code.
    */
   codeBlockNodeView?: NodeViewRenderer;
+  /** Optional node view for artifacts, passed in for the same reason. */
+  artifactNodeView?: NodeViewRenderer;
   /**
    * How many levels to push a page's own headings down when rendering, so they
    * nest under the page around them: the reader's topic title is an h3, so its
@@ -80,6 +112,7 @@ export type NoteExtensionOptions = {
 export function buildNoteExtensions({
   placeholder,
   codeBlockNodeView,
+  artifactNodeView,
   headingOffset = 0,
 }: NoteExtensionOptions = {}): Extensions {
   const NoteHeading = Heading.extend({
@@ -133,6 +166,7 @@ export function buildNoteExtensions({
       enableTabIndentation: true,
       tabSize: 2,
     }),
+    artifactNodeView ? Artifact.extend({ addNodeView: () => artifactNodeView }) : Artifact,
     TextStyle,
     Highlight,
     NoteHeading,

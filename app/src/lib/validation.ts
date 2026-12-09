@@ -5,6 +5,8 @@ import {
   TaskPriority,
   TaskStatus,
 } from "@/generated/prisma/enums";
+import { looksLikeHtml } from "@/lib/note-artifacts";
+import { tiptapContent } from "@/lib/notes";
 import {
   WORKFLOW_STATUS_ORDER,
   type WorkflowStatus,
@@ -885,4 +887,19 @@ export const notebookImportSchema = z.object({
   description: z.string().trim().max(2_000).nullish(),
   iconName: z.string().trim().max(100).nullish(),
   iconLibrary: z.enum(["si", "lu", "fa6"]).nullish(),
+});
+
+/** An HTML page added to a note (lib/note-artifacts.ts has the size limit). */
+export const noteArtifactSchema = z.object({
+  title: z.string().trim().min(1, "Give the artifact a title").max(200, "Keep the title under 200 characters"),
+  html: z.string().refine(looksLikeHtml, "That file isn't an HTML page"),
+});
+
+/** One page's body, saved from the artifact study view. */
+export const notePageContentSchema = z.object({
+  noteId: idSchema,
+  pageId: idSchema,
+  content: tiptapContent,
+  /** More edits are coming: save, but don't refresh the page behind the study view yet. */
+  live: z.boolean().optional(),
 });

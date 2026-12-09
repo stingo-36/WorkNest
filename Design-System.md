@@ -5,7 +5,7 @@
 > and `app/src/app/(auth)/auth-motion.css` (login / register). This file explains the system and the rules. If you change a token,
 > update the table here in the same change.
 >
-> Last synced with the codebase: **2026-12-07**
+> Last synced with the codebase: **2026-12-09**
 
 ---
 
@@ -593,6 +593,12 @@ actual subjects, acts in place (Mark done / Mark nudged), and an empty group say
 one calm line. Follow-up creation uses a searchable, free-text people autocomplete;
 the reminder date is labelled **Remind me on** and includes a plain-language hint so it
 cannot be mistaken for the date the follow-up was added or an expected reply date.
+
+Notes' **artifact** pieces (2026-12-09): the reading card is a `bg-surface` row (still preview,
+then title and actions; stacked below `md`); the editor block is a one-line `bg-card-tint` bar;
+the study view (`notes/ArtifactStudy`) is a fixed layer inside `.app-shell` that covers the
+content well but keeps the sidebar, header and tab bar, with artifact and notes side by side
+from `md` and one at a time below it. Uploaded pages keep their own look inside their frame.
 
 ### CSS recipes in `globals.css`
 `.wl-card` / `.wl-card-head` (work-log card), the day page (2026-11-18): `.wl-steps` /

@@ -152,6 +152,7 @@ model User {
   resources               Resource[]
   followUps               FollowUp[]
   followUpFiles           FollowUpFile[]
+  noteArtifacts           NoteArtifact[]
   lists                   UserList[]
   achievements            Achievement[]
   achievementFiles        AchievementFile[]
@@ -584,6 +585,24 @@ model NotePage {
 
   @@index([sectionId])
   @@index([sectionId, order])
+}
+
+/// A whole HTML page saved in Notes (a Claude artifact export). Pages point at it
+/// by id from their TipTap JSON, so there is no foreign key; rows no page points at
+/// any more are cleaned up later (lib/note-artifact-store.ts). Never edited:
+/// replacing a file adds a new row.
+model NoteArtifact {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  /// bytes of `html`, so lists never have to load it
+  size      Int
+  html      String   @db.Text
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 model Link {

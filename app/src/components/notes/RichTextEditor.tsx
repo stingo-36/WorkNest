@@ -1,6 +1,7 @@
 "use client";
 
 import type { Editor, JSONContent } from "@tiptap/core";
+import { NodeSelection, Selection } from "@tiptap/pm/state";
 import {
   EditorContent,
   ReactNodeViewRenderer,
@@ -15,6 +16,7 @@ import {
   Bold,
   Braces,
   Code,
+  CodeXml,
   Columns3,
   Ellipsis,
   Eraser,
@@ -51,9 +53,12 @@ import {
 
 import { cn } from "@/components/cn";
 import { Input } from "@/components/ui/input";
+import { ARTIFACT_NODE } from "@/lib/note-artifacts";
 
+import { ArtifactBlock, ArtifactContext } from "./ArtifactBlock";
+import { ArtifactDialog } from "./ArtifactDialog";
 import { CodeBlock } from "./CodeBlock";
-import { buildNoteExtensions, EMPTY_NOTE_DOC } from "./editor-extensions";
+import { buildNoteExtensions, EMPTY_NOTE_DOC, type ArtifactAttrs } from "./editor-extensions";
 
 export type RichTextEditorProps = {
   /** TipTap JSON document. Anything falsy starts an empty note. */
@@ -61,6 +66,13 @@ export type RichTextEditorProps = {
   /** Called with the new TipTap JSON on every edit. */
   onChange: (json: unknown) => void;
   placeholder?: string;
+  /** Accessible name of the text area. */
+  label?: string;
+  /**
+   * For a narrow panel (the artifact study view): the less-used tools stay behind
+   * "More" at every width, the padding is tighter, and no artifacts can be added.
+   */
+  compact?: boolean;
   className?: string;
 };
 
@@ -133,9 +145,9 @@ function Group({ children }: { children: ReactNode }) {
  * "More" toggle; from `sm` up the wrapper becomes `display: contents` and the
  * toolbar is the single flat row it has always been.
  */
-function Advanced({ open, children }: { open: boolean; children: ReactNode }) {
+function Advanced({ open, compact, children }: { open: boolean; compact?: boolean; children: ReactNode }) {
   return (
-    <div className={cn(open ? "contents" : "hidden", "md:contents")}>
+    <div className={cn(open ? "contents" : "hidden", !compact && "md:contents")}>
       {children}
     </div>
   );
@@ -285,8 +297,8 @@ function LinkControl({ editor, active }: { editor: Editor; active: boolean }) {
 /* toolbar                                                                     */
 /* -------------------------------------------------------------------------- */
 
-function Toolbar({ editor }: { editor: Editor }) {
-  /** Only consulted below `sm`; from there up every group is always shown. */
+function Toolbar({ editor, compact, onAddArtifact }: { editor: Editor; compact?: boolean; onAddArtifact: () => void }) {
+  /** Only consulted below `md` (or when compact); from there up every group is always shown. */
   const [showAll, setShowAll] = useState(false);
 
   // One subscription for the whole toolbar rather than a re-render per button.
@@ -425,7 +437,7 @@ function Toolbar({ editor }: { editor: Editor }) {
         />
       </Group>
 
-      <Advanced open={showAll}>
+      <Advanced open={showAll} compact={compact}>
       <Divider />
 
       <Group>
@@ -545,6 +557,25 @@ function Toolbar({ editor }: { editor: Editor }) {
 
       <Divider />
 
+      {compact ? null : (
+        <>
+          {/* Named, not just an icon: nobody would guess what this one is. */}
+          <button
+            type="button"
+            onClick={onAddArtifact}
+            className={cn(
+              "inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border border-primary/40 bg-primary-subtle px-3 md:h-[30px]",
+              "text-xs font-semibold text-accent-text transition-colors hover:border-primary",
+              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            )}
+          >
+            <CodeXml aria-hidden="true" className="size-[15px]" />
+            Add artifact
+          </button>
+          <Divider />
+        </>
+      )}
+
       <Group>
         <ToolButton
           label="Undo"
@@ -568,7 +599,8 @@ function Toolbar({ editor }: { editor: Editor }) {
           aria-expanded={showAll}
           onClick={() => setShowAll((open) => !open)}
           className={cn(
-            "inline-flex size-[34px] shrink-0 items-center justify-center rounded-full border md:hidden",
+            "inline-flex size-[34px] shrink-0 items-center justify-center rounded-full border",
+            !compact && "md:hidden",
             "transition-colors duration-150",
             "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
             showAll
@@ -591,6 +623,8 @@ export function RichTextEditor({
   value,
   onChange,
   placeholder = "Start writing… markdown works: # heading, - list, > quote, ``` code",
+  label = "Note body",
+  compact,
   className,
 }: RichTextEditorProps) {
   // onChange changes identity on most parents; keep it in a ref so the editor
@@ -608,6 +642,7 @@ export function RichTextEditor({
       buildNoteExtensions({
         placeholder,
         codeBlockNodeView: ReactNodeViewRenderer(CodeBlock),
+        artifactNodeView: ReactNodeViewRenderer(ArtifactBlock),
         // the editor sits under the form's h2s — page headings start at h3
         headingOffset: 2,
       }),
@@ -625,8 +660,16 @@ export function RichTextEditor({
         class: "note-prose note-editor-body",
         role: "textbox",
         "aria-multiline": "true",
-        "aria-label": "Note body",
+        "aria-label": label,
       },
+    },
+    // A page that starts with an artifact opens with it selected, and the first
+    // toolbar press would replace it. Start in the text instead.
+    onCreate: ({ editor: e }) => {
+      const { doc, selection } = e.state;
+      if (!(selection instanceof NodeSelection)) return;
+      const text = Selection.findFrom(doc.resolve(selection.to), 1, true);
+      if (text) e.commands.setTextSelection(text.from);
     },
     onUpdate: ({ editor: e }) => {
       const json = e.getJSON();
@@ -648,6 +691,27 @@ export function RichTextEditor({
     });
   }, [editor, value]);
 
+  /** The open "Add artifact" / "Replace file" popup and where its file goes. */
+  const [picking, setPicking] = useState<{ replacing?: ArtifactAttrs; apply: (artifact: ArtifactAttrs) => void } | null>(null);
+
+  const addArtifact = () =>
+    setPicking({
+      apply: (artifact) => {
+        if (!editor) return;
+        const { selection } = editor.state;
+        const content = { type: ARTIFACT_NODE, attrs: artifact };
+        // After a selected block, never in place of it.
+        if (selection instanceof NodeSelection) editor.chain().focus().insertContentAt(selection.to, content).run();
+        else editor.chain().focus().insertContent(content).run();
+      },
+    });
+  const artifacts = useMemo(
+    () => ({
+      onReplace: (replacing: ArtifactAttrs, apply: (next: ArtifactAttrs) => void) => setPicking({ replacing, apply }),
+    }),
+    [],
+  );
+
   return (
     <div
       className={cn(
@@ -657,21 +721,36 @@ export function RichTextEditor({
         className,
       )}
     >
-      {editor ? <Toolbar editor={editor} /> : <div className="h-[46px]" />}
-      <EditorContent
-        editor={editor}
-        // clicking the padding below the last block should land the caret in it
-        onClick={() => editor?.chain().focus().run()}
-        className={cn(
-          "min-h-[260px] cursor-text px-3 py-3.5 md:min-h-[320px] md:px-6 md:py-5 lg:px-8 lg:py-6",
-          // `.note-prose` caps itself at 72ch for the read-only viewer; while
-          // editing the box is the measure, so the body fills the width it was
-          // given — tables and code blocks are the ones that need it
-          "[&_.note-prose]:max-w-none",
-          // the shared prose size is tuned for the viewer; ease it down on phones
-          "[&_.note-prose]:text-base md:[&_.note-prose]:text-base",
-        )}
-      />
+      {editor ? <Toolbar editor={editor} compact={compact} onAddArtifact={addArtifact} /> : <div className="h-[46px]" />}
+      <ArtifactContext.Provider value={artifacts}>
+        <EditorContent
+          editor={editor}
+          // clicking the padding below the last block should land the caret in it
+          onClick={(event) => {
+            if (!(event.target as Element).closest("button")) editor?.chain().focus().run();
+          }}
+          className={cn(
+            "cursor-text",
+            compact ? "min-h-40 px-4 py-4" : "min-h-[260px] px-3 py-3.5 md:min-h-[320px] md:px-6 md:py-5 lg:px-8 lg:py-6",
+            // `.note-prose` caps itself at 72ch for the read-only viewer; while
+            // editing the box is the measure, so the body fills the width it was
+            // given — tables and code blocks are the ones that need it
+            "[&_.note-prose]:max-w-none",
+            // the shared prose size is tuned for the viewer; ease it down on phones
+            "[&_.note-prose]:text-base md:[&_.note-prose]:text-base",
+          )}
+        />
+      </ArtifactContext.Provider>
+      {picking ? (
+        <ArtifactDialog
+          replacing={picking.replacing}
+          onClose={() => setPicking(null)}
+          onAdded={(artifact) => {
+            picking.apply(artifact);
+            setPicking(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

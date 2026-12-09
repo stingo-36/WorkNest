@@ -3,6 +3,7 @@ import "server-only";
 import type { JSONContent } from "@tiptap/core";
 import { marked, type Token, type Tokens } from "marked";
 
+import { ARTIFACT_NODE } from "@/lib/note-artifacts";
 import { createNote, getNote, updateNote } from "@/lib/note-store";
 import { type NoteInput, noteSchema } from "@/lib/notes";
 import { ASK_MESSAGE_MAX } from "@/lib/validation";
@@ -204,6 +205,15 @@ function canonical(value: unknown): string {
 }
 const sameContent = (a: unknown, b: unknown) => canonical(a) === canonical(b);
 
+/**
+ * A pasted document is text only, so a page it rewrites keeps the artifacts that
+ * were on it, at the top, rather than losing them without a word.
+ */
+function keepArtifacts(old: unknown, next: JSONContent): JSONContent {
+  const artifacts = ((old as JSONContent | null)?.content ?? []).filter((node) => node.type === ARTIFACT_NODE);
+  return artifacts.length ? { ...next, content: [...artifacts, ...(next.content ?? [])] } : next;
+}
+
 type Existing = NonNullable<Awaited<ReturnType<typeof getNote>>>;
 export type NotebookDetails = { title: string; description?: string | null; iconName?: string | null; iconLibrary?: string | null };
 
@@ -231,8 +241,9 @@ function merge(existing: Existing, parsed: ParsedNotebook, details: NotebookDeta
         return { title: page.title, content: page.content, order: i };
       }
       usedPages.add(old.id);
-      if (!sameContent(old.content, page.content) || old.title !== page.title) counts.changedPages++;
-      return { ...(old.sectionId === match?.id ? { id: old.id } : {}), title: page.title, content: page.content, order: i };
+      const content = keepArtifacts(old.content, page.content);
+      if (!sameContent(old.content, content) || old.title !== page.title) counts.changedPages++;
+      return { ...(old.sectionId === match?.id ? { id: old.id } : {}), title: page.title, content, order: i };
     });
     return { ...(match ? { id: match.id } : {}), title: section.title, order, pages };
   });

@@ -4,7 +4,7 @@
 > changes scope, or is retired, update the matching section here (see
 > `AGENTS.md → Keeping the docs current`).
 >
-> Last synced with the codebase: **2026-12-07**
+> Last synced with the codebase: **2026-12-09**
 
 ---
 
@@ -57,7 +57,7 @@ placeholder page) · **Retired** (redirects).
 | Work Logs | `/work-logs`, `/work-logs/[id]`, `/work-logs/[id]/edit` | Live | The core workflow — see §5.1. |
 | Tickets | `/tickets` | Live · hidden when *Tickets* is off in Profile | Master-detail ticket manager — see §5.2. |
 | Tracker | `/tracker` | Live — **post-login landing page** | To-do · Follow-ups · Personal · Notes · Archived tabs (`?view=`), a plain header (2026-11-17: date · sprint day, greeting, three summary pills — overdue · follow-ups need you · people waiting on your reply — and underline tabs whose counts are only what needs you; search in the desktop top bar), Work to-dos as one white list card in two groups (**Needs you**: late, due today, then follow-ups that need you — first 6 + "Show N more", the just-added to-do always shown and highlighted, and a line when personal to-dos are due or late · **Coming up** by day, No date last) beside a **People** card (Waiting on you with Reply · You're waiting on with Nudge; both open the thread), Follow-ups laid out like Notes — a **New update** composer card (type dropdown — General / Waiting on / I told / They told me — title, optional rich first message, who/where, reminder or "said on" date, star) beside the follow-up list (Your turn · Nudge due · Waiting), rows open the entry dialog (2026-11-01); **Personal** is its own tab (2026-11-17; was an All / Work / Personal switch on To-do) showing sticky notes whose dialog has an Edit action and puts the content and timeline in one column — see §5.3. |
-| Notes | `/notes`, `/notes/new`, `/notes/[id]`, `/notes/[id]/edit` | Live | Notebooks: note → sections → pages — see §5.4. |
+| Notes | `/notes`, `/notes/new`, `/notes/[id]`, `/notes/[id]/edit` | Live | Notebooks: note → sections → pages, with Claude artifacts kept inside pages — see §5.4. |
 | Resources | `/resources`, `/resources/<type>` | Live | Typed personal library, one page per type. Gmail imports use their source email dates — see §5.5. |
 | Favourites | `/favourites` | Live | Everything starred in one place — see §5.6. |
 | Ask | top bar button (≥1024) / tab bar item (phones); full-height side drawer on desktop | Live | Chat that answers questions about your own records, with numbered links to the sources, looks things up across your logs and Tracker, and proposes Tracker changes (add, done, reopen, reschedule, update) you confirm with one click — see §5.13. |
@@ -422,6 +422,23 @@ date is when WorkNest should prompt the user to follow up again if nobody has re
   Each section header has an **Add page** icon beside Duplicate and Delete, so a page
   can be added without unfolding the section and scrolling to its bottom button
   (2026-11-28); it opens the section and scrolls to the new page.
+- **Artifacts (2026-12-09):** a page can hold interactive HTML pages made in Claude.
+  **Add artifact** in the page's toolbar takes the file from Claude's *Export → HTML*
+  (≤4 MB, dropped or chosen); the title is filled in from the file and can be changed.
+  WorkNest keeps the whole file, so deleting the artifact in Claude changes nothing here.
+  There is no link back to Claude.
+  - **While editing** it is one block (drag, *Replace file*, remove). A page can hold
+    several, with ordinary text around them.
+  - **While reading** it is a card: still preview, title, size, **Open** and **Full screen**.
+  - **Open** runs it beside **My notes**, the page's own text, which saves as you type.
+    *My notes* hides or shows that panel; on phones it switches between the two and the
+    artifact keeps its state. *Notebook*, or the browser's Back, returns to the same spot.
+    **Full screen** starts with the artifact alone.
+  - Buttons, quizzes, animations and topic links work. Not kept: anything the artifact
+    itself remembers between visits. Not possible: features that need claude.ai (asking
+    Claude, shared data); the popup warns when a file uses them. Anything it loads from
+    the internet needs a connection.
+  - Changing the artifact in Claude doesn't change it here; export again and *Replace file*.
 
 ### 5.5 Resources
 
@@ -713,6 +730,7 @@ open their page, resources go to Resources).
   what it creates, or **before → after** for title/description/icon, and pages
   changed/new/removed for a document — with **Save changes** and **Revert**; nothing is
   saved until Save. A long pasted message shows its first lines with **Show all**.
+  A page it rewrites keeps the artifacts that were on it (2026-12-09).
 - **Work logs through Quick log.** Notes for a day ("create a work log for 20 Nov: …")
   come back as a **Work log** card with the day and the notes; **Open in Quick log**
   opens Quick log on that day with the notes filled in, where they're read, reviewed and

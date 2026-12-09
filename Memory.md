@@ -4,7 +4,7 @@
 > (with the *why*), gotchas that cost time before, and a changelog. Newest first in
 > every section. Update rules are in `AGENTS.md` §2.
 >
-> Last synced with the codebase: **2026-12-07**
+> Last synced with the codebase: **2026-12-09**
 
 ---
 
@@ -24,6 +24,16 @@
   take ~4.5 MB — lower the limit or move files to Vercel Blob (free, hard-capped).
 
 ## Decisions
+
+- **2026-12-09 — Claude artifacts are stored as whole HTML files, not links.** The owner may delete
+  the artifact in Claude, and claude.ai refuses to be embedded (`frame-ancestors 'self'`). The file is a
+  `NoteArtifact` row and the page's JSON holds its id. No FK to the page, because `updateNote` gives a
+  page a new id when it changes section and pages can be duplicated; unused rows go after 7 days instead.
+  Uploaded HTML runs with an origin of its own: `sandbox` without `allow-same-origin` on the iframe **and**
+  in the response's CSP, so opening the URL directly is no different. Never add `allow-same-origin`, and
+  never serve HTML from `/api/tracker-files` or `/api/attachments`. The study view edits the page's text
+  with the artifacts taken out and puts them back on save (`page-notes.ts`), so select-all can't delete one.
+  Next step agreed with the owner: let Claude save artifacts itself through MCP.
 
 - **2026-12-07 — Gmail imports use the full label and show source email dates.** The Drupal Daily label can contain both Module Watch and other digests. Enumerate it by Gmail label ID and page through its history. Read Drupal project links within each Module Watch card, including issues with different link captions. Backfill the Gmail timestamp for existing resources and retry old zero-result receipts. Keep the actual import time for the New badge and retain Undo receipts.
 
@@ -1060,6 +1070,14 @@ is done on the real rendered app.
 
 ## Gotchas
 
+- **TipTap JSON can't go to a server action as it is.** `editor.getJSON()` gives `attrs` objects with no
+  prototype, and the action fails with "Cannot access toStringTag on the server". Send
+  `JSON.parse(JSON.stringify(doc))`. The note form avoids it by posting a JSON string. (2026-12-09)
+- **Lock page scroll on `<body>`, not `<html>`.** `<body>` has `overflow-x: hidden`, so hiding `<html>`'s
+  overflow turns it into a scroll box and the sticky header and sidebar slide away. (2026-12-09)
+- **A TipTap page that starts with a block like an image or artifact opens with it selected**, so the first
+  toolbar press replaces it. `RichTextEditor` moves the cursor to the first text in `onCreate`. (2026-12-09)
+
 - **`npx skills` crashes on the shell's default Node 16** (`styleText` isn't exported by
   `node:util`). Put a newer nvm Node first on `PATH` (e.g. `~/.nvm/versions/node/v24.*/bin`)
   before installing or updating skills.
@@ -1279,6 +1297,7 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-09 — Notes: Claude artifacts kept inside pages (Add artifact, card, study view with autosaving My notes, full screen); Ask keeps a page's artifacts when it rewrites the page — `components/notes/{ArtifactBlock,ArtifactDialog,ArtifactStudy,page-notes}`, `lib/note-artifacts.ts`, `lib/note-artifact-store.ts`, `app/api/note-artifacts`, migration `note_artifacts`
 - 2026-12-07 — Fixed missing Drupal Module Watch resources, added full-label check counts, and displayed and backfilled original email dates — `lib/{drupal-digest,gmail,resource-types}.ts`, `components/{profile,resources}`, migration `gmail_import_email_dates`
 - 2026-11-28 — Notes: Add page icon on each section header in the editor; Full screen toggle in the reader; section header wraps by card width — `components/notes/{SectionEditor,NoteReader}.tsx`, `app/globals.css`
 - 2026-11-28 — Fixed invalid Gmail Undo dialog nesting on both Resources views and gave each confirmation dialog unique accessible label IDs — `components/resources/{resource-library,resource-type-view}.tsx`, `components/ui/confirmation-dialog.tsx`

@@ -210,6 +210,20 @@ export async function updateNote(
   });
 }
 
+/** Replaces one page's body (notes written beside an artifact). False when the page isn't this user's. */
+export async function updateNotePageContent(userId: string, noteId: string, pageId: string, content: unknown) {
+  return prisma.$transaction(async (tx) => {
+    const note = { id: noteId, userId, deletedAt: null };
+    const saved = await tx.notePage.updateMany({
+      where: { id: pageId, section: { note } },
+      data: { content: asJson(content) },
+    });
+    if (saved.count === 0) return false;
+    await tx.note.updateMany({ where: note, data: { updatedAt: new Date() } });
+    return true;
+  });
+}
+
 /**
  * Renames a note or changes its description or icon, leaving its sections and
  * pages alone (Ask's "change notebook"). Fields left undefined stay as they are.

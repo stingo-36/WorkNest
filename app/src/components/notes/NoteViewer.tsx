@@ -5,7 +5,9 @@ import { EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/components/cn";
+import { ARTIFACT_NODE } from "@/lib/note-artifacts";
 
+import { ArtifactBlock, ArtifactContext, type OpenArtifact } from "./ArtifactBlock";
 import { CodeBlock } from "./CodeBlock";
 import { estimateDocHeight } from "./doc-height";
 import { isJumping, NOTE_SCROLL_END } from "./smooth-scroll";
@@ -27,7 +29,7 @@ function isBlank(doc: JSONContent): boolean {
   const blocks = doc.content;
   if (!Array.isArray(blocks) || blocks.length === 0) return true;
   return blocks.every(
-    (block) => !Array.isArray(block.content) || block.content.length === 0,
+    (block) => block.type !== ARTIFACT_NODE && (!Array.isArray(block.content) || block.content.length === 0),
   );
 }
 
@@ -111,11 +113,12 @@ function dequeue(job: MountJob) {
  * deferral below — a mounted ProseMirror instance is the expensive part, not
  * the element it renders into.
  */
-function NoteDocument({ doc }: { doc: JSONContent }) {
+function NoteDocument({ doc, onOpenArtifact }: { doc: JSONContent; onOpenArtifact?: OpenArtifact }) {
   const extensions = useMemo(
     () =>
       buildNoteExtensions({
         codeBlockNodeView: ReactNodeViewRenderer(CodeBlock),
+        artifactNodeView: ReactNodeViewRenderer(ArtifactBlock),
         // the reader's topic title is an h3 — page headings start at h4
         headingOffset: 3,
       }),
@@ -134,7 +137,13 @@ function NoteDocument({ doc }: { doc: JSONContent }) {
     [doc, extensions],
   );
 
-  return <EditorContent editor={editor} />;
+  const artifacts = useMemo(() => ({ onOpen: onOpenArtifact }), [onOpenArtifact]);
+
+  return (
+    <ArtifactContext.Provider value={artifacts}>
+      <EditorContent editor={editor} />
+    </ArtifactContext.Provider>
+  );
 }
 
 export type NoteViewerProps = {
@@ -146,6 +155,8 @@ export type NoteViewerProps = {
    * below the fold can wait.
    */
   priority?: boolean;
+  /** Opens one of the page's artifacts beside its notes. */
+  onOpenArtifact?: OpenArtifact;
   className?: string;
 };
 
@@ -164,7 +175,7 @@ export type NoteViewerProps = {
  * `rootMargin` is deliberately generous: the goal is for the editor to be ready
  * before you have scrolled to it, not the moment it becomes visible.
  */
-export function NoteViewer({ content, priority, className }: NoteViewerProps) {
+export function NoteViewer({ content, priority, onOpenArtifact, className }: NoteViewerProps) {
   const doc = useMemo(() => asDoc(content), [content]);
   const blank = useMemo(() => isBlank(doc), [doc]);
   const estimatedHeight = useMemo(() => estimateDocHeight(doc), [doc]);
@@ -232,7 +243,7 @@ export function NoteViewer({ content, priority, className }: NoteViewerProps) {
   return (
     <div ref={host} className={cn("min-w-0", className)}>
       {mounted ? (
-        <NoteDocument doc={doc} />
+        <NoteDocument doc={doc} onOpenArtifact={onOpenArtifact} />
       ) : (
         // holds about the page's real height so nothing below lurches when the
         // skeleton is swapped for the content (see estimateDocHeight)
