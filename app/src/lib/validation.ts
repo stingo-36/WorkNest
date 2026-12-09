@@ -481,7 +481,10 @@ export const createFollowUpSchema = z
     value.kind === "Task" && value.personal ? value : { ...value, subject: value.subject.replace(/\s+/g, " ") },
   );
 
-/** Rewrite a personal to-do's text (sticky notes are editable; work records aren't). */
+/** Change the title of a note, work to-do or follow-up. */
+export const renameFollowUpSchema = z.object({ followUpId: idSchema, subject: cleanLine(300) });
+
+/** Rewrite a personal to-do's text: title and details together, line breaks kept. */
 export const editPersonalTodoSchema = z.object({ followUpId: idSchema, subject: noteLines(1_000) });
 
 /**

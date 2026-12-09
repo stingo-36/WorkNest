@@ -4,7 +4,7 @@
 > (with the *why*), gotchas that cost time before, and a changelog. Newest first in
 > every section. Update rules are in `AGENTS.md` §2.
 >
-> Last synced with the codebase: **2026-12-07**
+> Last synced with the codebase: **2026-12-09**
 
 ---
 
@@ -24,6 +24,12 @@
   take ~4.5 MB — lower the limit or move files to Vercel Blob (free, hard-capped).
 
 ## Decisions
+
+- **2026-12-09 — Titles of notes, work to-dos and follow-ups can be changed.** The owner couldn't fix a
+  meeting note's title. This replaces "work to-dos are not editable" (2026-10-21) for the title only:
+  messages keep their own rules, and no old title is kept. It's a click-to-edit heading that saves on
+  leaving, not a field inside **Edit**, because Edit covers only the note's text and the other kinds
+  have no Edit at all.
 
 - **2026-12-07 — Gmail imports use the full label and show source email dates.** The Drupal Daily label can contain both Module Watch and other digests. Enumerate it by Gmail label ID and page through its history. Read Drupal project links within each Module Watch card, including issues with different link captions. Backfill the Gmail timestamp for existing resources and retry old zero-result receipts. Keep the actual import time for the New badge and retain Undo receipts.
 
@@ -1279,6 +1285,7 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-09 — Tracker: titles of notes, work to-dos and follow-ups can be edited in the opened entry — `components/tracker/entry-dialog.tsx`, `lib/follow-ups.ts` (`renameFollowUp`)
 - 2026-12-07 — Fixed missing Drupal Module Watch resources, added full-label check counts, and displayed and backfilled original email dates — `lib/{drupal-digest,gmail,resource-types}.ts`, `components/{profile,resources}`, migration `gmail_import_email_dates`
 - 2026-11-28 — Notes: Add page icon on each section header in the editor; Full screen toggle in the reader; section header wraps by card width — `components/notes/{SectionEditor,NoteReader}.tsx`, `app/globals.css`
 - 2026-11-28 — Fixed invalid Gmail Undo dialog nesting on both Resources views and gave each confirmation dialog unique accessible label IDs — `components/resources/{resource-library,resource-type-view}.tsx`, `components/ui/confirmation-dialog.tsx`

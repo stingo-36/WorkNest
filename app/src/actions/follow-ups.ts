@@ -13,6 +13,7 @@ import {
   editPersonalTodoSchema,
   listUpdateRevisionsSchema,
   pingFollowUpSchema,
+  renameFollowUpSchema,
   rescheduleFollowUpSchema,
   setFollowUpAddedSchema,
   setFollowUpArchivedSchema,
@@ -118,6 +119,17 @@ export async function setFollowUpTags(input: unknown) {
   const parsed = parseOrFail(setFollowUpTagsSchema, input);
   if (!parsed.ok) return parsed;
   const followUp = await followUps.setFollowUpTags(userId, parsed.data.followUpId, parsed.data.tags);
+  if (!followUp) return notFound("Entry not found");
+  revalidatePath("/tracker");
+  return ok(followUp);
+}
+
+/** Change the title of a note, work to-do or follow-up. Input: { followUpId, subject } */
+export async function renameFollowUp(input: unknown) {
+  const userId = await requireUserId();
+  const parsed = parseOrFail(renameFollowUpSchema, input);
+  if (!parsed.ok) return parsed;
+  const followUp = await followUps.renameFollowUp(userId, parsed.data.followUpId, parsed.data.subject);
   if (!followUp) return notFound("Entry not found");
   revalidatePath("/tracker");
   return ok(followUp);

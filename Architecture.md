@@ -4,7 +4,7 @@
 > delete a module, route, model or script, update the relevant section in the same
 > change.
 >
-> Last synced with the codebase: **2026-12-07**
+> Last synced with the codebase: **2026-12-09**
 
 ---
 
@@ -222,7 +222,7 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `actions/admin.ts` | Admin-only password reset, whole-workspace record erasure and account deletion; Zod → `lib/admin.ts` → `/admin` revalidation |
 | `actions/worklog.ts` | open today/by date, get, adjacent, list, update, delete, meetings CRUD, meeting minutes (`listMeetingMinutesOptions`, `linkMeetingMinutes`, `createMeetingMinutes`, `unlinkMeetingMinutes`), learning notes, link attachments, delete attachment |
 | `actions/tickets.ts` | create standalone, find, upsert-for-work-log, save work update, detach, get, list, projects, active, update, append/delete history entry, delete ticket |
-| `actions/follow-ups.ts` | create (with optional `pinned`), `pingFollowUp`, add update, `editFollowUpUpdate` (text only), `listUpdateRevisions`, pin, status, reschedule, `setFollowUpAdded` (re-date `createdAt`), `setFollowUpTags`, `setNotePerson` (a note's "With"), `editPersonalTodo`, `listTodosForDay`, delete, list, people |
+| `actions/follow-ups.ts` | create (with optional `pinned`), `pingFollowUp`, add update, `editFollowUpUpdate` (text only), `listUpdateRevisions`, pin, status, reschedule, `setFollowUpAdded` (re-date `createdAt`), `setFollowUpTags`, `renameFollowUp` (the title of anything but a personal to-do), `setNotePerson` (a note's "With"), `editPersonalTodo`, `listTodosForDay`, delete, list, people |
 | `actions/notes.ts` | create, update, delete (trash), restore, toggle favourite |
 | `actions/content.ts` | tasks, links, resources CRUD (create refuses a link already saved) + `toggleResourceFavorite`, `mergeResourceTypes` / `undoMergeResourceTypes` (retype + Profile type list) |
 | `actions/gmail.ts` | `syncGmailNow`, `saveGmailRule`, `disconnectGmail`, `undoGmailImport` |
