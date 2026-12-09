@@ -43,6 +43,12 @@
   with the artifacts taken out and puts them back on save (`page-notes.ts`), so select-all can't delete one.
   Claude can also save them itself (next entry up).
 
+- **2026-12-09 — Titles of notes, work to-dos and follow-ups can be changed.** The owner couldn't fix a
+  meeting note's title. This replaces "work to-dos are not editable" (2026-10-21) for the title only:
+  messages keep their own rules, and no old title is kept. It's a click-to-edit heading that saves on
+  leaving, not a field inside **Edit**, because Edit covers only the note's text and the other kinds
+  have no Edit at all.
+
 - **2026-12-07 — Gmail imports use the full label and show source email dates.** The Drupal Daily label can contain both Module Watch and other digests. Enumerate it by Gmail label ID and page through its history. Read Drupal project links within each Module Watch card, including issues with different link captions. Backfill the Gmail timestamp for existing resources and retry old zero-result receipts. Keep the actual import time for the New badge and retain Undo receipts.
 
 - **2026-11-28 — Note full screen hides the app chrome itself, then asks the browser.** `data-note-fullscreen` on the reader hides `.app-side`/`.app-deskbar`/`.app-topbar`/`.app-tabbar` via `:has()` and sets `--dock-clearance: 0`; `requestFullscreen` on `<html>` is best effort (missing on iPhone Safari, refused in embedded previews). Fullscreening the reader element instead would move scrolling off `window` and break the reader's scroll tracking and jumps.
@@ -1311,6 +1317,7 @@ is done on the real rendered app.
 
 - 2026-12-09 — Profile → Claude: Claude Code can save artifacts into notebooks over MCP; saving the note editor keeps pages added while it was open — `app/api/mcp`, `lib/claude-{connection,tools,artifacts}.ts`, `components/profile/claude-settings.tsx`, `lib/note-store.ts`, migration `claude_connection`
 - 2026-12-09 — Notes: Claude artifacts kept inside pages (Add artifact, card, study view with autosaving My notes, full screen); Ask keeps a page's artifacts when it rewrites the page — `components/notes/{ArtifactBlock,ArtifactDialog,ArtifactStudy,page-notes}`, `lib/note-artifacts.ts`, `lib/note-artifact-store.ts`, `app/api/note-artifacts`, migration `note_artifacts`
+- 2026-12-09 — Tracker: titles of notes, work to-dos and follow-ups can be edited in the opened entry — `components/tracker/entry-dialog.tsx`, `lib/follow-ups.ts` (`renameFollowUp`)
 - 2026-12-07 — Fixed missing Drupal Module Watch resources, added full-label check counts, and displayed and backfilled original email dates — `lib/{drupal-digest,gmail,resource-types}.ts`, `components/{profile,resources}`, migration `gmail_import_email_dates`
 - 2026-11-28 — Notes: Add page icon on each section header in the editor; Full screen toggle in the reader; section header wraps by card width — `components/notes/{SectionEditor,NoteReader}.tsx`, `app/globals.css`
 - 2026-11-28 — Fixed invalid Gmail Undo dialog nesting on both Resources views and gave each confirmation dialog unique accessible label IDs — `components/resources/{resource-library,resource-type-view}.tsx`, `components/ui/confirmation-dialog.tsx`

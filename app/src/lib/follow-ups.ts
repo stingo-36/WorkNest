@@ -338,6 +338,19 @@ export async function setFollowUpTags(userId: string, followUpId: string, tags: 
 }
 
 /**
+ * Change an entry's title; what's recorded on it is untouched. Not for a personal
+ * to-do, whose `subject` is its whole text (`editPersonalTodo`).
+ */
+export async function renameFollowUp(userId: string, followUpId: string, subject: string) {
+  const result = await prisma.followUp.updateMany({
+    where: { id: followUpId, userId, personal: false },
+    data: { subject },
+  });
+  if (result.count === 0) return null;
+  return getFollowUp(userId, followUpId);
+}
+
+/**
  * Rewrite a sticky note's text. Only a personal to-do: its text is a scribble,
  * not a record, and its timeline (done / reopened, notes) is left untouched.
  */

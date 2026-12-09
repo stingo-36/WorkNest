@@ -351,6 +351,10 @@ date is when WorkNest should prompt the user to follow up again if nobody has re
   and *Earlier*; each group's rows flow into 2 columns from 1024px and 3 from 1440px.
 - Notes also hold **minutes of meeting**: ones written from a work-log meeting card are
   tagged `#mom` (search `#mom` to list them) and linked back from that meeting (§5.1).
+- **Titles can be changed** (2026-12-09): in the opened note, work to-do or follow-up, click
+  the title or its pencil. Enter or leaving the field saves (so the note's own **Save** takes
+  a changed title with it), Esc cancels, an empty title keeps the old one. A personal to-do's
+  title is edited with its details, through its own **Edit**.
 - Any entry can be **starred as a favourite** (sorts first; open ones show in Favourites).
 - Every to-do, sticky and follow-up row has a **delete** button (trash, shown on hover/focus from md, always on phones; note rows don't — a note is deleted from its dialog)
   with a confirmation; the dialog keeps its own Delete too. *Today* lists to-dos before

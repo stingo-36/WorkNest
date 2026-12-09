@@ -3,7 +3,7 @@
 import { Archive, ArchiveRestore, Pencil, Check, ChevronDown, ChevronRight, History, MessageSquareReply, Plus, RotateCcw, Send, Star, Trash2 } from "lucide-react";
 import { useContext, useRef, useState, useTransition } from "react";
 import { format, parseISO } from "date-fns";
-import { addFollowUpUpdate, editFollowUpUpdate, editPersonalTodo, listUpdateRevisions, setNotePerson, deleteFollowUp, rescheduleFollowUp, setFollowUpAdded, setFollowUpArchived, setFollowUpPinned, setFollowUpStatus, setFollowUpTags } from "@/actions/follow-ups";
+import { addFollowUpUpdate, editFollowUpUpdate, editPersonalTodo, listUpdateRevisions, renameFollowUp, setNotePerson, deleteFollowUp, rescheduleFollowUp, setFollowUpAdded, setFollowUpArchived, setFollowUpPinned, setFollowUpStatus, setFollowUpTags } from "@/actions/follow-ups";
 import { cn } from "@/components/cn";
 import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
@@ -31,8 +31,79 @@ export function EntryEyebrow({ entry }: { entry: TrackerEntry }) {
 }
 
 export function EntryTitle({ entry }: { entry: TrackerEntry }) {
-  const title = entry.personal ? splitSticky(entry.subject).title || entryLabel(entry) : entry.subject;
-  return <span className={cn("[overflow-wrap:anywhere]", entry.status === "Done" && entry.kind !== "Note" && "text-text-muted line-through")}>{title}</span>;
+  const struck = entry.status === "Done" && entry.kind !== "Note" && "text-text-muted line-through";
+  // A personal to-do's title and details are one text, edited together in its body.
+  if (entry.personal) return <span className={cn("[overflow-wrap:anywhere]", struck)}>{splitSticky(entry.subject).title || entryLabel(entry)}</span>;
+  return <EditableTitle key={entry.id} entry={entry} className={struck || undefined} />;
+}
+
+/**
+ * Click the title (or its pencil) to change it. Enter or leaving the field saves,
+ * so the note's own Save button takes a half-typed title with it; Escape cancels.
+ */
+function EditableTitle({ entry, className }: { entry: TrackerEntry; className?: string }) {
+  const { run, pending } = useRun();
+  const [draft, setDraft] = useState<string | null>(null);
+  // Shown from the moment it's saved until the refreshed entry arrives.
+  const [saved, setSaved] = useState<{ from: string; to: string } | null>(null);
+  const title = saved?.from === entry.subject ? saved.to : entry.subject;
+  const pencil = useRef<HTMLButtonElement>(null);
+
+  function save() {
+    if (draft === null || pending) return;
+    const next = draft.replace(/\s+/g, " ").trim();
+    if (!next || next === title) return setDraft(null);
+    run(() => renameFollowUp({ followUpId: entry.id, subject: next }), "Title saved", () => {
+      setSaved({ from: entry.subject, to: next });
+      setDraft(null);
+    });
+  }
+
+  if (draft === null) {
+    return (
+      <span className="flex min-h-11 items-start gap-1 md:min-h-7">
+        <span onClick={() => setDraft(title)} className={cn("min-w-0 cursor-text [overflow-wrap:anywhere]", className)}>{title}</span>
+        <Button ref={pencil} size="xs" variant="ghost" iconOnly aria-label="Edit title" title="Edit title" onClick={() => setDraft(title)} className="shrink-0">
+          <Pencil aria-hidden="true" />
+        </Button>
+      </span>
+    );
+  }
+
+  return (
+    // The hidden copy sizes the field to its text, so nothing below moves when it
+    // opens or closes — a button pressed to leave the field would miss its click.
+    // `font` is important: phones force 16px on every field (globals.css), and the
+    // two must wrap alike.
+    <span className="relative -mx-2 block min-h-11 rounded-md px-2 outline-2 md:min-h-7 outline-offset-2 outline-ring">
+      <span aria-hidden="true" className="invisible block whitespace-pre-wrap [overflow-wrap:anywhere]">{draft || " "}</span>
+      <textarea
+        aria-label="Title"
+        rows={1}
+        autoFocus
+        maxLength={300}
+        value={draft}
+        readOnly={pending}
+        onFocus={(event) => event.target.select()}
+        onChange={(event) => setDraft(event.target.value.replace(/\n/g, " "))}
+        onBlur={save}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === "Enter") {
+            event.preventDefault();
+            save();
+          } else if (event.key === "Escape") {
+            // Only this field, not the whole dialog.
+            event.preventDefault();
+            event.stopPropagation();
+            setDraft(null);
+            window.setTimeout(() => pencil.current?.focus(), 0);
+          }
+        }}
+        className="absolute inset-0 size-full resize-none overflow-hidden bg-transparent px-2 outline-none [font:inherit]! [letter-spacing:inherit] [overflow-wrap:anywhere]"
+      />
+    </span>
+  );
 }
 
 /** Facts, date, actions, add-an-update and the history — the opened entry's dialog. */
