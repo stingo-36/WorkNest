@@ -15,6 +15,8 @@ export default async function EditNotePage({
 }) {
   const { noteId } = await params;
   const userId = await requireUserId();
+  // Taken before the read: a page added in between is then kept, not removed, on save.
+  const openedAt = new Date().toISOString();
   const note = await getNote(userId, noteId);
   if (!note) notFound();
 
@@ -30,6 +32,7 @@ export default async function EditNotePage({
         submitLabel="Save changes"
         defaults={{
           id: note.id,
+          openedAt,
           title: note.title,
           description: note.description,
           iconName: note.iconName,

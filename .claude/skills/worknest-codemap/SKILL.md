@@ -74,6 +74,7 @@ Models: `Note` → `NoteSection` → `NotePage` (TipTap JSON), `NoteArtifact` (H
 - List: `components/notes/NoteLibrary.tsx` · Read: `NoteReader.tsx`, `NoteViewer.tsx`, `smooth-scroll.ts`, `doc-height.ts`
 - Edit: `components/notes/NoteForm.tsx`, `SectionEditor.tsx`, `PageEditor.tsx`, `RichTextEditor.tsx`, `editor-extensions.ts`, `CodeBlock.tsx`, `NoteIcon.tsx`, `NoteIconPicker.tsx`, `note-field.tsx`
 - Artifacts (Claude HTML exports): `components/notes/ArtifactBlock.tsx` (editor block + reading card), `ArtifactDialog.tsx` (add / replace), `ArtifactStudy.tsx` (artifact beside My notes, full screen), `page-notes.ts` (page text apart from its artifacts) · Lib: `lib/note-artifacts.ts` (sandbox, limits, helper script), `lib/note-artifact-store.ts` · Routes: `app/api/note-artifacts/route.ts`, `app/api/note-artifacts/[artifactId]/route.ts`
+- Claude saves artifacts itself (MCP, PRD §5.7): `app/api/mcp/route.ts` (the address), `app/api/mcp/upload/route.ts` (the exact file) · Lib: `lib/claude-connection.ts` (token, upload passes), `lib/claude-tools.ts` (the two tools), `lib/claude-artifacts.ts` (which notebook, section, page) · Profile card: `components/profile/claude-settings.tsx`, `actions/claude.ts` · Model: `ClaudeConnection`
 
 ### Resources — PRD §5.5
 Models: `Resource` (+ `UserList` for types), `GmailConnection`, `GmailImport`
@@ -87,7 +88,7 @@ Models: `Resource` (+ `UserList` for types), `GmailConnection`, `GmailImport`
 ### Profile & settings — PRD §5.7
 Models: `User`, `UserList`
 - Route: `app/(app)/profile/page.tsx` · Actions: `actions/profile.ts`, `actions/user-lists.ts`
-- UI: `components/profile/profile-form.tsx`, `list-editors.tsx`, `ai-settings.tsx`, `gmail-settings.tsx`, `password-settings.tsx`, `components/ui/password-field.tsx`
+- UI: `components/profile/profile-form.tsx`, `list-editors.tsx`, `ai-settings.tsx`, `gmail-settings.tsx`, `claude-settings.tsx`, `password-settings.tsx`, `components/ui/password-field.tsx`
 
 ### Achievements — PRD §5.8
 Models: `Achievement`, `AchievementFile`

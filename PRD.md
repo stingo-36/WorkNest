@@ -62,7 +62,7 @@ placeholder page) · **Retired** (redirects).
 | Favourites | `/favourites` | Live | Everything starred in one place — see §5.6. |
 | Ask | top bar button (≥1024) / tab bar item (phones); full-height side drawer on desktop | Live | Chat that answers questions about your own records, with numbered links to the sources, looks things up across your logs and Tracker, and proposes Tracker changes (add, done, reopen, reschedule, update) you confirm with one click — see §5.13. |
 | Quick log | full-screen dialog (sidebar button, phone tab bar +, Work Logs header) | Live | Paste rough text → AI draft → review → apply, for a work log, to-dos or follow-ups — see §5.10. |
-| Profile | `/profile` (account menu) | Live | Name, sprint calendar, tickets on/off, AI summary key, Gmail import for Drupal Module Watch — see §5.7. |
+| Profile | `/profile` (account menu) | Live | Name, sprint calendar, tickets on/off, AI summary key, Gmail import for Drupal Module Watch, Claude connection — see §5.7. |
 | Achievements | `/achievements` (account menu) | Live | Certifications/courses/awards timeline with certificates — see §5.8. |
 | Reports | `/reports` (account menu) | Live | "5-15 Report" per sprint, ready to paste into a doc — see §5.9. |
 | Kaizen phone link | `/api/mobile/*` (no page) | Live | The owner's Kaizen mobile app signs in once and shows the Tracker (Work / Personal to-dos, follow-ups, notes), can add entries, tick them and edit sticky notes, and lists and adds Resources. Nothing else in WorkNest is reachable — see §5.14. |
@@ -438,7 +438,8 @@ date is when WorkNest should prompt the user to follow up again if nobody has re
     itself remembers between visits. Not possible: features that need claude.ai (asking
     Claude, shared data); the popup warns when a file uses them. Anything it loads from
     the internet needs a connection.
-  - Changing the artifact in Claude doesn't change it here; export again and *Replace file*.
+  - Changing the artifact in Claude doesn't change it here; export again and *Replace file*,
+    or ask Claude Code to save it again (§5.7, Claude).
 
 ### 5.5 Resources
 
@@ -538,6 +539,15 @@ two columns.
   revokes the grant). Shows the connected address, last check and last error. **Check now**
   also reports the number of emails under the label and modules added. Off with a
   note when the server has no `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
+- **Claude** (its own section, 2026-12-09): **Connect Claude Code** makes a private token and
+  shows the one command to run in the terminal; it is shown once. Then *"Save this artifact to
+  WorkNest, in AI Agents, section Lectures"* adds a page holding the artifact, and Claude
+  gives back its link. Claude sees the names of notebooks and sections, and can add or update
+  artifacts. It can't delete anything or read what's written in WorkNest. It asks when the
+  notebook or section isn't found or the page already exists; updating keeps the page's
+  notes. The card shows when it was last used, **New token** and **Disconnect**; changing the
+  password also ends it. Claude Code only: the Claude website and phone app need a sign-in
+  (OAuth), which isn't built.
 - **AI summaries** (a card under Account): the user's own **OpenRouter API key** (checked with OpenRouter on
   save, stored encrypted, never shown again — only its last 4 characters) and an
   optional model list (empty = free Gemma, then any free model). Saves on its own, not via the bar.

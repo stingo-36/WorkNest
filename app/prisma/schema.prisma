@@ -161,6 +161,7 @@ model User {
   sprintReports           SprintReport[]
   gmailConnection         GmailConnection?
   gmailImports            GmailImport[]
+  claudeConnection        ClaudeConnection?
 
   @@index([email])
 }
@@ -652,6 +653,20 @@ model Resource {
   @@index([userId, type])
   @@index([userId, createdAt])
   @@index([userId, sourceMessageId])
+}
+
+/// Profile → Claude: the one token that lets Claude add artifacts to Notes
+/// (lib/claude-connection.ts). Only its hash is kept; the token is shown once.
+model ClaudeConnection {
+  userId      String    @id
+  /// SHA-256 of the token, hex
+  tokenHash   String    @unique
+  /// The account's authVersion when it was made: a password change ends it, like sessions
+  authVersion Int
+  createdAt   DateTime  @default(now())
+  lastUsedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// Profile → Gmail import: one read-only Gmail account per user. Emails under

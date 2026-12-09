@@ -86,7 +86,8 @@ export async function updateNote(
   const parsed = parseNotePayload(formData);
   if (!parsed.ok) return parsed.state;
 
-  const saved = await store.updateNote(userId, id, parsed.data);
+  const openedAt = new Date(String(formData.get("openedAt") ?? ""));
+  const saved = await store.updateNote(userId, id, parsed.data, Number.isNaN(openedAt.getTime()) ? undefined : openedAt);
   if (!saved) return { message: "That note no longer exists." };
 
   revalidatePath("/notes");

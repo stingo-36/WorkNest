@@ -46,7 +46,7 @@
     ├── components.json        shadcn config (utils alias → @/components/cn)
     ├── prisma/
     │   ├── schema.prisma      the data model (§5)
-    │   ├── migrations/        migrations from init 2026-09-11 → gmail_import_email_dates 2026-12-07
+    │   ├── migrations/        migrations from init 2026-09-11 → claude_connection 2026-12-09
     │   └── seed*.ts           seed scripts (§8)
     ├── scripts/
     │   ├── hosted-db.mjs      migrate (+ optional seed) the hosted DB
@@ -99,6 +99,8 @@ authenticated shell.
 | `GET /api/tracker-files/[fileId]` | route handler | owner-only download; images/PDF/text inline, everything else as attachment, `nosniff` |
 | `POST /api/note-artifacts` | route handler | add an HTML page to Notes (fields `file` ≤4 MB, `title`) → `{ artifact: { id, title, size } }` |
 | `GET /api/note-artifacts/[artifactId]` | route handler | owner-only; the one route that serves user HTML **as a page**, so it always sends `Content-Security-Policy: sandbox …` without `allow-same-origin`, so its scripts run but can't act as WorkNest |
+| `/api/mcp` | route handler | where Claude Code connects (MCP over HTTP, stateless, `@modelcontextprotocol/server`). Public to the proxy; every request needs the bearer token from Profile → Claude, else 401. Tools: `list_notebooks`, `save_artifact` |
+| `POST /api/mcp/upload` | route handler | the artifact file as raw bytes (≤4 MB), with a 15-minute upload pass from `save_artifact` as the bearer → plain text with the page's link |
 | `POST /api/work-logs/[workLogId]/ai-refresh` | route handler | leave-the-editor beacon: 202 now, then `after()` regenerates the AI summary/title if the content changed (not sent after Finish day: the read page's `?finished=1` refreshes a stale summary instead) |
 | `GET /api/attachments/[attachmentId]` | route handler | owner-only download |
 | `POST /api/achievements/[achievementId]/files` | route handler | certificate upload (field `files`) |
@@ -194,6 +196,8 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `lib/follow-ups.ts` | `OPEN_ON_LISTS` (the one definition of open and not archived, spread into every "what's open" query: Tracker, Work Logs, sprint report, Ask, Kaizen, Favourites; 2026-11-27), `pingFollowUp` ("I pinged them": one message + Reminder cleared in one transaction), `createFollowUp` takes `pinned`. Tracker entries + append-only updates (text editable via `editFollowUpUpdate`, old text kept as revisions — `listUpdateRevisions`), pin, status, reschedule, tags, `editPersonalTodo` (rewrites a personal to-do's text only), `listTodosAroundDay` (work-log to-dos card) |
 | `lib/note-store.ts`, `lib/notes.ts`, `lib/note-icons.ts`, `lib/note-colors.ts` | notebooks, trash/restore, icon search, accent colours |
 | `lib/note-artifacts.ts`, `lib/note-artifact-store.ts` | artifacts in Notes. Shared: the sandbox rules, title from `<title>`, size limit, `prepareArtifact` (adds the topic-link and storage helper and the light theme when served; the stored HTML is never changed). Server: add, read, and delete the ones no page points at after 7 days (checked on each upload) |
+| `lib/claude-connection.ts` | Claude's token: `createClaudeToken` (SHA-256 stored, shown once, replaces the old one), `verifyClaudeToken`, `removeClaudeConnection`, and upload passes (`createUploadPass` / `verifyUploadPass`: one destination, 15 minutes, HMAC off `AUTH_SECRET`, dead once the connection is) |
+| `lib/claude-tools.ts`, `lib/claude-artifacts.ts` | everything Claude can do: the MCP server with its two tools, and saving (`planArtifactSave` finds the notebook, section and page by title or id and explains what to ask when it can't; `saveArtifactPage` adds a page, or swaps the artifact and keeps the notes) |
 | `lib/note-import.ts` | a pasted document → notebook pages (`marked` lexer → TipTap JSON); the AI in `lib/ask.ts` decides where it goes. `splitMessage` (instruction vs document), `parseDocument` (`#` = the document's own title, `##` = a page, `###`+ headings inside the page), `documentOutline` (what the AI sees), `planDocumentSave` (pages new/changed/removed, `reshaped`) and `saveDocument` (new notebook with one section, or reshape notebook `noteId` to match: pages matched by title anywhere, ignoring case and a leading number; pages and sections not in the document are deleted by `updateNote`). Saved via `importNotebook` in `actions/notes.ts`; title/description/icon-only changes via `saveNotebookDetails` (`updateNoteDetails` in `lib/note-store.ts`); icons found by `findIcon` in `lib/note-icons.ts` |
 | `components/notes/smooth-scroll.ts`, `components/notes/doc-height.ts` | client: frame-by-frame smooth jump that follows a moving target and pauses lazy page mounting while in flight (`isJumping`, `NOTE_SCROLL_END`); estimated height for an unmounted page body. Used by the reader and the editor |
 | `lib/content.ts` | tasks, links, resources (+ favourite, `findResourceByUrl` duplicate check, `mergeResourceTypes` / `restoreResourceTypes`) |
@@ -229,6 +233,7 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `actions/notes.ts` | create, update, delete (trash), restore, toggle favourite, `saveNotePage` (one page's body, from the artifact study view; a `live` autosave skips revalidation) |
 | `actions/content.ts` | tasks, links, resources CRUD (create refuses a link already saved) + `toggleResourceFavorite`, `mergeResourceTypes` / `undoMergeResourceTypes` (retype + Profile type list) |
 | `actions/gmail.ts` | `syncGmailNow`, `saveGmailRule`, `disconnectGmail`, `undoGmailImport` |
+| `actions/claude.ts` | `createClaudeToken` (returned once), `disconnectClaude` |
 | `actions/profile.ts` | `updateProfile`, self-service `changePassword`, `saveAiKey`, `removeAiKey`, `saveAiModel` |
 | `actions/user-lists.ts` | Profile lists: set/reset ordered list, resource-type icon, add/remove project, add/rename/delete/delete-all tags |
 | `actions/reports.ts` | `generateReport`, `editReport` (save the owner's edit of a saved report) |
@@ -279,6 +284,7 @@ User ─┬─ WorkLog ─┬─ Meeting ── MeetingMinutesLink ──► Fol
 | `NoteArtifact` | `userId`, `title`, `size`, `html`. No FK to a page: the `artifact` node in `NotePage.content` holds its id, so pages can be moved, duplicated or restored freely. Never edited (replacing a file adds a row); a row no page points at is deleted after 7 days. **`html` never selected in lists.** Added 2026-12-09 |
 | `Resource` | `type` (free text from the user's list; was an enum), `url?`, `content`, `tags[]`, `favorite`, `source?` ("gmail"), `sourceMessageId?` (Undo key), `sourceEmailDate?` (Gmail message timestamp, with Date header fallback) |
 | `GmailConnection` | one per user (`userId` PK): `email`, sealed `refreshToken`, `label` (default "Drupal Daily"), `resourceType` (default "Drupal"), `lastSyncAt?`, `lastSyncError?` |
+| `ClaudeConnection` | one per user (`userId` PK): `tokenHash` (unique, SHA-256; the token itself is never stored), `authVersion` (the account's when it was made, so a password change or reset ends it), `createdAt`, `lastUsedAt?`. Added 2026-12-09 |
 | `GmailImport` | `(userId, messageId)` PK — emails checked, `added`, `undone`, `checkedVersion`. The first check after migration fetches metadata for legacy successful receipts and retries legacy zero-result receipts once. Undone receipts remain excluded |
 | `SprintReport` | one per `(userId, sprintStart)` (`@db.Date`, UTC midnight like `WorkLog.date`); `content` (Markdown), `model?` (null = built), `generatedAt`, `editedAt?` (owner edited the text; cleared on regenerate) |
 | `Achievement` | `title`, `type` (free text), `status` (`AchievementStatus` InProgress/Completed), `assignedBy?`, `startDate?`/`endDate?` `@db.Date`, `description` |
@@ -299,7 +305,8 @@ writes), `TaskPriority`, `TaskStatus`, `FollowUpStatus`, `EntryKind`,
    WHERE for single-row mutations. Cross-account exceptions live only in `lib/admin.ts`,
    must call `requireAdmin()` first, never trust a client-supplied role, and require the
    exact target email for destructive operations. The `/api/mobile/*` handlers take the
-   `userId` from a verified bearer token (`verifyMobileToken`) instead of the session.
+   `userId` from a verified bearer token (`verifyMobileToken`) instead of the session, and `/api/mcp*` does the same with
+   `verifyClaudeToken` / `verifyUploadPass`.
 2. **Append-only ticket history.** All work-update writes go through
    `prisma.ticketWorkUpdate.upsert` keyed on `(ticketId, workLogId)`:
    same log → in-place (autosave-safe), different log → new row. No code path may

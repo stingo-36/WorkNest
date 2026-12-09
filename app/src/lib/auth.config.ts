@@ -26,6 +26,8 @@ export function isPublicPath(pathname: string): boolean {
   if (pathname.startsWith("/api/auth")) return true;
   // The phone link authenticates every request with its own bearer token.
   if (pathname.startsWith("/api/mobile/")) return true;
+  // So does Claude (lib/claude-connection.ts).
+  if (pathname === "/api/mcp" || pathname.startsWith("/api/mcp/")) return true;
   return PUBLIC_ROUTES.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`),
   );

@@ -120,7 +120,14 @@ export async function updateNote(
   userId: string,
   noteId: string,
   data: NoteInput,
+  /**
+   * When the editor was opened. Sections and pages added since then (Claude can
+   * add them) are missing from what it posts because it never saw them, not
+   * because they were removed, so they are kept.
+   */
+  openedAt?: Date,
 ): Promise<boolean> {
+  const seen = openedAt ? { createdAt: { lte: openedAt } } : {};
   return prisma.$transaction(async (tx) => {
     const existing = await tx.note.findFirst({
       where: { id: noteId, userId, deletedAt: null },
@@ -149,7 +156,7 @@ export async function updateNote(
       .filter((id): id is string => Boolean(id && ownedSectionIds.has(id)));
 
     await tx.noteSection.deleteMany({
-      where: { noteId: existing.id, id: { notIn: keptSectionIds } },
+      where: { noteId: existing.id, id: { notIn: keptSectionIds }, ...seen },
     });
 
     for (const section of data.sections) {
@@ -176,7 +183,7 @@ export async function updateNote(
         .filter((id): id is string => Boolean(id && ownedPageIds.has(id)));
 
       await tx.notePage.deleteMany({
-        where: { sectionId: saved.id, id: { notIn: keptPageIds } },
+        where: { sectionId: saved.id, id: { notIn: keptPageIds }, ...seen },
       });
 
       for (const page of section.pages) {
@@ -207,6 +214,47 @@ export async function updateNote(
     }
 
     return true;
+  });
+}
+
+/** Every notebook with its section names, for choosing where something goes. */
+export async function listNotebookOutline(userId: string) {
+  return prisma.note.findMany({
+    where: { userId, deletedAt: null },
+    orderBy: { updatedAt: "desc" },
+    select: { id: true, title: true, sections: { orderBy: { order: "asc" }, select: { id: true, title: true } } },
+  });
+}
+
+/** Adds a page to the end of a section, or of a new section. The page's id, or null when the place isn't this user's. */
+export async function addNotePage(
+  userId: string,
+  noteId: string,
+  section: { id: string } | { title: string },
+  page: { title: string; content: unknown },
+): Promise<string | null> {
+  return prisma.$transaction(async (tx) => {
+    // Also claims the note, so two pages added at once don't take the same place.
+    const note = await tx.note.updateMany({ where: { id: noteId, userId, deletedAt: null }, data: { updatedAt: new Date() } });
+    if (note.count === 0) return null;
+
+    let sectionId: string;
+    if ("id" in section) {
+      const found = await tx.noteSection.findFirst({ where: { id: section.id, noteId }, select: { id: true } });
+      if (!found) return null;
+      sectionId = found.id;
+    } else {
+      const last = await tx.noteSection.aggregate({ where: { noteId }, _max: { order: true } });
+      const created = await tx.noteSection.create({ data: { noteId, title: section.title, order: (last._max.order ?? -1) + 1 }, select: { id: true } });
+      sectionId = created.id;
+    }
+
+    const last = await tx.notePage.aggregate({ where: { sectionId }, _max: { order: true } });
+    const created = await tx.notePage.create({
+      data: { sectionId, title: page.title, content: asJson(page.content), order: (last._max.order ?? -1) + 1 },
+      select: { id: true },
+    });
+    return created.id;
   });
 }
 
