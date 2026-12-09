@@ -34,6 +34,9 @@ export function estimateDocHeight(doc: JSONContent): number {
       case "tableRow":
         height += 38;
         return;
+      case "artifact":
+        height += 220;
+        return;
       case "horizontalRule":
         height += 48;
         return;

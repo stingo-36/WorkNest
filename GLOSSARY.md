@@ -163,6 +163,10 @@ A long-lived structured document of sections and pages, for knowledge the **Owne
 wants to keep.
 _Avoid_: note (alone), wiki, doc
 
+**Artifact**:
+An interactive HTML page made in Claude and kept whole inside a **Notebook** page.
+_Avoid_: embed, attachment, widget
+
 **Resource**:
 A saved link, doc, tool, command or snippet in the **Owner**'s library, with a type
 from their own list and tags.

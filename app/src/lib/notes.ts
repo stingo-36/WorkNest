@@ -16,7 +16,7 @@ export const NOTE_ICON_LIBRARIES = ["si", "lu", "fa6"] as const;
  * A page's body is a TipTap document, so the shape is the editor's business,
  * not ours — validate that it is an object and store it as-is.
  */
-const tiptapContent = z.unknown().refine(
+export const tiptapContent = z.unknown().refine(
   (value) => typeof value === "object" && value !== null && !Array.isArray(value),
   "That page's content could not be read.",
 );

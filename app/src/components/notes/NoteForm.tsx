@@ -34,7 +34,10 @@ const initialState: NoteFormState = {};
 export type NoteFormDefaults = Pick<
   NoteDetail,
   "id" | "title" | "description" | "iconName" | "iconLibrary" | "sections"
->;
+> & {
+  /** When this was read, so saving keeps pages added since (by Claude). */
+  openedAt: string;
+};
 
 /**
  * Ids for rows added at runtime. New ids never match a row in the database, so
@@ -325,7 +328,10 @@ export function NoteForm({
     <form ref={formRef} action={formAction} onSubmit={handleSubmit}>
       <input type="hidden" name="notes" value={serialised} />
       {defaults?.id ? (
-        <input type="hidden" name="id" value={defaults.id} />
+        <>
+          <input type="hidden" name="id" value={defaults.id} />
+          <input type="hidden" name="openedAt" value={defaults.openedAt} />
+        </>
       ) : null}
 
       <div ref={barRef} className="sticky -top-6 z-30 -mx-4 -mt-6 mb-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border bg-bg/95 px-4 pb-3 pt-6 backdrop-blur-[12px] md:mb-6 md:pb-3.5 md:-top-8 md:-mx-5 md:-mt-8 md:px-5 md:pt-8 lg:-mx-8 lg:px-8">
