@@ -152,6 +152,7 @@ model User {
   resources               Resource[]
   followUps               FollowUp[]
   followUpFiles           FollowUpFile[]
+  noteArtifacts           NoteArtifact[]
   lists                   UserList[]
   achievements            Achievement[]
   achievementFiles        AchievementFile[]
@@ -160,6 +161,7 @@ model User {
   sprintReports           SprintReport[]
   gmailConnection         GmailConnection?
   gmailImports            GmailImport[]
+  claudeConnection        ClaudeConnection?
 
   @@index([email])
 }
@@ -586,6 +588,24 @@ model NotePage {
   @@index([sectionId, order])
 }
 
+/// A whole HTML page saved in Notes (a Claude artifact export). Pages point at it
+/// by id from their TipTap JSON, so there is no foreign key; rows no page points at
+/// any more are cleaned up later (lib/note-artifact-store.ts). Never edited:
+/// replacing a file adds a new row.
+model NoteArtifact {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  /// bytes of `html`, so lists never have to load it
+  size      Int
+  html      String   @db.Text
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
 model Link {
   id          String   @id @default(cuid())
   userId      String
@@ -633,6 +653,20 @@ model Resource {
   @@index([userId, type])
   @@index([userId, createdAt])
   @@index([userId, sourceMessageId])
+}
+
+/// Profile → Claude: the one token that lets Claude add artifacts to Notes
+/// (lib/claude-connection.ts). Only its hash is kept; the token is shown once.
+model ClaudeConnection {
+  userId      String    @id
+  /// SHA-256 of the token, hex
+  tokenHash   String    @unique
+  /// The account's authVersion when it was made: a password change ends it, like sessions
+  authVersion Int
+  createdAt   DateTime  @default(now())
+  lastUsedAt  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// Profile → Gmail import: one read-only Gmail account per user. Emails under

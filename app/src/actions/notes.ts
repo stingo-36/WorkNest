@@ -8,7 +8,7 @@ import * as store from "@/lib/note-store";
 import { noteSchema, type NoteInput } from "@/lib/notes";
 import { fail, ok, parseOrFail } from "@/lib/result";
 import { requireUserId } from "@/lib/session";
-import { notebookDetailsSchema, notebookImportSchema } from "@/lib/validation";
+import { notebookDetailsSchema, notebookImportSchema, notePageContentSchema } from "@/lib/validation";
 
 /**
  * Notes server actions.
@@ -86,7 +86,8 @@ export async function updateNote(
   const parsed = parseNotePayload(formData);
   if (!parsed.ok) return parsed.state;
 
-  const saved = await store.updateNote(userId, id, parsed.data);
+  const openedAt = new Date(String(formData.get("openedAt") ?? ""));
+  const saved = await store.updateNote(userId, id, parsed.data, Number.isNaN(openedAt.getTime()) ? undefined : openedAt);
   if (!saved) return { message: "That note no longer exists." };
 
   revalidatePath("/notes");
@@ -172,4 +173,23 @@ export async function saveNotebookDetails(input: unknown) {
   revalidatePath("/notes");
   revalidatePath(`/notes/${noteId}`);
   return ok({ id: noteId, mode: "update" as const });
+}
+
+/**
+ * Save one page's body from the artifact study view, where it autosaves as you
+ * type. A `live` save doesn't revalidate: that would re-render the whole notebook
+ * behind the view on every pause. The last save, on the way out, does.
+ */
+export async function saveNotePage(input: unknown) {
+  const userId = await requireUserId();
+  const parsed = parseOrFail(notePageContentSchema, input);
+  if (!parsed.ok) return parsed;
+  const { noteId, pageId, content, live } = parsed.data;
+
+  if (!(await store.updateNotePageContent(userId, noteId, pageId, content))) return fail("NOT_FOUND", "That page no longer exists.");
+  if (!live) {
+    revalidatePath("/notes");
+    revalidatePath(`/notes/${noteId}`);
+  }
+  return ok({ id: pageId });
 }

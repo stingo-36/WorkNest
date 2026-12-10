@@ -34,6 +34,24 @@
   never changes a status picked by hand. The palette is scoped by path, so the sidebar changes colour
   between pages until the others move over.
 
+- **2026-12-09 — Claude Code saves artifacts through MCP with one token per account.** Claude Code first
+  because it can send the exact file; the website and phone app need OAuth and come later. Only the token's
+  hash is stored, and it carries `authVersion`, so a password change ends it like a session.
+  `save_artifact` without `html` returns a `curl` command instead of taking the page as an argument: retyping
+  100+ KB of HTML is slow and can change it. The command holds a 15-minute pass for that one destination,
+  because the model never sees the real token. The tools never delete or return what the user wrote, only
+  names; keep it that way. A missing notebook is an error naming the real ones, not created silently.
+
+- **2026-12-09 — Claude artifacts are stored as whole HTML files, not links.** The owner may delete
+  the artifact in Claude, and claude.ai refuses to be embedded (`frame-ancestors 'self'`). The file is a
+  `NoteArtifact` row and the page's JSON holds its id. No FK to the page, because `updateNote` gives a
+  page a new id when it changes section and pages can be duplicated; unused rows go after 7 days instead.
+  Uploaded HTML runs with an origin of its own: `sandbox` without `allow-same-origin` on the iframe **and**
+  in the response's CSP, so opening the URL directly is no different. Never add `allow-same-origin`, and
+  never serve HTML from `/api/tracker-files` or `/api/attachments`. The study view edits the page's text
+  with the artifacts taken out and puts them back on save (`page-notes.ts`), so select-all can't delete one.
+  Claude can also save them itself (next entry up).
+
 - **2026-12-09 — Titles of notes, work to-dos and follow-ups can be changed.** The owner couldn't fix a
   meeting note's title. This replaces "work to-dos are not editable" (2026-10-21) for the title only:
   messages keep their own rules, and no old title is kept. It's a click-to-edit heading that saves on
@@ -1075,6 +1093,18 @@ is done on the real rendered app.
 
 ## Gotchas
 
+- **`updateNote` replaces the whole tree, so anything that adds pages elsewhere must be protected from an
+  open editor.** The edit form posts `openedAt`, and the save keeps sections and pages created after it.
+  Without that, saving an editor opened before Claude added a page deleted the page. (2026-12-09)
+
+- **TipTap JSON can't go to a server action as it is.** `editor.getJSON()` gives `attrs` objects with no
+  prototype, and the action fails with "Cannot access toStringTag on the server". Send
+  `JSON.parse(JSON.stringify(doc))`. The note form avoids it by posting a JSON string. (2026-12-09)
+- **Lock page scroll on `<body>`, not `<html>`.** `<body>` has `overflow-x: hidden`, so hiding `<html>`'s
+  overflow turns it into a scroll box and the sticky header and sidebar slide away. (2026-12-09)
+- **A TipTap page that starts with a block like an image or artifact opens with it selected**, so the first
+  toolbar press replaces it. `RichTextEditor` moves the cursor to the first text in `onCreate`. (2026-12-09)
+
 - **`npx skills` crashes on the shell's default Node 16** (`styleText` isn't exported by
   `node:util`). Put a newer nvm Node first on `PATH` (e.g. `~/.nvm/versions/node/v24.*/bin`)
   before installing or updating skills.
@@ -1295,6 +1325,8 @@ is done on the real rendered app.
 ## Changelog
 
 - 2026-12-10 — Work Logs rebuilt as "write it in one go" in Graphite and ice, sidebar only; sizes then cut to the shared type scale (the first pass was too big for the owner) — `components/work-log/{day-writer,sprint-strip,day-tracker-lists}.tsx`, `lib/{day-lines,day-write}.ts`, `components/shell/app-nav.tsx`, `app/globals.css`
+- 2026-12-09 — Profile → Claude: Claude Code can save artifacts into notebooks over MCP; saving the note editor keeps pages added while it was open — `app/api/mcp`, `lib/claude-{connection,tools,artifacts}.ts`, `components/profile/claude-settings.tsx`, `lib/note-store.ts`, migration `claude_connection`
+- 2026-12-09 — Notes: Claude artifacts kept inside pages (Add artifact, card, study view with autosaving My notes, full screen); Ask keeps a page's artifacts when it rewrites the page — `components/notes/{ArtifactBlock,ArtifactDialog,ArtifactStudy,page-notes}`, `lib/note-artifacts.ts`, `lib/note-artifact-store.ts`, `app/api/note-artifacts`, migration `note_artifacts`
 - 2026-12-09 — Tracker: titles of notes, work to-dos and follow-ups can be edited in the opened entry — `components/tracker/entry-dialog.tsx`, `lib/follow-ups.ts` (`renameFollowUp`)
 - 2026-12-07 — Fixed missing Drupal Module Watch resources, added full-label check counts, and displayed and backfilled original email dates — `lib/{drupal-digest,gmail,resource-types}.ts`, `components/{profile,resources}`, migration `gmail_import_email_dates`
 - 2026-11-28 — Notes: Add page icon on each section header in the editor; Full screen toggle in the reader; section header wraps by card width — `components/notes/{SectionEditor,NoteReader}.tsx`, `app/globals.css`

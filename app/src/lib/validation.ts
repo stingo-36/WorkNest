@@ -5,6 +5,8 @@ import {
   TaskPriority,
   TaskStatus,
 } from "@/generated/prisma/enums";
+import { looksLikeHtml } from "@/lib/note-artifacts";
+import { tiptapContent } from "@/lib/notes";
 import {
   WORKFLOW_STATUS_ORDER,
   type WorkflowStatus,
@@ -901,3 +903,29 @@ export const notebookImportSchema = z.object({
   iconName: z.string().trim().max(100).nullish(),
   iconLibrary: z.enum(["si", "lu", "fa6"]).nullish(),
 });
+
+/** An HTML page added to a note (lib/note-artifacts.ts has the size limit). */
+export const noteArtifactSchema = z.object({
+  title: z.string().trim().min(1, "Give the artifact a title").max(200, "Keep the title under 200 characters"),
+  html: z.string().refine(looksLikeHtml, "That file isn't an HTML page"),
+});
+
+/** One page's body, saved from the artifact study view. */
+export const notePageContentSchema = z.object({
+  noteId: idSchema,
+  pageId: idSchema,
+  content: tiptapContent,
+  /** More edits are coming: save, but don't refresh the page behind the study view yet. */
+  live: z.boolean().optional(),
+});
+
+/** Where Claude wants an artifact saved (lib/claude-artifacts.ts). Notebook and section go by title or id. */
+export const artifactDestinationSchema = z.object({
+  title: z.string().trim().min(1, "Give the artifact a title").max(200).describe("The artifact's title, shown on its card."),
+  notebook: z.string().trim().min(1).max(200).describe("The notebook's title or id."),
+  section: z.string().trim().min(1).max(200).describe("The section's title or id, inside that notebook."),
+  page_title: z.string().trim().min(1).max(200).optional().describe("The new page's title. Left out, it is the artifact's title."),
+  create_missing: z.boolean().optional().describe("Create the notebook or section if it doesn't exist. Never set it on the first try: a name that isn't found may be a typo. Set it only after the user said they want a new one."),
+  replace: z.boolean().optional().describe("If the section already has a page with this title, swap the artifact on it and keep the user's notes. Only when the user asked to update it."),
+});
+export type ArtifactDestination = z.infer<typeof artifactDestinationSchema>;
