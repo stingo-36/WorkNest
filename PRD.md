@@ -4,7 +4,7 @@
 > changes scope, or is retired, update the matching section here (see
 > `AGENTS.md → Keeping the docs current`).
 >
-> Last synced with the codebase: **2026-12-09**
+> Last synced with the codebase: **2026-12-10**
 
 ---
 
@@ -75,7 +75,8 @@ Primary nav (Ocean shell, 2026-11-01): on screens ≥1024px a **sticky left side
 a Quick log button, **Workspace** (Work Logs · Tickets (only if enabled) · Tracker · Notes ·
 Resources · Favourites), **You** (Reports · Achievements · Profile & settings · Admin for
 admins) and the account card (Install WorkNest when available, Log out) — plus a top bar over
-the content (breadcrumb, **Ask**). Below 1024px a slim top header (brand, account menu with
+the content (breadcrumb, **Ask**). On `/work-logs` there is no top bar: **Ask** sits in the sidebar
+(2026-12-10). Below 1024px a slim top header (brand, account menu with
 Tickets, Resources, Favourites and every account page) and a **bottom tab bar**: Tracker ·
 Logs · raised **+** (Quick log) · Notes · Ask.
 
@@ -91,27 +92,27 @@ update.*
 - **Day type:** `Work`, `Holiday` or `Leave`. Holiday/Leave days account for the day
   without meetings or ticket work; their default titles are "Holiday" / "Leave"
   (a work day defaults to "Daily Work Log"). Auto-generated titles are hidden in the UI.
-- **Listing (`/work-logs`, deck redesign 2026-10-09):** one sprint at a time — the current one by
-  default; **‹ › arrows** step to earlier sprints (no future ones; *Back to current sprint*
-  returns), and `?day=` in an earlier sprint opens that sprint. An
-  eyebrow (sprint dates · day N of M, or *Past sprint*), a large **Work Logs** title, a **Jump to a day or
-  ticket** search (⌘K; matches this sprint's dates, titles and ticket keys/titles, and opens
-  the picked day), with the ‹ › arrows beside it. Below: the **sprint strip** (Ocean v2, 2026-11-01;
-  was a ribbon of bars, before that a deck of columns) — "N of M days logged" with a progress line,
-  workdays left and a legend, then one tile per weekday in rows of five (Week 1 / Week 2): logged
-  "N tickets" · day off · no log "+ Add log" (amber dashed) · today · upcoming / sprint ends (not
-  clickable). Clicking a tile opens that day's **day card**: date badge, weekday, status and count
-  chips, View full log / Edit log (a day with no log offers Start log / Mark holiday / Mark leave
-  instead), title (split on `|`), then **Summary** (AI summary if generated), **Tickets worked**
-  (key, title, the update's first line, status badge), that day's **Follow-ups** (subject, waiting
-  on / replied with the latest note, state chip) and **Notes**, each list with an Open link to its
-  Tracker tab; empty sections are hidden. A rail (beside the card from xl, under it below) shows the
-  latest **missing day** with "Add <day>'s log" (opens that day), the day's **To-do list** as a tick
-  list (overdue / due today / created / done with dates, struck through when finished) and three
-  numbers: tickets this sprint, days logged, days to backfill. `?day=` keeps the open day. Phones: the tiles scroll
-  sideways in one row with short labels. Future days are inert.
+- **Listing (`/work-logs`, "write it in one go", 2026-12-10; replaced the day card + rail):** opens on
+  today (or `?day=`) as one sheet: the whole day is typed as plain lines and **Your log** beside it
+  shows what they became. **Save** (⌘/Ctrl + Enter) writes it; nothing autosaves here, but unsaved text
+  stays per day in that browser tab.
+  - A line starting with a ticket number is that ticket's update (an unknown number in ticket form
+    becomes a new ticket); a known meeting's name, "standup" or "retro" with a colon is that meeting's
+    notes; a line that is only a URL is a link; *Holiday* / *Leave* alone is the day type; anything else
+    is other work. An indented line (Shift + Enter) carries on the item above. Buttons under the sheet
+    add a ticket or meeting line.
+  - Words such as "merged", "sent to QA" and "blocked" set that day's ticket status; each status is a
+    picker, so a wrong guess is one click to fix. An edit to an older day never moves the ticket's
+    current status once a later day has an update.
+  - Before saving, the panel lists what would come off the log. If the day changed elsewhere meanwhile,
+    nothing is written and the page offers *Show the saved version* or *Keep my text*.
+  - An empty day offers **Holiday** / **Leave**, with Undo. *Read full log* and *Full editor* open the
+    pages below; file uploads, minutes and the AI summary live there.
+  - Below: the sprint as day tiles (tickets, day off, *Nothing yet*, upcoming), ‹ › to other sprints
+    (no future ones), and **Find a day or ticket** (⌘K), which searches every log and typed dates. Then
+    the open day's Tracker to-dos, follow-ups and notes. Future days are inert.
 - **Editor (`/work-logs/[id]/edit`, the day page; redesigned 2026-11-18 as numbered steps):**
-  the sprint page is unchanged; opening a day shows a top bar (**Back to sprint**, ‹ › to
+  *Full editor* on the sprint page opens it with a top bar (**Back to sprint**, ‹ › to
   neighbouring logs, day type, View log), then **one white card** — the date ("Today" for
   today), an optional title line (the AI fills an empty one), an "x of 3" progress count and
   the save status — holding numbered steps separated by hairlines, then **Finish day**.

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { requireUserId } from "@/lib/session";
 import { aiFailureMessage } from "@/lib/ai-summary";
+import * as dayWrite from "@/lib/day-write";
 import { getUserSettings } from "@/lib/user-settings";
 import { fail, notFound, ok, parseOrFail } from "@/lib/result";
 import {
@@ -38,6 +39,7 @@ import {
   updateMeetingSchema,
   updateWorkLogSchema,
   workLogDateSchema,
+  saveDaySchema,
   saveLearningNotesSchema,
   generateWorkLogSummarySchema,
   addWorkLogLinkSchema,
@@ -86,6 +88,25 @@ export async function openWorkLogForDate(input: unknown) {
   );
   revalidateWorkLog(workLog.id);
   return ok(workLog);
+}
+
+/**
+ * Save a day written as lines. Input: { date, text, base, statuses? }
+ * `saved: false` means the day changed elsewhere and nothing was written.
+ */
+export async function saveDay(input: unknown) {
+  const userId = await requireUserId();
+  const parsed = parseOrFail(saveDaySchema, input);
+  if (!parsed.ok) return parsed;
+
+  const result = await dayWrite.saveDay(userId, parsed.data);
+  if (!result.ok) return fail("VALIDATION_ERROR", result.message);
+
+  if (result.saved) {
+    revalidateWorkLog(result.day.workLogId ?? undefined);
+    revalidatePath("/tickets");
+  }
+  return ok(result);
 }
 
 /** Read-only fetch. Returns NOT_FOUND for someone else's id. */

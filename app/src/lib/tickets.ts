@@ -331,6 +331,11 @@ export type TicketWorkUpdateInput = {
   ticketId: string;
   description: string;
   status: WorkflowStatus;
+  /**
+   * Leave the ticket's own status alone and only record the day's. For writes to
+   * an older day, whose status is history by now (`lib/day-write.ts`).
+   */
+  keepTicketStatus?: boolean;
 };
 
 /**
@@ -389,7 +394,7 @@ export async function addTicketWorkUpdate(
     // Spec 21 step 6 — the ticket's CURRENT status follows the newest update.
     const ticketRow = await tx.ticket.update({
       where: { id: ticket.id },
-      data: { status: toStoredTicketStatus(input.status) },
+      data: input.keepTicketStatus ? { updatedAt: new Date() } : { status: toStoredTicketStatus(input.status) },
     });
 
     return { update, ticketRow };

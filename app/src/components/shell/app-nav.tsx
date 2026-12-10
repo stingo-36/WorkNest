@@ -31,6 +31,14 @@ const ACCOUNT_NAV: NavItem[] = [
 const ADMIN_NAV: NavItem = { href: "/admin", label: "Admin", icon: ShieldCheck };
 
 /**
+ * Pages drawn in Graphite and ice (2026-12-10): a dark sidebar and no desktop top
+ * bar, so Ask moves into the sidebar. Set from the path, not by the page, so the
+ * look changes with the click and covers the loading screen. The day's own pages
+ * (`/work-logs/[id]`) keep Ocean.
+ */
+const isGraphite = (pathname: string) => pathname === "/work-logs";
+
+/**
  * The authenticated navigation (Ocean shell, 2026-11-01).
  *
  *   < 1024  a slim top header (brand, account menu — which also lists Tickets,
@@ -42,16 +50,25 @@ const ADMIN_NAV: NavItem = { href: "/admin", label: "Admin", icon: ShieldCheck }
 export function AppNav({ user }: { user: ShellUser }) {
   const pathname = usePathname();
   const sections = navFor(user.ticketsEnabled);
+  const graphite = isGraphite(pathname);
   const account = user.isAdmin ? [...ACCOUNT_NAV, ADMIN_NAV] : ACCOUNT_NAV;
 
   return (
     <>
-      <aside id="app-dock" aria-label="Sidebar" className="app-side max-lg:hidden">
+      <aside id="app-dock" aria-label="Sidebar" data-look={graphite ? "graphite" : undefined} className="app-side max-lg:hidden">
         <Link href="/tracker" className="app-brand px-2">
           <span className="app-mark" aria-hidden="true">W</span>
           WorkNest
         </Link>
-        <QuickLogSideButton />
+        <div className="flex flex-col gap-2">
+          <QuickLogSideButton />
+          {graphite ? (
+            <button type="button" onClick={openAsk} className="app-side-ask">
+              <Sparkles aria-hidden="true" />
+              Ask
+            </button>
+          ) : null}
+        </div>
         <nav aria-label="Sections" className="flex flex-col gap-5">
           <SideGroup label="Workspace" items={sections} pathname={pathname} />
           <SideGroup label="You" items={account} pathname={pathname} />
@@ -148,6 +165,7 @@ export function AppDeskBar({ user }: { user: ShellUser }) {
   const all = [...navFor(user.ticketsEnabled), ...ACCOUNT_NAV, ADMIN_NAV];
   const section = all.find((item) => isActivePath(pathname, item));
   const sub = PAGE_LABELS.find(([pattern]) => pattern.test(pathname))?.[1];
+  if (isGraphite(pathname)) return null;
 
   return (
     <div className="app-deskbar">

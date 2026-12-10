@@ -464,18 +464,11 @@ html:not(.dark) body:has(.app-shell) { --c-bg: #ffffff; }
   box-shadow: none;
 }
 
-/* Work Logs deck (2026-10-09, from the owner's mockup): a teal-and-ink palette
-   scoped to the page, the sprint as day columns, and the open day as a card.
-   Columns grow/shrink by animating flex-grow (sum stays 1, so the swap is smooth). */
 /* Every app page sits on the tint with an ink dock (2026-10-11). */
 .app-shell main#main { background: var(--c-wl-page); }
 .app-shell .app-dock { --c-sidebar-accent: var(--c-sidebar); }
-@media (min-width: 64rem) {
-  .wl-deck { height: calc(100dvh - clamp(1.5rem, 3vw, 2.5rem) - var(--dock-clearance)); min-height: 38rem; }
-  .app-shell:has(.wl-deck) main#main { padding-bottom: clamp(1rem, 3vw, 2rem); }
-}
-/* The Tracker's "F" layout (below) shares this palette. */
-.wl-deck, .tk-focus {
+/* Palette of the Tracker's "F" layout (below) and every list page. */
+.tk-focus {
   --c-text: #0f172a;            /* 15.2:1 on white */
   --c-text-muted: #475569;      /* 6.6:1 */
   --c-text-subtle: #556274;     /* 5.5:1 */
@@ -495,35 +488,6 @@ html:not(.dark) body:has(.app-shell) { --c-bg: #ffffff; }
   --c-wl-amber: #f2b544;        /* icon discs and the today bolt only, never text */
   --c-wl-dash: #c58a1c;         /* the dashed "no log" edge, 3:1 on the page */
 }
-/* Same size as `.page-title` (the shared scale, 2026-10-11). */
-.wl-title { font-size: clamp(2rem, 1.4rem + 2.35vw, 3.5rem); font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
-
-.wl-dot { display: inline-block; width: 0.625rem; height: 0.625rem; border-radius: 999px; background: var(--c-primary); }
-.wl-legend-missing { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 999px; border: 2px dashed var(--c-wl-dash); }
-.wl-search { box-shadow: var(--sh-card); transition: box-shadow var(--duration-quick), border-color var(--duration-quick); }
-.wl-search:focus-within { border-color: var(--c-primary); box-shadow: var(--sh-card), var(--sh-focus); }
-
-/* The strip: rows below lg, columns from lg (fixed height so the card scrolls inside). */
-
-/* The open card's sections arrive after the column has mostly grown. */
-/* Quick cascade (2026-11-12; was 400ms after 180ms + 70ms per card, so the deck took ~1.5s to settle). */
-.wl-reveal > * { animation: wl-fade-up var(--duration-fast) var(--ease-smooth-out) both; animation-delay: calc(var(--i, 0) * 25ms); }
-
-.wl-summary-md .worklog-prose ul { list-style: none; padding-left: 0; }
-.wl-summary-md .worklog-prose { font-size: var(--text-base); line-height: 1.6; }
-.wl-summary-md .worklog-prose li { padding-block: 0.5rem; border-bottom: 1px solid var(--c-border); margin: 0; }
-.wl-summary-md .worklog-prose li:last-child { border-bottom: 0; }
-
-@keyframes wl-rise { from { opacity: 0; transform: translateY(-1.25rem); } }
-@keyframes wl-fade-up { from { opacity: 0; transform: translateY(calc(var(--distance-medium) * -1)); filter: blur(var(--blur-small)); } }
-@keyframes wl-numeral { from { opacity: 0; transform: translateY(-40%) scale(0.92); } }
-.wl-head { animation: wl-fade-up var(--duration-fast) var(--ease-smooth-out) both; }
-
-@media (prefers-reduced-motion: reduce) {
-  .wl-reveal > *, .wl-head { animation: none; }
-
-}
-
 /* Ask panel (2026-10-17): rises from the bottom-right corner; the waiting line breathes. */
 @keyframes ask-rise { from { opacity: 0; transform: translateY(0.75rem) scale(0.98); } }
 @keyframes ask-breathe { 50% { opacity: 0.45; } }
@@ -534,7 +498,7 @@ html:not(.dark) body:has(.app-shell) { --c-bg: #ffffff; }
 }
 
 /* Tracker "F · Focus" layout (2026-10-10, from the owner's redesign canvas): the
-   Work Logs deck palette on the same page tint, ink dock; display type for the
+   palette above on the same page tint, ink dock; display type for the
    title, the summary's huge count and the queue's row numbers. Amber dashed =
    needs you. Selectors are scoped under .tk-focus so they beat `.app-shell main hN`. */
 .tk-focus {
@@ -2003,9 +1967,9 @@ dialog.t-modal[open][data-closing]::backdrop { opacity: 0; }
   .note-crumb-in { animation: none; }
 }
 
-/* The dock and the Work Logs deck are monochrome (owner's mockup): icons take the
+/* The list pages, Work Logs and the dock are monochrome (owner's mockup): icons take the
    text colour unless they carry their own text-* class. Beats the per-icon map above. */
-.app-shell :is(.wl-deck, .tk-focus, .app-dock) svg.lucide:not([class*="text-"]) { color: currentColor; }
+.app-shell :is(.tk-focus, .dw, .app-dock) svg.lucide:not([class*="text-"]) { color: currentColor; }
 
 /* Shared by registration, Profile and Admin password forms. Transform keeps
    the live meter composited and avoids layout work while typing. */
@@ -2238,11 +2202,11 @@ dialog.t-modal[open][data-closing]::backdrop { opacity: 0; }
 
 /* ---- Display type: titles and big numerals use Sora ---- */
 .app-shell main h1,
-.app-shell :is(.page-title, .wl-title, .tk-hero, .tk-col-title, .tk-stat) {
+.app-shell :is(.page-title, .tk-hero, .tk-col-title, .tk-stat) {
   font-family: var(--font-heading);
 }
 .app-shell main h1 { letter-spacing: -0.04em; }
-.app-shell :is(.page-title, .wl-title, .tk-hero, .tk-col-title) { font-weight: 700; }
+.app-shell :is(.page-title, .tk-hero, .tk-col-title) { font-weight: 700; }
 
 /* ---- Primary pills: the ocean gradient instead of flat ink ---- */
 .app-shell main :is(button, a).bg-sidebar:not([aria-current]) {
@@ -2253,7 +2217,7 @@ dialog.t-modal[open][data-closing]::backdrop { opacity: 0; }
 
 /* ---- Phones: calmer display sizes, tighter rhythm ---- */
 @media (width < 48rem) {
-  .app-shell :is(.page-title, .wl-title) { font-size: 2rem; letter-spacing: -0.04em; }
+  .app-shell .page-title { font-size: 2rem; letter-spacing: -0.04em; }
   .app-shell .tk-hero { font-size: clamp(4rem, 22vw, 6rem); }
   .app-shell .tk-col-title { font-size: 1.375rem; }
   .app-shell main#main { padding-top: 1.25rem; }
@@ -2297,115 +2261,6 @@ dialog.t-modal[open][data-closing]::backdrop { opacity: 0; }
 @media (width < 48rem) {
   .app-shell .tk-lane { padding: 0.75rem 0.5rem 0.25rem; }
   .app-shell .tk-item .tk-row-title { font-size: var(--text-md); }
-}
-
-/* Work Logs (Ocean): the deck sizes to its content from lg. */
-@media (min-width: 64rem) {
-  .app-shell .wl-deck { height: auto; min-height: 0; }
-  .app-shell:has(.wl-deck) main#main { padding-bottom: clamp(1.5rem, 3vw, 2.5rem); }
-}
-/* Ocean v2 (2026-11-01): a strip of day tiles in rows of five, then the open
-   day beside a rail. Replaces the ribbon of bars. Title size: the shared page-title rule. */
-.wl-strip2 {
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-  padding: 1rem 1.125rem;
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  border-radius: var(--radius-2xl);
-  background: rgba(255, 255, 255, 0.72);
-  box-shadow: 0 12px 30px -24px rgba(2, 132, 199, 0.5);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-}
-.wl-prog { display: flex; flex: 1 1 8rem; height: 0.375rem; overflow: hidden; border-radius: 999px; background: #e2edf6; }
-.wl-prog i { display: block; height: 100%; background: var(--c-primary); transition: width var(--duration-slow) var(--ease-smooth-out); }
-.wl-prog i[data-missing] { background: var(--c-wl-amber); }
-.wl-legend-today { display: inline-block; width: 0.625rem; height: 0.625rem; border-radius: 999px; box-shadow: inset 0 0 0 2px #0ea5e9; }
-.wl-weeks { display: grid; gap: 1rem; }
-.wl-wk { margin: 0 0 0.375rem 0.25rem; font-size: var(--text-2xs); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--c-text-subtle); }
-.wl-days { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.5rem; }
-.wl-tile {
-  display: flex;
-  min-height: 4.75rem;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.5625rem 0.625rem;
-  border: 1px solid #e3edf6;
-  border-radius: var(--radius-lg);
-  background: #f6fafd;
-  color: var(--c-text-muted);
-  text-align: left;
-  cursor: pointer;
-  transition: transform var(--duration-quick), box-shadow var(--duration-quick), background-color var(--duration-quick);
-}
-span.wl-tile { cursor: default; }
-.wl-tile-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.25rem; }
-.wl-tile-wd { font-size: var(--text-2xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-.wl-tile-num { color: var(--c-text); font-family: var(--font-heading); font-size: var(--text-xl); font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
-.wl-tile-s { display: flex; align-items: center; gap: 0.375rem; margin-top: auto; font-size: var(--text-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wl-tile-dot { width: 0.4375rem; height: 0.4375rem; flex: none; border-radius: 999px; background: currentColor; }
-.wl-tile[data-state="logged"] .wl-tile-s { color: var(--c-primary); font-weight: 600; }
-.wl-tile[data-state="missing"] { border: 1.5px dashed var(--c-wl-dash); background: var(--c-warning-subtle); }
-.wl-tile[data-state="missing"] .wl-tile-s { color: var(--c-warning); font-weight: 600; }
-.wl-tile[data-state="off"] { background: repeating-linear-gradient(135deg, var(--c-surface-2) 0 6px, #ffffff 6px 12px); }
-.wl-tile[data-state="today"] .wl-tile-s { color: var(--c-primary); font-weight: 600; }
-.wl-tile[data-today] { box-shadow: inset 0 0 0 2px #0ea5e9; }
-.wl-tile[data-state="future"] { border-style: dashed; border-color: #d6e3ee; background: transparent; }
-.wl-tile[data-state="future"] .wl-tile-num { color: var(--c-text-subtle); }
-.wl-tile[data-open] { border-color: transparent; background: linear-gradient(135deg, #0369a1, #0e7490); color: #ffffff; box-shadow: 0 10px 22px -12px rgba(3, 105, 161, 0.9); }
-.wl-tile[data-open] :is(.wl-tile-num, .wl-tile-s) { color: #ffffff; }
-button.wl-tile:not([data-open]):hover { transform: translateY(-2px); box-shadow: var(--sh-card); }
-.wl-tile:focus-visible { outline: 2px solid var(--c-ring); outline-offset: 2px; }
-.wl-body { display: grid; gap: 1.25rem; align-items: start; }
-.wl-day-panel {
-  overflow: hidden;
-  border: 1px solid #e3edf6;
-  border-radius: var(--radius-2xl);
-  background: var(--c-surface);
-  box-shadow: var(--sh-card);
-  scroll-margin-top: calc(var(--dock-clearance) + 1rem);
-}
-.wl-datebox { display: flex; width: 3.5rem; height: 3.75rem; flex: none; flex-direction: column; align-items: center; justify-content: center; border-radius: var(--radius-xl); background: var(--c-primary-subtle); color: var(--c-sidebar); }
-.wl-datebox small { font-size: var(--text-2xs); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
-.wl-datebox b { font-family: var(--font-heading); font-size: 1.625rem; font-weight: 700; line-height: 1; }
-.wl-edit { background: linear-gradient(135deg, #0369a1, #0e7490); box-shadow: var(--sh-button); }
-.wl-block + .wl-block { border-top: 1px solid #eef3f8; }
-.wl-tk-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.875rem; align-items: start; padding: 0.75rem 0; }
-.wl-tk-row + .wl-tk-row { border-top: 1px dashed #e2edf6; }
-.wl-tk-row > .wl-key { justify-self: start; }
-.wl-tile-short { display: none; }
-.wl-key { display: inline-block; padding: 0.1875rem 0.5rem; border-radius: var(--radius-md); background: var(--c-primary-subtle); color: var(--c-accent-text); font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 600; white-space: nowrap; }
-.wl-backfill { padding: 1rem 1.125rem; border-radius: var(--radius-2xl); background: linear-gradient(130deg, #0c4a6e, #0e7490); color: #e0f2fe; }
-.wl-backfill p:nth-child(2) { color: #ffffff; }
-.wl-rail-card { border: 1px solid #e3edf6; border-radius: var(--radius-2xl); background: var(--c-surface); box-shadow: var(--sh-card); }
-.wl-rail-card .wl-block { padding: 1rem 1.125rem; }
-/* The sidebar takes ~16rem from lg, so weeks and the rail sit side by side only from xl. */
-@media (min-width: 48rem) and (width < 80rem) {
-  .wl-body > aside { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
-  .wl-body > aside > .wl-backfill { grid-column: 1 / -1; }
-}
-@media (min-width: 80rem) {
-  .wl-weeks { grid-template-columns: 1fr 1fr; }
-  .wl-body { grid-template-columns: minmax(0, 1fr) 21rem; }
-}
-@media (min-width: 90rem) {
-  .wl-body { grid-template-columns: minmax(0, 1fr) 24rem; }
-}
-/* Phones: one row of tiles that scrolls sideways; weeks unlabelled. */
-@media (width < 48rem) {
-  .wl-strip2 { padding: 0.875rem; margin-inline: -0.25rem; }
-  .wl-weeks { display: flex; gap: 0.5rem; overflow-x: auto; margin-right: -0.875rem; padding-right: 0.875rem; scrollbar-width: none; }
-  .wl-week, .wl-days { display: contents; }
-  .wl-wk { display: none; }
-  .wl-tile { min-width: 4.75rem; min-height: 4.25rem; }
-  .wl-tile-long { display: none; }
-  .wl-tile-short { display: inline; }
-  .wl-tk-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .wl-tk-row > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .wl-prog i, .wl-tile { transition: none; }
 }
 
 /* Gradient text and the wave used by the 404 and sign-in (Ocean). */
@@ -2817,7 +2672,7 @@ dialog.modal-full > div > header, dialog.modal-full > div > footer { background:
    and the Resources hero. Item titles (a log, a note being edited) stay a step
    smaller. Last in the file so it wins over the older per-page sizes.
    ========================================================================== */
-.app-shell :is(.page-title, .wl-title, .tk-greeting, .tkt-title) {
+.app-shell :is(.page-title, .tk-greeting, .tkt-title) {
   font-size: clamp(1.75rem, 1.35rem + 1.1vw, 2.25rem);
   font-weight: 700;
   letter-spacing: -0.035em;
@@ -2958,3 +2813,176 @@ dialog.modal-full > div > header, dialog.modal-full > div > footer { background:
 .app-shell:has([data-note-fullscreen]) { --dock-clearance: 0rem; }
 .app-shell:has([data-note-fullscreen]) :is(.app-side, .app-deskbar, .app-topbar, .app-tabbar) { display: none; }
 .app-shell:has([data-note-fullscreen]) main#main { padding-bottom: 1.5rem; }
+
+/* ==========================================================================
+   Graphite and ice (2026-12-10): the owner's new palette, first used on Work Logs.
+   Scoped by the sidebar's `data-look` (app-nav.tsx), so a page joins it by path
+   and every other page keeps Ocean. Cool greys, one blue, no other hue.
+   ========================================================================== */
+.app-shell:has([data-look="graphite"]) {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-gabarito), var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), "SFMono-Regular", Menlo, Consolas, monospace;
+  --dock-clearance: 3.5rem;     /* phone/tablet top header */
+  --c-wl-page: #f6f8fa;
+  --c-bg: #f6f8fa;
+  --c-surface: #ffffff;
+  --c-surface-2: #e2e9f0;       /* panels, day tiles */
+  --c-surface-3: #c9d3dd;       /* hover */
+  --c-text: #20262e;            /* 14.4:1 on the page */
+  --c-text-muted: #545e6b;      /* 6.2:1 on the page, 5.4:1 on panels */
+  --c-text-subtle: #545e6b;
+  --c-border: #c9d3dd;
+  --c-border-strong: #545e6b;
+  --c-primary: #1b63d6;         /* white 5.5:1 */
+  --c-primary-hover: #174fa8;
+  --c-primary-strong: #174fa8;
+  --c-primary-active: #174fa8;
+  --c-primary-subtle: #dce9fd;
+  --c-accent-text: #174fa8;
+  --c-ring: #1b63d6;
+  --c-sidebar: #252b33;         /* sidebar, "Your log" */
+  --c-sidebar-2: #39424d;       /* hover and rules on graphite */
+  --c-sidebar-3: #545e6b;
+  --c-sidebar-fg: #ffffff;
+  --c-sidebar-muted: #c9d3dd;   /* 9.4:1 on graphite */
+  --c-sidebar-border: #39424d;
+  --c-sidebar-accent: #ffffff;
+  background: var(--c-wl-page);
+  font-family: var(--font-sans);
+}
+@media (min-width: 64rem) { .app-shell:has([data-look="graphite"]) { --dock-clearance: 0rem; } }
+/* Toasts render outside the shell, where the primary is still teal. */
+body:has([data-look="graphite"]) { --c-primary: #1b63d6; --c-primary-hover: #174fa8; --c-text: #20262e; --c-text-muted: #545e6b; --c-border: #c9d3dd; }
+[data-look="graphite"].app-side { border-right: 0; background: var(--c-sidebar); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.app-shell [data-look="graphite"] :is(a, button):focus-visible { outline-color: var(--c-sidebar-fg); }
+[data-look="graphite"] .app-brand { color: var(--c-sidebar-fg); }
+.app-shell:has([data-look="graphite"]) :is(.app-mark, .app-avatar, .app-tab-plus) { background: var(--c-primary); box-shadow: none; }
+[data-look="graphite"] .app-quicklog { height: 2.5rem; background: var(--c-primary); box-shadow: none; font-size: var(--text-base); }
+[data-look="graphite"] .app-quicklog:hover { background: var(--c-primary-hover); filter: none; }
+.app-side-ask { display: flex; height: 2.5rem; cursor: pointer; align-items: center; justify-content: center; gap: 0.5rem; border-radius: 0.75rem; background: var(--c-sidebar-2); color: var(--c-sidebar-fg); font-size: var(--text-base); font-weight: 600; transition: background-color var(--duration-quick); }
+.app-side-ask:hover { background: var(--c-sidebar-3); }
+.app-side-ask svg { width: 1rem; height: 1rem; }
+[data-look="graphite"] .app-side-label { color: var(--c-sidebar-muted); font-size: var(--text-xs); font-weight: 500; letter-spacing: 0; text-transform: none; }
+[data-look="graphite"] .app-side-link { min-height: 2.25rem; color: var(--c-sidebar-muted); font-size: var(--text-base); }
+[data-look="graphite"] .app-side-link svg { color: currentColor; }
+[data-look="graphite"] .app-side-link:hover { background: var(--c-sidebar-2); color: var(--c-sidebar-fg); }
+[data-look="graphite"] .app-side-link[aria-current="page"] { background: var(--c-primary); color: var(--c-sidebar-fg); box-shadow: none; }
+[data-look="graphite"] .app-side-link[aria-current="page"] svg { color: currentColor; }
+[data-look="graphite"] .app-side-link[aria-current="page"]::before { content: none; }
+/* Its name and email use the page's text tokens, so they are turned light here. */
+[data-look="graphite"] .app-account-card { --c-text: var(--c-sidebar-fg); --c-text-subtle: var(--c-sidebar-muted); border-color: transparent; background: none; }
+[data-look="graphite"] .app-account-card:hover { background: var(--c-sidebar-2); }
+[data-look="graphite"] .app-avatar { box-shadow: none; }
+/* Phones and tablets: the same graphite on the slim header and the tab bar. */
+.app-shell:has([data-look="graphite"]) :is(.app-topbar, .app-tabbar) { --c-ring: var(--c-sidebar-fg); border-color: transparent; background: var(--c-sidebar); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.app-shell:has([data-look="graphite"]) .app-topbar .app-brand { color: var(--c-sidebar-fg); }
+.app-shell:has([data-look="graphite"]) .app-topbar .app-avatar { box-shadow: none; }
+.app-shell:has([data-look="graphite"]) .app-icon-btn:is(:hover, [aria-expanded="true"]) { background: var(--c-sidebar-2); }
+.app-shell:has([data-look="graphite"]) .app-tab { color: var(--c-sidebar-muted); }
+.app-shell:has([data-look="graphite"]) .app-tab svg.lucide { color: currentColor; }
+.app-shell:has([data-look="graphite"]) .app-tab[aria-current="page"] { background: var(--c-sidebar-2); color: var(--c-sidebar-fg); }
+
+/* Work Logs, "write it in one go" (2026-12-10): day-writer.tsx, sprint-strip.tsx,
+   day-tracker-lists.tsx. A ruled white sheet beside a graphite "Your log", then the
+   sprint as ten tiles. Sizes are the app's own scale (body 14, writing 16, sections 18,
+   title 24-28), so the writer and the sprint share one laptop screen. */
+.dw { display: flex; min-width: 0; flex-direction: column; }
+.dw-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1.5rem; }
+.app-shell main .dw-title { color: var(--c-text); font-size: clamp(1.5rem, 1.35rem + 0.6vw, 1.75rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; scroll-margin-top: calc(var(--dock-clearance) + 1rem); }
+.app-shell main .dw-h2 { font-family: var(--font-heading); font-size: var(--text-xl); font-weight: 700; letter-spacing: -0.01em; line-height: 1.35; }
+.dw-link { display: inline-flex; min-height: 2rem; align-items: center; color: var(--c-accent-text); font-weight: 600; text-underline-offset: 0.25em; }
+.dw-link:hover { text-decoration: underline; }
+.dw-key { display: inline-block; padding: 0.1875rem 0.4375rem; border-radius: var(--radius-md); background: var(--c-surface-2); font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.dw-btn { display: inline-flex; min-height: 2.5rem; cursor: pointer; align-items: center; justify-content: center; gap: 0.5rem; padding: 0 1rem; border-radius: 0.75rem; background: var(--c-primary); color: var(--c-primary-fg); font-size: var(--text-base); font-weight: 600; white-space: nowrap; transition: background-color var(--duration-quick), transform var(--duration-quick); }
+.dw-btn:hover { background: var(--c-primary-hover); }
+.dw-btn:active:not(:disabled) { transform: scale(0.98); }
+.dw-btn[data-tone="dark"] { background: var(--c-sidebar-2); }
+.dw-btn[data-tone="dark"]:hover { background: var(--c-sidebar-3); }
+.dw-btn[data-tone="plain"] { background: var(--c-surface); color: var(--c-text); }
+.dw-btn[data-tone="plain"]:hover { background: var(--c-surface-2); }
+.dw-btn:disabled { cursor: default; background: var(--c-sidebar-2); color: var(--c-sidebar-muted); }
+.dw-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; margin-top: 1rem; padding: 0.625rem 1rem; border-radius: var(--radius-2xl); background: var(--c-primary-subtle); font-size: var(--text-base); font-weight: 500; }
+
+.dw-card { display: grid; margin-top: 1rem; overflow: hidden; border-radius: 1.25rem; background: var(--c-surface); }
+.dw-sheet { display: flex; min-width: 0; flex-direction: column; gap: 0.5rem; padding: 1rem; }
+/* The whole sheet shows focus: the box has no edge of its own. */
+.dw-sheet:has(.dw-box:focus-visible) { box-shadow: inset 0 0 0 3px var(--c-ring); border-radius: 1.25rem 1.25rem 0 0; }
+.app-shell .dw-box {
+  --dw-line: 2rem;
+  width: 100%;
+  min-height: calc(var(--dw-line) * 7);
+  flex: 1;
+  field-sizing: content;
+  resize: none;
+  outline: none;
+  background: repeating-linear-gradient(transparent 0 calc(var(--dw-line) - 1px), var(--c-surface-2) calc(var(--dw-line) - 1px) var(--dw-line)) local;
+  color: var(--c-text);
+  font-size: var(--text-lg);
+  font-weight: 400;
+  line-height: var(--dw-line);
+  overflow-wrap: anywhere;
+}
+.dw-box::placeholder { color: var(--c-text-muted); opacity: 1; }
+.dw-chip { min-height: 2rem; max-width: 100%; cursor: pointer; padding: 0 0.625rem; border-radius: 0.625rem; background: var(--c-primary-subtle); color: var(--c-text); font-size: var(--text-sm); font-weight: 500; transition: background-color var(--duration-quick), color var(--duration-quick); }
+.dw-chip:hover { background: var(--c-primary); color: var(--c-primary-fg); }
+
+.dw-out { --c-ring: var(--c-sidebar-fg); display: flex; min-width: 0; flex-direction: column; padding: 1rem; background: var(--c-sidebar); color: var(--c-sidebar-fg); font-size: var(--text-base); }
+.app-shell main .dw-out .dw-h2 { color: var(--c-sidebar-fg); }
+.app-shell main .dw-out h3 { margin-top: 0.875rem; color: var(--c-sidebar-muted); font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 500; letter-spacing: 0; }
+.dw-out li { padding: 0.5rem 0; border-bottom: 1px solid var(--c-sidebar-border); }
+.dw-out li b { font-weight: 600; }
+.dw-out li p { margin-top: 0.125rem; color: var(--c-sidebar-muted); overflow-wrap: anywhere; white-space: pre-line; }
+.dw-out .dw-key { background: var(--c-sidebar-2); }
+/* A native select drawn as the status chip: the guess is one click from being fixed. */
+.app-shell .dw-status { field-sizing: content; min-height: 1.75rem; max-width: 100%; cursor: pointer; margin-left: auto; padding: 0 0.5rem; border-radius: var(--radius-md); background: var(--c-primary-subtle); color: var(--c-text); font-size: var(--text-sm); font-weight: 600; }
+.app-shell .dw-status:is([data-status="Done"], [data-status="Released"]) { background: var(--c-primary); color: var(--c-primary-fg); }
+.app-shell .dw-status[data-status="Blocked"] { background: var(--c-surface); }
+.dw-status option { background: var(--c-surface); color: var(--c-text); }
+.dw-blank { margin-block: auto; padding-block: 1rem; color: var(--c-sidebar-muted); }
+.dw-removed { margin-top: 0.875rem; padding: 0.625rem 0.75rem; border-radius: 0.75rem; background: var(--c-sidebar-2); overflow-wrap: anywhere; }
+.dw-save { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: auto; padding-top: 1rem; }
+.dw-save > p { color: var(--c-sidebar-muted); font-size: var(--text-sm); }
+
+.dw-strip { margin-top: 1.5rem; }
+.dw-strip-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.dw-search { display: flex; min-width: 0; min-height: 2.5rem; flex: 1; align-items: center; gap: 0.5rem; padding: 0 0.75rem; border: 1px solid var(--c-border-strong); border-radius: 0.75rem; background: var(--c-surface); color: var(--c-text-muted); }
+.dw-search:focus-within { outline: 3px solid var(--c-ring); outline-offset: 1px; }
+.dw-search input { width: 100%; min-width: 0; background: none; color: var(--c-text); font-size: var(--text-base); outline: none; }
+.dw-search input::placeholder { color: var(--c-text-muted); opacity: 1; }
+.dw-arrow { display: grid; width: 2.5rem; height: 2.5rem; flex: none; place-items: center; border-radius: 0.75rem; background: var(--c-surface-2); color: var(--c-text); transition: background-color var(--duration-quick); }
+.dw-arrow:not([data-off]):hover { background: var(--c-surface-3); }
+.dw-arrow[data-off] { opacity: 0.45; }
+.dw-days { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.875rem; }
+.dw-day { display: flex; width: 100%; height: 100%; min-height: 3.25rem; cursor: pointer; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem; padding: 0.375rem 0.25rem; border: 1.5px solid transparent; border-radius: 0.75rem; background: var(--c-surface-2); color: var(--c-text); font-size: var(--text-sm); text-align: left; transition: background-color var(--duration-quick); }
+.dw-day:hover:not(:disabled) { background: var(--c-surface-3); }
+.dw-day b { font-family: var(--font-heading); font-size: var(--text-xl); font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+.dw-day em { font-size: var(--text-xs); font-style: normal; line-height: 1.3; overflow-wrap: anywhere; }
+.dw-day:is([data-state="missing"], [data-state="today"]) { border: 1.5px dashed var(--c-border-strong); background: none; }
+.dw-day[data-state="future"] { cursor: default; background: none; color: var(--c-text-muted); }
+.dw-day-unsaved { border: 1.5px solid var(--c-primary); }
+.dw-day[aria-pressed="true"], .dw-day[aria-pressed="true"]:hover:not(:disabled) { border-color: transparent; background: var(--c-primary); color: var(--c-primary-fg); }
+
+.dw-tracker { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1.25rem 2rem; margin-top: 1.5rem; }
+
+/* Phones: a tile is its number and weekday; what it holds is read out, not shown. */
+@media (width < 48rem) {
+  .app-shell .dw-status, .dw-chip, .dw-btn, .dw-search, .dw-link { min-height: 2.75rem; }
+  .dw-arrow { width: 2.75rem; height: 2.75rem; }
+  .dw-day em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (min-width: 48rem) {
+  .dw-search { width: 15rem; flex: none; }
+  .dw-sheet, .dw-out { padding: 1.125rem 1.25rem; }
+  .dw-day { display: grid; min-height: 4.75rem; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; align-items: baseline; justify-content: stretch; gap: 0.25rem 0.375rem; padding: 0.5rem 0.625rem; }
+  .dw-day em { grid-column: 1 / -1; align-self: end; }
+}
+@media (min-width: 64rem) {
+  .dw-card { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
+  .dw-sheet:has(.dw-box:focus-visible) { border-radius: 1.25rem 0 0 1.25rem; }
+}
+@media (min-width: 78rem) { .dw-days { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) {
+  .dw-btn, .dw-chip, .dw-day, .dw-arrow { transition: none; }
+  .dw-btn:active:not(:disabled) { transform: none; }
+}

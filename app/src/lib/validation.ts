@@ -193,6 +193,18 @@ export const workLogDateSchema = z.object({
   dayType: dayTypeSchema.optional(),
 });
 
+/**
+ * A day written as lines (`lib/day-lines.ts`). `base` is the text the page
+ * started from, so a day changed elsewhere isn't overwritten.
+ */
+export const saveDaySchema = z.object({
+  date: dateOnlySchema,
+  text: z.string().max(60_000, "That's too long for one day. Keep it under 60,000 characters"),
+  base: z.string().max(200_000),
+  /** Statuses picked by hand, by ticket key. */
+  statuses: z.record(z.string().max(64), ticketStatusSchema).default({}),
+});
+
 export const updateWorkLogSchema = z.object({
   workLogId: idSchema,
   title: cleanLine(160).optional(),

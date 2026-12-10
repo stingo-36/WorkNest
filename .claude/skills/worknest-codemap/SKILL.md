@@ -10,7 +10,7 @@ description: File-level map of the WorkNest codebase — which route, action, li
 > section in the last column if you need the *why*. `npm run docs:check` fails when a
 > file is missing from this map or a listed path no longer exists — keep it green.
 >
-> Last synced with the codebase: **2026-11-27**
+> Last synced with the codebase: **2026-12-10**
 
 Paths are relative to `app/src/` unless they start with `app/` or `/`.
 Docs: **PRD** = `PRD.md`, **Arch** = `Architecture.md`, **DS** = `Design-System.md`,
@@ -44,13 +44,13 @@ Docs: **PRD** = `PRD.md`, **Arch** = `Architecture.md`, **DS** = `Design-System.
 
 ## Features
 
-### Work Logs (core) — PRD §5.1 · Arch §3 · DS "Work Logs deck"
+### Work Logs (core) — PRD §5.1 · Arch §3 · DS "Work Logs, write it in one go"
 Models: `WorkLog`, `Meeting`, `MeetingMinutesLink` (→ Tracker Note = MoM), `WorkLogAttachment`, `TicketWorkUpdate`
-- Routes: `app/(app)/work-logs/page.tsx` (sprint deck), `app/(app)/work-logs/[workLogId]/page.tsx` (detail), `app/(app)/work-logs/[workLogId]/edit/page.tsx`
+- Routes: `app/(app)/work-logs/page.tsx` (typed day + sprint tiles), `app/(app)/work-logs/[workLogId]/page.tsx` (detail), `app/(app)/work-logs/[workLogId]/edit/page.tsx`
 - API: `app/api/work-logs/[workLogId]/attachments/route.ts`, `app/api/work-logs/[workLogId]/ai-refresh/route.ts`, `app/api/attachments/[attachmentId]/route.ts`
 - Actions: `actions/worklog.ts`
-- Lib: `lib/worklogs.ts`, `lib/worklog-summary.ts` (AI input), `lib/day-tracker.ts` (day's Tracker items), `lib/meeting-minutes.ts` (MoM link/create)
-- Deck: `components/work-log/sprint-deck.tsx`, `deck-search.tsx`, `open-day-bar.tsx`, `day-todos.tsx`
+- Lib: `lib/day-lines.ts` (typed lines ↔ log, client-safe), `lib/day-write.ts` (`saveDay`), `lib/worklogs.ts`, `lib/worklog-summary.ts` (AI input), `lib/day-tracker.ts` (day's Tracker items), `lib/meeting-minutes.ts` (MoM link/create)
+- Sprint page: `components/work-log/day-writer.tsx` (`DayWriter`), `sprint-strip.tsx` (tiles + search), `day-tracker-lists.tsx`, `day-drafts.ts` (unsaved text per day); `day-todos.tsx` is the detail page's list
 - Editor: `components/work-log/work-log-editor.tsx`, `save-status.tsx` (autosave provider), `markdown-editor.tsx`, `meeting-section.tsx`, `meeting-minutes.tsx` (MoM links + picker), `learning-section.tsx`, `attachments-section.tsx`, `attachment-utils.ts`, `section-heading.tsx` (`SectionHeading` + day-page `StepHeading`), `day-type-toggle.tsx`, `day-type.ts`
 - Tickets inside a log: `components/work-log/ticket-search.tsx`, `ticket-work-card.tsx`, `ticket-history.tsx`
 - Detail/summary: `components/work-log/work-log-summary.tsx`, `copy-log-button.tsx`, `types.ts` (client view models)

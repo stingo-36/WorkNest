@@ -10,7 +10,7 @@ Full reference: `Design-System.md` (~660 lines). Open only the section you need:
 | Need | Section |
 |---|---|
 | Workspace colours / tokens (`.app-shell`, Teal & Ink) | DS §2 |
-| Type scale, page header, page layouts, Work Logs deck, Tracker/Notes layouts | DS §2 subsections |
+| Type scale, page header, page layouts, Work Logs page, Graphite and ice, Tracker/Notes layouts | DS §2 subsections |
 | Sign-in / register look | DS §3 · Homepage DS §4 |
 | Fonts, icon colours, hierarchy ladder | DS §5 |
 | Spacing, radius, elevation | DS §6 · Motion (GSAP families) DS §7 |

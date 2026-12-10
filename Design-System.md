@@ -5,7 +5,7 @@
 > and `app/src/app/(auth)/auth-motion.css` (login / register). This file explains the system and the rules. If you change a token,
 > update the table here in the same change.
 >
-> Last synced with the codebase: **2026-12-07**
+> Last synced with the codebase: **2026-12-10**
 
 ---
 
@@ -36,6 +36,24 @@ glows over `#f4f9ff → #eaf6ff`); content is white; deep ocean blue is the acti
 `#0ea5e9` and aqua `#14b8a6` are **decoration only** (brand mark, sidebar indicator, glows) —
 they fail text contrast. Status, tracker and priority hues are unchanged. Purple stays banned.
 The Teal & Ink values were remapped one-for-one, so every token name below is unchanged.
+
+**Graphite and ice (2026-12-10)** is the owner's newer palette, so far only on `/work-logs`. The sidebar
+carries `data-look="graphite"` (`isGraphite(pathname)` in `app-nav.tsx`), and
+`.app-shell:has([data-look="graphite"])` re-values the same token names for the page, sidebar, phone
+header and tab bar. Add a path to `isGraphite` to move a page over. One blue, cool greys, no other hue:
+
+| Token | Graphite and ice |
+|---|---|
+| `--c-bg` / `--c-wl-page` | `#f6f8fa`, flat (no gradient) |
+| `--c-surface` / `-2` / `-3` | `#ffffff` / `#e2e9f0` / `#c9d3dd` |
+| `--c-text` / `-muted`, `-subtle` | `#20262e` / `#545e6b` |
+| `--c-border` / `-strong` | `#c9d3dd` / `#545e6b` |
+| `--c-primary`, `--c-ring` / hover, strong, accent text / subtle | `#1b63d6` / `#174fa8` / `#dce9fd` |
+| `--c-sidebar` / `-2` / `-3` / muted | `#252b33` / `#39424d` / `#545e6b` / `#c9d3dd` |
+
+Toasts render outside the shell, so `body:has([data-look="graphite"])` repeats their few tokens.
+
+Ocean:
 
 | Token | Value | Use |
 |---|---|---|
@@ -69,7 +87,7 @@ checked against ui-ux-pro-max and the responsive-design skill. Sizes run 375px �
 
 | Class | Size | Use |
 |---|---|---|
-| `.page-title` (and `.wl-title`, `.tk-greeting`, `.tkt-title`, `.rs-title`) | `clamp(1.75rem, 1.35rem + 1.1vw, 2.25rem)` — 28→36px, 700 (one rule at the end of globals.css, 2026-11-02) | every page's h1; item titles (a log, a note being edited) stay a step smaller |
+| `.page-title` (and `.tk-greeting`, `.tkt-title`, `.rs-title`) | `clamp(1.75rem, 1.35rem + 1.1vw, 2.25rem)` — 28→36px, 700 (one rule at the end of globals.css, 2026-11-02) | every page's h1; item titles (a log, a note being edited) stay a step smaller |
 | `.tk-section` | 22→32px, 700 | section headings (Favourites groups, a ticket's title) |
 | `.tk-card-title` | 19→26px, 700 | card / item titles (Resources, Favourites) |
 | `.tk-row-title` | 16→20px, 600 | Tracker row titles |
@@ -85,21 +103,20 @@ so iOS never zooms on focus). Shared buttons and password reveals expand to at l
 **44px on phones** while retaining their denser desktop sizes. Small text-like links use
 `.tap-area` (about a 44px hit box) without changing visual layout.
 
-### Work Logs strip + rail (Ocean v2, 2026-11-01; replaced the ribbon and the 2026-10-09 deck)
+### Work Logs, "write it in one go" (2026-12-10; replaced the strip + rail)
 
-`/work-logs` uses its own header, not `PageHead`; `.wl-deck` still scopes the page palette.
-Header: eyebrow + `.wl-title` (1.875–2.5rem) left; ‹ › sprint buttons (44px rounded squares)
-and the search right. The sprint is a frosted `.wl-strip2`: a progress line (`.wl-prog`,
-logged blue + missing amber as shares of the sprint), workdays left and the legend, then
-day tiles (`.wl-tile[data-state]`) in rows of five (`.wl-week` "Week N"; side by side from
-xl, stacked below). Tile states: logged (blue "• N tickets"), missing (amber dashed "+ Add
-log"), off (hatched), today (sky inner ring), future (dashed, not clickable), open (ocean
-gradient). Phones: one sideways-scrolling row, short labels (`.wl-tile-short`).
-Below, `.wl-body`: the day card (`.wl-day-panel`: `.wl-datebox`, weekday, chips, View full
-log / Edit log; sections `.wl-block` — Summary, Tickets worked rows `.wl-tk-row` with
-`.wl-key` + `TicketStatusBadge`, Follow-ups, Notes) beside a rail from xl (`.wl-backfill`
-missing-day card, the day's to-dos as a tick list in `.wl-rail-card`, three sprint
-numbers). 48–80rem: the rail goes under the card in two columns.
+`/work-logs` is Graphite and ice with the sidebar only (no desk bar). Its header is the date itself
+(`.dw-title`, 24→28px, 700), status and links on the right. Everything else uses the shared type scale:
+body 14, meta 12-13, writing 16, section titles 18; controls are 40px (32px chips) and 44px on phones.
+At 1470×800 the writer and a short day's sprint tiles share the first screen; keep it that way. `.dw-card` (20px radius) is two halves,
+1.12fr / 1fr from `lg`, stacked below: `.dw-sheet`, white, with the ruled textarea `.dw-box` (16px text
+on 32px lines; the lines are a `local` background so they scroll with the text) and
+`.dw-chip` shortcuts; and `.dw-out`, graphite, the day as it will be saved: `.dw-key`, the native
+`.dw-status` select drawn as a chip (Done / Released blue, Blocked white, the rest soft blue),
+`.dw-removed`, `.dw-save`. `.dw-notice` is the stale-version bar. Below, `.dw-strip`: `.dw-search`, `.dw-arrow`, and
+`.dw-day[data-state]` tiles, ten across from 78rem and five below that. Logged = filled, missing or today =
+dashed, future = plain and inert, open = blue. On phones a tile shows only number and weekday; its
+label stays for screen readers. `.dw-tracker` holds the day's Tracker lists in columns, without cards.
 
 ### Tracker queue and Notes "F" layout (2026-10-12)
 
@@ -169,7 +186,7 @@ with an ink underline; scrolls sideways; links or buttons) and the pill class st
 **`primaryPill`** (ink, 48px) and **`outlinePill`** (white, `--c-tk-rule` edge, 44px).
 The slate `PageBand`, `bandButton`, `.wl-band` and `.wl-fit` are gone (2026-10-11), and
 the last leftovers (`page-band.tsx`, `band-sx.ts`, the fields' `tone="band"`) were removed 2026-11-02. Work Logs keeps its
-own deck header (`.wl-title`, same size as `.page-title`); document pages (note
+own header (the date, `.dw-title`); document pages (note
 reader/editor, work-log editor/detail) keep theirs. **No shadows, no tinted boxes** in
 the page; floating layers (menus, dialogs, toasts) keep `--sh-md` / `--sh-lg`.
 
@@ -181,7 +198,7 @@ components"); keep them distinct when adding to a page:
 | Page | Pattern |
 |---|---|
 | Tracker | date · tabs + search → title + add field → **two columns** (Today \| Upcoming, Needs you \| Waiting, composer \| notes); finished entries collapse under one *Show* line; work to-dos and follow-ups open in a split dialog; Personal to-dos and Notes use a single reading column |
-| Work Logs | split hero (form + slate sprint card with ring) → **vertical timeline** per sprint |
+| Work Logs | typed sheet + graphite "Your log" → sprint day tiles → the day's Tracker lists (2026-12-10) |
 | Work-log editor (day page, 2026-11-18) | top bar (Back to sprint, ‹ ›, day type, View log) → **one white `.wl-steps` card**: `.wl-steps-head` (date, optional title, `.wl-progress` "x of 3", save status) and numbered `.wl-card` steps under hairlines (`StepHeading`: `.wl-step-num` turns green with a white tick when done) → `.wl-finish` bar; to-dos below. Max width 56rem, no side rail |
 | Work-log detail | `.wld` scope: back link + dated ‹ › → `.wld-hero` card (`.wld-datebox`, `.wld-title`, Copy + primary Edit log, `.wld-stats` row) → main (summary, ticket work as `.wld-ticket` with `.wld-this` + `.wld-history` timeline, meetings + work done 2-up from xl) + 19–21rem rail (to-dos, attachments & links, activity); card headings are uppercase micro-labels |
 | Tickets | `.tkt` scope: eyebrow + `.tkt-title`, search + New ticket → `.tkt-split`: `.tkt-list` card (`.tkt-filter` chips, `.tkt-group` labels, `.tkt-row` rows with `.tkt-key`; sticky from xl) beside the open ticket `.tkt-card` (`.tkt-steps` status radios, latest update, add update, history); under xl `.tkt-detail[data-open]` is a full-screen layer with `.tkt-back` |
@@ -299,6 +316,7 @@ Loaded in `app/src/app/layout.tsx` via `next/font` (self-hosted, no runtime Goog
 | **Inter** | `--font-ui` → `--font-sans` | All authenticated app UI (Ocean, 2026-11-01; was Geist) |
 | **Sora** | `--font-display` → `--font-heading` (`font-heading`) | Page titles, `h1`s in `main`, big numerals (`.page-title`, `.wl-*`, `.tk-*`), sidebar brand |
 | **JetBrains Mono** | `--font-code` → `--font-mono` | Ticket IDs, timestamps, commands, code (ligatures off; was Geist Mono) |
+| **Gabarito** / **Geist** / **Geist Mono** | `--font-gabarito` / `--font-geist` / `--font-geist-mono` | Graphite and ice pages (2026-12-10): headings and numbers / body / ticket keys. Not preloaded; the scope re-points `--font-heading`, `--font-sans`, `--font-mono` |
 | Plus Jakarta Sans (+ italic) | `--font-jakarta` | Homepage, login, register body text |
 | DM Serif Display (+ italic) | `--font-dm-serif` | Homepage, login, register display type |
 
@@ -453,10 +471,12 @@ What the eye should hit, in order — one step per level, never two the same siz
     bar** (`.app-tabbar`, `--tabbar-h` 4.25rem + safe area) with at most five sections
     (Favourites moves to the account menu). `main` gets bottom padding to clear it; the
     Ask button (`.ask-fab`) and toasts (`--toast-bottom`) sit above it.
+  - On `/work-logs` (Graphite and ice, 2026-12-10) the sidebar and phone bars are graphite, `AppDeskBar`
+    renders nothing and **Ask** is a sidebar button (`.app-side-ask`).
   - Visibility is set in CSS (`@media` rules at the end of the block), not with `hidden`
     utilities, because the unlayered rules would beat them.
   - `--dock-clearance` is the header height: 3.5rem below `lg`, **0** beside the sidebar.
-    Sticky things (Note reader rails, the Work Logs deck height, the ticket list) offset by it.
+    Sticky things (Note reader rails, the ticket list) offset by it.
   - Content capped at 1360px (`max-w-[85rem]`). Skip-to-content link. No horizontal body
     scroll — wide content scrolls inside itself.
 - **Page rhythm:** page title block → 32px (`mb-8`) → content. Sections inside a page
@@ -517,8 +537,8 @@ route (the GSAP per-route families are gone). It is CSS because pages stream in 
 `(app)/loading.tsx`: GSAP wrote inline styles onto server HTML before hydration and React
 reported hydration mismatches. It animates `translate` with fill `backwards`, so it never
 overrides a card's own hover `transform`. Header `t-reveal` / `motion-page-enter` use
-`--duration-fast`; the Tracker list swap uses `--duration-quick`. Work Logs keeps its own
-indexed date-card animation (`--duration-fast`, 25ms per card). Nothing animates in response to scrolling. No JS and
+`--duration-fast`; the Tracker list swap uses `--duration-quick`. Work Logs has no
+entrance of its own (2026-12-10). Nothing animates in response to scrolling. No JS and
 `prefers-reduced-motion` show everything immediately.
 
 **Local environment marker.** When Git-ignored `app/.env.local` sets

@@ -4,7 +4,7 @@
 > (with the *why*), gotchas that cost time before, and a changelog. Newest first in
 > every section. Update rules are in `AGENTS.md` §2.
 >
-> Last synced with the codebase: **2026-12-09**
+> Last synced with the codebase: **2026-12-10**
 
 ---
 
@@ -24,6 +24,15 @@
   take ~4.5 MB — lower the limit or move files to Vercel Blob (free, hard-capped).
 
 ## Decisions
+
+- **2026-12-10 — Work Logs is one sheet you type into, in Graphite and ice.** The owner picked this over
+  three other workflows and wanted the sidebar only, no top bar. The text is not stored: it is written
+  from the log's rows and read back into them, so the editor, reports and AI keep working on the same
+  data and there was no migration. It saves on a button, not on typing, because a half-typed line would
+  create tickets and append history; the panel names what a save would remove, and a save is refused if
+  the day changed elsewhere. A word sets a status only when it is new to that line, so fixing a typo
+  never changes a status picked by hand. The palette is scoped by path, so the sidebar changes colour
+  between pages until the others move over.
 
 - **2026-12-09 — Titles of notes, work to-dos and follow-ups can be changed.** The owner couldn't fix a
   meeting note's title. This replaces "work to-dos are not editable" (2026-10-21) for the title only:
@@ -1285,6 +1294,7 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-10 — Work Logs rebuilt as "write it in one go" in Graphite and ice, sidebar only; sizes then cut to the shared type scale (the first pass was too big for the owner) — `components/work-log/{day-writer,sprint-strip,day-tracker-lists}.tsx`, `lib/{day-lines,day-write}.ts`, `components/shell/app-nav.tsx`, `app/globals.css`
 - 2026-12-09 — Tracker: titles of notes, work to-dos and follow-ups can be edited in the opened entry — `components/tracker/entry-dialog.tsx`, `lib/follow-ups.ts` (`renameFollowUp`)
 - 2026-12-07 — Fixed missing Drupal Module Watch resources, added full-label check counts, and displayed and backfilled original email dates — `lib/{drupal-digest,gmail,resource-types}.ts`, `components/{profile,resources}`, migration `gmail_import_email_dates`
 - 2026-11-28 — Notes: Add page icon on each section header in the editor; Full screen toggle in the reader; section header wraps by card width — `components/notes/{SectionEditor,NoteReader}.tsx`, `app/globals.css`
