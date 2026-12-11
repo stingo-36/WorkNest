@@ -40,7 +40,10 @@ const drupalUsersSchema = z.object({ list: z.array(z.object({ uid: z.string() })
 const commentsSchema = z.object({ list: z.array(z.object({ node: z.object({ id: z.string() }), created: z.string(), comment_body: z.object({ value: z.string() }).nullish().catch(null) })) });
 
 async function read<T>(schema: z.ZodType<T>, url: string): Promise<T> {
-  const response = await fetch(url, { cache: "no-store", headers: { Accept: "application/json", "User-Agent": "WorkNest" }, signal: AbortSignal.timeout(15_000) });
+  // drupal.org's API is cached for 15 minutes and answers 412 to unknown parameters. A leading
+  // `limit` that differs every time skips the cached copy; a later `limit` still wins, and
+  // GitLab ignores it.
+  const response = await fetch((url.includes("?") ? url.replace("?", `?limit=${Date.now()}&`) : `${url}?limit=${Date.now()}`), { cache: "no-store", headers: { Accept: "application/json", "User-Agent": "WorkNest" }, signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new Error(`${new URL(url).host} answered ${response.status}`);
   return schema.parse(await response.json());
 }

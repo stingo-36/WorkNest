@@ -1193,6 +1193,8 @@ is done on the real rendered app.
 
 ## Gotchas
 
+- **drupal.org's API is cached for 15 minutes and answers 412 to unknown query parameters.** Refresh missed a reply posted a minute earlier. `read()` in `lib/drupal-check.ts` puts a leading `limit=<Date.now()>` in front of the URL: it changes the cache key, and a later `limit` still wins.
+
 - **A computed `color` inherits as a value, not as `var(--c-text)`.** `.dk { color: var(--c-text) }` fixes the colour
   where it is declared, so re-pointing `--c-text` on a child (a daylight island inside the night page) does nothing to
   its text until the island sets `color: var(--c-text)` itself. Found on the Reports desk. (2026-12-12)
@@ -1436,6 +1438,7 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-12 — Refresh skips drupal.org's 15-minute API cache so a reply posted just now shows — `lib/drupal-check.ts`
 - 2026-12-12 — Dark mode for the signed-in workspace: account-menu toggle, no-flash boot script, night values for Graphite and ice, Resources, Dashboard, Work Log; pastel surfaces stay daylight — `components/shell/{theme,app-nav}.tsx`, `app/(app)/layout.tsx`, `app/layout.tsx`, `globals.css`, `dashboard.css`, `log.css`
 - 2026-12-11 — Notes: Share button and public link, read only, with its own page for dead links — `components/notes/{ShareDialog,NoteReader,reader-props}.tsx`, `app/share/[token]/`, `api/shared-notes/`, `lib/note-store.ts`, migration `20261212080000_note_share_link`
 - 2026-12-11 — Responsive check of every page and popup at 320–1440px: ticket history in a log no longer squeezed (its rule also hit the update's bullets), Dashboard side lists fit phones, one page-title size, Geist behind `font-sans`/`font-mono` on graphite pages, 44px targets, Tracker To-do and Admin go to two columns later, Admin in Graphite and ice, `/settings` redirects to Profile (`ComingSoonPage`, `PageHeader` removed) — `app/globals.css`, `app/(app)/{dashboard,tracker,favourites,repositories,work-logs}/**/*.css`, `app/(marketing)/home.css`, `components/{admin,ask,notes,shell,tracker,work-log}/`
