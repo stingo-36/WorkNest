@@ -1,7 +1,7 @@
 "use client";
 
 import { format } from "date-fns";
-import { GitPullRequest, Plus, RefreshCw, Search } from "lucide-react";
+import { ArrowUpRight, GitPullRequest, Plus, RefreshCw, Search } from "lucide-react";
 import { useRef, useState, type CSSProperties } from "react";
 
 import { ContributionForm } from "@/components/contributions/contribution-form";
@@ -100,6 +100,7 @@ export function ContributionsBoard({ rows, mac, drupal }: { rows: ContributionRo
                           {row.next.group !== "done" && last ? <time dateTime={last}>{format(new Date(last), "d MMM")}</time> : null}
                         </span>
                       </button>
+                      {row.issueNumber && row.issueUrl ? <a className="ct-issue" href={row.issueUrl} target="_blank" rel="noreferrer">Issue #{row.issueNumber}<ArrowUpRight aria-hidden="true" /></a> : null}
                     </li>
                   );
                 })}

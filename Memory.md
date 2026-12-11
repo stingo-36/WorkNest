@@ -1438,6 +1438,7 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-12 — Contributions list: a link under each row, "Issue #123", opens the drupal.org issue (a sibling of the row button, since a link can't sit inside a button) — `components/contributions/contributions-board.tsx`, `globals.css`
 - 2026-12-12 — Refresh skips drupal.org's 15-minute API cache so a reply posted just now shows — `lib/drupal-check.ts`
 - 2026-12-12 — Dark mode for the signed-in workspace: account-menu toggle, no-flash boot script, night values for Graphite and ice, Resources, Dashboard, Work Log; pastel surfaces stay daylight — `components/shell/{theme,app-nav}.tsx`, `app/(app)/layout.tsx`, `app/layout.tsx`, `globals.css`, `dashboard.css`, `log.css`
 - 2026-12-11 — Notes: Share button and public link, read only, with its own page for dead links — `components/notes/{ShareDialog,NoteReader,reader-props}.tsx`, `app/share/[token]/`, `api/shared-notes/`, `lib/note-store.ts`, migration `20261212080000_note_share_link`
