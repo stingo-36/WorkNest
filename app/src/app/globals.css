@@ -2950,6 +2950,9 @@ a.rf-sheet-top:hover h3 { text-decoration: underline 3px var(--fo-back); text-un
 .ct-end { font-size: var(--text-base); font-weight: 600; }
 .ct-end time { margin-left: 0.375rem; font-weight: 400; }
 .ct-track:is([data-status="you"], [data-status="replied"]) .ct-end { align-self: flex-start; padding: 0.4375rem 1rem; border-radius: 999px; background: #b04c18; color: #ffffff; } /* 5.6:1 */
+.ct-issue { display: inline-flex; align-items: center; gap: 0.25rem; margin: 0.25rem 0 0 1.5rem; color: var(--c-text-muted); font-size: var(--text-sm); font-weight: 600; }
+.ct-issue:hover { color: var(--c-text); text-decoration: underline; }
+.ct-issue svg { width: 0.875rem; height: 0.875rem; }
 .ct-none { padding: 2.5rem 1rem; border-radius: 1.5rem; background: var(--c-surface-2); text-align: center; }
 @container (max-width: 64rem) { .ct-steps svg { display: none; } }
 @container (min-width: 46rem) {
