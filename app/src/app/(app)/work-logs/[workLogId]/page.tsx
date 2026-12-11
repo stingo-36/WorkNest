@@ -4,7 +4,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { listTodosForDay } from "@/actions/follow-ups";
-import { getTicket } from "@/actions/tickets";
 import { getAdjacentWorkLogs, getWorkLog } from "@/actions/worklog";
 import { TICKET_STATUS_LABELS } from "@/components/ui/ticket-status-badge";
 import { attachmentHref, formatBytes } from "@/components/work-log/attachment-utils";
@@ -16,6 +15,7 @@ import type { HistoryEntry } from "@/components/work-log/types";
 import { WorkLogSummary } from "@/components/work-log/work-log-summary";
 import { getAiSettings } from "@/lib/ai-settings";
 import { requireUser } from "@/lib/session";
+import { getTicketsWithHistory } from "@/lib/tickets";
 import { getUserSettings } from "@/lib/user-settings";
 import type { WorkflowStatus } from "@/lib/workflow-status";
 
@@ -34,14 +34,15 @@ export default async function WorkLogViewPage({ params, searchParams }: { params
   const [{ ticketsEnabled }, ai] = await Promise.all([getUserSettings(user.id), getAiSettings(user.id)]);
 
   // Full history per ticket (work-log updates + direct ticket updates), newest first.
-  const histories = await Promise.all(data.ticketUpdates.map(async (update): Promise<HistoryEntry[]> => {
-    const ticket = await getTicket(update.ticket.id);
-    if (!ticket.ok) return [];
+  const timelines = await getTicketsWithHistory(user.id, data.ticketUpdates.map((update) => update.ticket.id));
+  const histories = data.ticketUpdates.map((update): HistoryEntry[] => {
+    const ticket = timelines.get(update.ticket.id);
+    if (!ticket) return [];
     return [
-      ...ticket.data.updates.map((entry) => ({ id: entry.id, description: entry.description, status: entry.status, createdAt: new Date(entry.createdAt), updatedAt: new Date(entry.updatedAt), workLog: entry.workLog ? { id: entry.workLog.id, title: entry.workLog.title, date: new Date(entry.workLog.date) } : null })),
-      ...ticket.data.historyEntries.map((entry) => ({ id: entry.id, description: entry.body, status: entry.status, createdAt: new Date(entry.createdAt), updatedAt: new Date(entry.createdAt), workLog: null })),
+      ...ticket.updates.map((entry) => ({ id: entry.id, description: entry.description, status: entry.status, createdAt: new Date(entry.createdAt), updatedAt: new Date(entry.updatedAt), workLog: entry.workLog ? { id: entry.workLog.id, title: entry.workLog.title, date: new Date(entry.workLog.date) } : null })),
+      ...ticket.historyEntries.map((entry) => ({ id: entry.id, description: entry.body, status: entry.status, createdAt: new Date(entry.createdAt), updatedAt: new Date(entry.createdAt), workLog: null })),
     ].sort((a, b) => (b.workLog?.date ?? b.createdAt).getTime() - (a.workLog?.date ?? a.createdAt).getTime() || b.createdAt.getTime() - a.createdAt.getTime());
-  }));
+  });
 
   const date = new Date(data.date);
   // WorkLog.date is UTC midnight, so its ISO prefix is the calendar day.

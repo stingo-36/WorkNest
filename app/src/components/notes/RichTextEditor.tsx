@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { Editor, JSONContent } from "@tiptap/core";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
 import {
@@ -46,7 +47,8 @@ import { Input } from "@/components/ui/input";
 import { ARTIFACT_NODE } from "@/lib/note-artifacts";
 
 import { ArtifactBlock, ArtifactContext } from "./ArtifactBlock";
-import { ArtifactDialog } from "./ArtifactDialog";
+// Opened on a click only, so it stays out of the first load.
+const ArtifactDialog = dynamic(() => import("./ArtifactDialog").then((m) => m.ArtifactDialog));
 import { CodeBlock } from "./CodeBlock";
 import { buildNoteExtensions, EMPTY_NOTE_DOC, type ArtifactAttrs } from "./editor-extensions";
 

@@ -122,6 +122,16 @@ export async function getTicketWithHistory(userId: string, ticketId: string) {
   return ticket ? normalizeTicketWithHistory(ticket) : null;
 }
 
+/** Several tickets with their full timelines in one query, keyed by ticket id. */
+export async function getTicketsWithHistory(userId: string, ticketIds: string[]) {
+  if (ticketIds.length === 0) return new Map<string, NonNullable<Awaited<ReturnType<typeof getTicketWithHistory>>>>();
+  const tickets = await prisma.ticket.findMany({
+    where: { id: { in: ticketIds }, userId },
+    include: ticketWithHistoryInclude,
+  });
+  return new Map(tickets.map((ticket) => [ticket.id, normalizeTicketWithHistory(ticket)]));
+}
+
 export type ListTicketsOptions = {
   search?: string;
   status?: WorkflowStatus;

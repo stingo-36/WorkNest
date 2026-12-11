@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { JSONContent } from "@tiptap/core";
 import { useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Globe, Maximize2, Minimize2, Pencil, Search, Share2, Star, Trash2 } from "lucide-react";
@@ -13,7 +14,8 @@ import { ArtifactStudy } from "@/components/notes/ArtifactStudy";
 import type { ArtifactAttrs } from "@/components/notes/editor-extensions";
 import { NoteViewer } from "@/components/notes/NoteViewer";
 import { SectionTabs } from "@/components/notes/SectionTabs";
-import { ShareDialog } from "@/components/notes/ShareDialog";
+// Opened on a click only, so it stays out of the first load.
+const ShareDialog = dynamic(() => import("@/components/notes/ShareDialog").then((m) => m.ShareDialog));
 import { isJumping, NOTE_SCROLL_END, smoothScrollTo } from "@/components/notes/smooth-scroll";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { artifactUrl, sharedArtifactUrl } from "@/lib/note-artifacts";

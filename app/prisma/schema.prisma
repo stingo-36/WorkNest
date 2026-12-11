@@ -247,6 +247,7 @@ model WorkLog {
   @@index([userId])
   @@index([userId, date])
   @@index([userId, updatedAt])
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "WorkLog_title_trgm_idx")
 }
 
 /// A file uploaded to, or a link added to, a work log. Files are stored in the
@@ -332,6 +333,10 @@ model Ticket {
   @@index([userId, status])
   @@index([userId, updatedAt])
   @@index([userId, ticketId])
+  // Trigram indexes: the search box matches with ILIKE '%text%', which a plain b-tree cannot serve.
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "Ticket_title_trgm_idx")
+  @@index([ticketId(ops: raw("gin_trgm_ops"))], type: Gin, map: "Ticket_ticketId_trgm_idx")
+  @@index([projectName(ops: raw("gin_trgm_ops"))], type: Gin, map: "Ticket_projectName_trgm_idx")
 }
 
 /// Append-only work history. A new row per (ticket, work log).
@@ -660,6 +665,8 @@ model Resource {
   @@index([userId, type])
   @@index([userId, createdAt])
   @@index([userId, sourceMessageId])
+  @@index([userId, updatedAt])
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "Resource_title_trgm_idx")
 }
 
 /// Profile → Claude: the one token that lets Claude add artifacts to Notes

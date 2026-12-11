@@ -166,7 +166,8 @@ export async function applyMacCheck(userId: string, reports: z.output<typeof mac
     select: { id: true, issueNumber: true, project: true, title: true, commitMessage: true, fixedAt: true, pushedAt: true, heldSteps: true, removedAt: true },
   });
   const byIssue = new Map(rows.map((row) => [row.issueNumber, row]));
-  let added = 0;
+  const created: Prisma.ContributionCreateManyInput[] = [];
+  const updates: Prisma.PrismaPromise<unknown>[] = [];
 
   for (const report of reports) {
     const { issueNumber, project, branch, folder, uncommitted, unpushed } = report;
@@ -177,8 +178,7 @@ export async function applyMacCheck(userId: string, reports: z.output<typeof mac
 
     if (!found) {
       if (!fixed) continue; // only checked out, nothing done yet
-      const { count } = await prisma.contribution.createMany({
-        data: {
+      created.push({
           ...seen,
           userId,
           issueNumber,
@@ -189,15 +189,12 @@ export async function applyMacCheck(userId: string, reports: z.output<typeof mac
           commitMessage: report.commitMessage,
           fixedAt: now,
           pushedAt: report.pushed ? now : null,
-        },
-        skipDuplicates: true, // two checks at once
       });
-      added += count;
       continue;
     }
     if (found.removedAt) continue;
     const tick = (step: "fixed" | "pushed", done: boolean) => done && !found[STEP_COLUMN[step]] && !found.heldSteps.includes(step);
-    await prisma.contribution.updateMany({
+    updates.push(prisma.contribution.updateMany({
       where: { id: found.id, userId },
       data: {
         ...seen,
@@ -207,8 +204,11 @@ export async function applyMacCheck(userId: string, reports: z.output<typeof mac
         ...(tick("fixed", fixed) ? { fixedAt: now } : {}),
         ...(tick("pushed", report.pushed) ? { pushedAt: now } : {}),
       },
-    });
+    }));
   }
+  if (updates.length) await prisma.$transaction(updates);
+  // skipDuplicates: two checks at once
+  const added = created.length ? (await prisma.contribution.createMany({ data: created, skipDuplicates: true })).count : 0;
 
   // A branch that's gone from the Mac has nothing left to push.
   await prisma.contribution.updateMany({
@@ -249,12 +249,12 @@ export async function applyDrupalCheck(userId: string, mergeRequests: MergeReque
     },
   });
   const matched = new Map<string, MergeRequestFact>();
+  const created: Prisma.ContributionCreateManyInput[] = [];
 
   for (const mr of mergeRequests) {
     const found = rows.find((row) => mr.issueNumber !== null && row.issueNumber === mr.issueNumber) ?? rows.find((row) => row.project === mr.project && row.mergeRequest === mr.number);
     if (found) { matched.set(found.id, mr); continue; }
-    await prisma.contribution.createMany({
-      data: {
+    created.push({
         userId,
         module: moduleName(mr.project),
         project: mr.project,
@@ -271,11 +271,11 @@ export async function applyDrupalCheck(userId: string, mergeRequests: MergeReque
         mergedAt: mr.mergedAt,
         closedAt: mr.closedAt,
         createdAt: mr.createdAt,
-      },
-      skipDuplicates: true,
     });
   }
+  if (created.length) await prisma.contribution.createMany({ data: created, skipDuplicates: true });
 
+  const updates: Prisma.PrismaPromise<unknown>[] = [];
   for (const row of rows) {
     if (row.removedAt) continue;
     const mr = matched.get(row.id);
@@ -304,8 +304,9 @@ export async function applyDrupalCheck(userId: string, mergeRequests: MergeReque
       // Opened again since it was closed.
       if (mr.state !== "closed" && row.closedAt && mr.updatedAt > row.closedAt) data.closedAt = null;
     }
-    if (Object.keys(data).length) await prisma.contribution.updateMany({ where: { id: row.id, userId }, data });
+    if (Object.keys(data).length) updates.push(prisma.contribution.updateMany({ where: { id: row.id, userId }, data }));
   }
+  if (updates.length) await prisma.$transaction(updates); // one round trip, not one per row
 }
 
 /** What happened on one issue and its merge request, as lib/drupal-check.ts reads it. */
