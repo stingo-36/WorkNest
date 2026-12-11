@@ -11,14 +11,13 @@ import { cn } from "@/components/cn";
 import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { Input } from "@/components/ui/input";
-import { TagIcon } from "@/components/ui/tag-icon";
 import { NoteIconPicker } from "@/components/notes/NoteIconPicker";
 import { iconRefKey, parseIconRef, TypeIcon, TypeIconsProvider } from "@/components/resources/type-icon";
 import { toast } from "@/components/ui/toast";
 import type { NoteIconRef } from "@/lib/note-icons";
 
 /** Row controls (× ✎ 🗑): full strength — dimmed controls read as disabled. */
-const ROW_CONTROL = "size-8 text-text";
+const ROW_CONTROL = "text-current md:size-7";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: { message: string } };
 
@@ -49,44 +48,38 @@ function AddRow({ id, label, placeholder, pending, onAdd, leading }: { id: strin
     setValue("");
   }
   return (
-    <div className="flex items-center gap-2">
+    <div className="pb-add">
       {leading}
       <label htmlFor={id} className="sr-only">{label}</label>
-      <Input
+      <input
         id={id}
         value={value}
         maxLength={60}
         placeholder={placeholder}
-        className="min-w-0 flex-1"
+        autoComplete="off"
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(); } }}
       />
-      <Button variant="secondary" onClick={add} disabled={pending}>
-        <Plus aria-hidden="true" />
-        Add
-      </Button>
+      <button type="button" onClick={add} disabled={pending} aria-label={label} title="Add"><Plus aria-hidden="true" /></button>
     </div>
   );
 }
 
-/**
- * A titled card. The navy header band is the page's dark anchor — it says
- * "this is the section you opened" — with the white body below for the work.
- */
-export function ListCard({ title, description, icon, action, children }: { title: string; description: string; icon?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
+/** How often a name is used: just the number, spelled out for screen readers and on hover. */
+function UseCount({ count, one, many }: { count: number; one: string; many: string }) {
+  const text = count ? `${count} ${count === 1 ? one : many}` : "Not used yet";
+  return <span className="pb-count" title={text}><span aria-hidden="true">{count}</span><span className="sr-only">{text}</span></span>;
+}
+
+/** Which `?section=` scrolls to each ordered list. */
+const LIST_ID = { FollowUpChannel: "channels", ResourceType: "resource-types", DefaultMeeting: "meetings" } as const;
+
+/** One list on the Profile board (2026-12-10): a block in its own colour. Not clipped, so the icon picker can open out of it. */
+export function ListCard({ id, title, tone, count, action, children }: { id: string; title: string; tone: number; count: number; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    // No overflow-hidden: popovers in a row (the resource-type icon picker) must be able to escape the card.
-    // White header with an icon tile (Ocean v2 profile, 2026-11-02; was a dark band).
-    <section aria-label={title} data-reveal className="pf-card wl-card min-w-0">
-      <div className="pf-card-head">
-        {icon ? <span className="pf-card-icon" aria-hidden="true">{icon}</span> : null}
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold tracking-[-0.015em] text-balance text-text">{title}</h2>
-          <p className="mt-0.5 text-sm text-pretty text-text-muted">{description}</p>
-        </div>
-        {action}
-      </div>
-      <div className="flex flex-col gap-4 p-5 md:p-6">{children}</div>
+    <section id={`profile-${id}`} aria-label={title} data-tone={tone} className="pb-list">
+      <header><h3>{title} <span>{count}</span></h3>{action}</header>
+      {children}
     </section>
   );
 }
@@ -103,16 +96,16 @@ export type OrderedKind = "FollowUpChannel" | "ResourceType" | "DefaultMeeting";
  */
 export function OrderedListEditor({
   kind,
+  tone,
   title,
-  description,
   initial,
   customized,
   addPlaceholder,
   icons: initialIcons,
 }: {
   kind: OrderedKind;
+  tone: number;
   title: string;
-  description: string;
   initial: string[];
   /** False while the built-in defaults are in use (offers no reset). */
   customized: boolean;
@@ -158,26 +151,29 @@ export function OrderedListEditor({
 
   return (
     <ListCard
+      id={LIST_ID[kind]}
       title={title}
-      description={description}
+      tone={tone}
+      count={values.length}
       action={
         isCustom ? (
           <Button
-            size="sm"
+            size="xs"
             variant="ghost"
-            className="text-sidebar-fg hover:bg-sidebar-2 hover:text-sidebar-fg"
+            iconOnly
+            className={ROW_CONTROL}
             disabled={pending}
+            aria-label={`Reset ${title} to the built-in list`}
             title="Back to the built-in list"
             onClick={() => run(() => resetOrderedList({ kind }), (defaults) => { saved.current = defaults; setValues(defaults); setIsCustom(false); }, "Reset to defaults")}
           >
             <RotateCcw aria-hidden="true" />
-            Reset
           </Button>
         ) : null
       }
     >
       {values.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border-strong px-3 py-3 text-sm text-text-muted">Empty — add the first option below.</p>
+        <p className="pb-none">Empty — add the first option below.</p>
       ) : (
         <Reorder.Group
           as="ol"
@@ -185,7 +181,7 @@ export function OrderedListEditor({
           values={values}
           onReorder={setValues}
           aria-label={`${title} — drag to reorder`}
-          className={cn("flex flex-col gap-1.5", pending && "opacity-80")}
+          className="pb-rows" data-pending={pending || undefined}
         >
           {values.map((value, index) => (
             <OrderedRow
@@ -238,7 +234,7 @@ export function OrderedListEditor({
               label="Icon for the new type"
               align="start"
               disabled={pending}
-              triggerClassName="size-11 shrink-0 text-accent-text"
+              triggerClassName="size-11 shrink-0 rounded-xl border-transparent bg-transparent"
             />
           ) : null
         }
@@ -277,7 +273,7 @@ function OrderedRow({
       onDragEnd={onDragEnd}
       // Lifted look while dragging; the list never scrolls sideways.
       whileDrag={{ scale: 1.02, boxShadow: "var(--sh-md)" }}
-      className="flex items-center gap-2 rounded-lg border border-border-strong bg-surface py-1 pr-1 pl-1"
+      className="pb-row pb-row-drag"
     >
       <button
         type="button"
@@ -289,12 +285,12 @@ function OrderedRow({
           if (event.key === "ArrowUp") { event.preventDefault(); onMove(-1); }
           if (event.key === "ArrowDown") { event.preventDefault(); onMove(1); }
         }}
-        className="grid size-11 shrink-0 cursor-grab touch-none place-items-center rounded-md text-text-muted transition-colors duration-150 hover:bg-surface-2 hover:text-text active:cursor-grabbing disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:size-8"
+        className="pb-grip"
       >
         <GripVertical className="size-4" aria-hidden="true" />
       </button>
       {icon}
-      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-text" title={value}>{value}</span>
+      <span className="pb-name" title={value}>{value}</span>
       <Button size="xs" variant="ghost" iconOnly className={cn(ROW_CONTROL, "hover:text-danger")} disabled={pending} aria-label={`Remove ${value}`} title="Remove" onClick={onRemove}>
         <X aria-hidden="true" />
       </Button>
@@ -312,17 +308,15 @@ export function ProjectListEditor({ initial }: { initial: ProjectOption[] }) {
   const { run, pending } = useListAction();
 
   return (
-    <ListCard title="Projects / sites" description="Suggested when you set a ticket's project. Removing one keeps it on existing tickets.">
+    <ListCard id="projects" title="Projects and sites" tone={0} count={projects.length}>
       {projects.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border-strong px-3 py-3 text-sm text-text-muted">No projects yet — add one below.</p>
+        <p className="pb-none">No projects yet — add one below.</p>
       ) : (
-        <ul className={cn("flex max-h-72 flex-col divide-y divide-border overflow-y-auto rounded-lg border border-border", pending && "opacity-70")}>
+        <ul className="pb-rows" data-pending={pending || undefined}>
           {projects.map((project) => (
-            <li key={project.name} className="group/row flex items-center gap-2 py-1.5 pr-1.5 pl-3">
-              <span className="min-w-0 flex-1 truncate text-sm font-medium text-text" title={project.name}>{project.name}</span>
-              <span className="shrink-0 text-xs text-text-subtle tabular-nums">
-                {project.tickets ? `${project.tickets} ${project.tickets === 1 ? "ticket" : "tickets"}` : "not used yet"}
-              </span>
+            <li key={project.name} className="pb-row">
+              <span className="pb-name" title={project.name}>{project.name}</span>
+              <UseCount count={project.tickets} one="ticket" many="tickets" />
               <Button size="xs" variant="ghost" iconOnly className={cn(ROW_CONTROL, "hover:text-danger")} disabled={pending} aria-label={`Remove ${project.name}`} onClick={() => run(() => removeProject({ name: project.name }), setProjects, `Removed “${project.name}”`)}>
                 <X aria-hidden="true" />
               </Button>
@@ -330,7 +324,7 @@ export function ProjectListEditor({ initial }: { initial: ProjectOption[] }) {
           ))}
         </ul>
       )}
-      <AddRow id="add-project" label="Add a project" placeholder="e.g. ASU Online" pending={pending} onAdd={(name) => run(() => addProject({ name }), setProjects, `Added “${name}”`)} />
+      <AddRow id="add-project" label="Add a project" placeholder="Add a project" pending={pending} onAdd={(name) => run(() => addProject({ name }), setProjects, `Added “${name}”`)} />
     </ListCard>
   );
 }
@@ -343,17 +337,15 @@ export function PeopleListEditor({ initial }: { initial: PersonOption[] }) {
   const { run, pending } = useListAction();
 
   return (
-    <ListCard title="People" description="Suggested in a follow-up's “Who”. Removing someone keeps their name on existing follow-ups.">
+    <ListCard id="people" title="People" tone={3} count={people.length}>
       {people.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border-strong px-3 py-3 text-sm text-text-muted">No people yet — add one below.</p>
+        <p className="pb-none">No people yet — add one below.</p>
       ) : (
-        <ul className={cn("flex max-h-72 flex-col divide-y divide-border overflow-y-auto rounded-lg border border-border", pending && "opacity-70")}>
+        <ul className="pb-rows" data-pending={pending || undefined}>
           {people.map((person) => (
-            <li key={person.name} className="group/row flex items-center gap-2 py-1.5 pr-1.5 pl-3">
-              <span className="min-w-0 flex-1 truncate text-sm font-medium text-text" title={person.name}>{person.name}</span>
-              <span className="shrink-0 text-xs text-text-subtle tabular-nums">
-                {person.followUps ? `${person.followUps} ${person.followUps === 1 ? "follow-up" : "follow-ups"}` : "not used yet"}
-              </span>
+            <li key={person.name} className="pb-row">
+              <span className="pb-name" title={person.name}>{person.name}</span>
+              <UseCount count={person.followUps} one="follow-up" many="follow-ups" />
               <Button size="xs" variant="ghost" iconOnly className={cn(ROW_CONTROL, "hover:text-danger")} disabled={pending} aria-label={`Remove ${person.name}`} onClick={() => run(() => removePerson({ name: person.name }), setPeople, `Removed “${person.name}”`)}>
                 <X aria-hidden="true" />
               </Button>
@@ -361,7 +353,7 @@ export function PeopleListEditor({ initial }: { initial: PersonOption[] }) {
           ))}
         </ul>
       )}
-      <AddRow id="add-person" label="Add a person" placeholder="e.g. Ashwini" pending={pending} onAdd={(name) => run(() => addPerson({ name }), setPeople, `Added “${name}”`)} />
+      <AddRow id="add-person" label="Add a person" placeholder="Add a person" pending={pending} onAdd={(name) => run(() => addPerson({ name }), setPeople, `Added “${name}”`)} />
     </ListCard>
   );
 }
@@ -374,7 +366,7 @@ export type TagUsage = { tag: string; count: number };
  * One tag vocabulary (notes or resources). Rename and delete apply to every
  * item carrying the tag; "add" saves a tag as a suggestion before it's used.
  */
-export function TagListEditor({ kind, noun, initial }: { kind: "NoteTag" | "ResourceTag"; noun: { one: string; many: string }; initial: TagUsage[] }) {
+export function TagListEditor({ kind, title, tone, noun, initial }: { kind: "NoteTag" | "ResourceTag"; title: string; tone: number; noun: { one: string; many: string }; initial: TagUsage[] }) {
   const [tags, setTags] = useState(initial);
   const [editing, setEditing] = useState<{ tag: string; value: string } | null>(null);
   const [confirming, setConfirming] = useState<TagUsage | null>(null);
@@ -391,21 +383,23 @@ export function TagListEditor({ kind, noun, initial }: { kind: "NoteTag" | "Reso
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <ListCard
+      id={kind === "NoteTag" ? "note-tags" : "resource-tags"}
+      title={title}
+      tone={tone}
+      count={tags.length}
+      action={tags.length ? (
+        <Button size="xs" variant="ghost" iconOnly className={cn(ROW_CONTROL, "hover:text-danger")} disabled={pending} aria-label={`Delete all ${title.toLowerCase()}`} title="Delete all" onClick={() => setConfirmingAll(true)}>
+          <Trash2 aria-hidden="true" />
+        </Button>
+      ) : null}
+    >
       {tags.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-border-strong px-3 py-6 text-center text-sm text-text-muted">No tags yet. Add one below, or tag a {noun.one} and it shows up here.</p>
+        <p className="pb-none">No tags yet. Add one below, or tag a {noun.one} and it shows up here.</p>
       ) : (
-        <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm text-text-muted tabular-nums">{tags.length} {tags.length === 1 ? "tag" : "tags"}</p>
-          <Button size="sm" variant="ghost" className="text-danger hover:bg-danger-subtle hover:text-danger" disabled={pending} onClick={() => setConfirmingAll(true)}>
-            <Trash2 aria-hidden="true" />
-            Delete all
-          </Button>
-        </div>
-        <ul data-reveal-stagger className={cn("flex flex-col divide-y divide-border rounded-lg border border-border", pending && "opacity-70")}>
+        <ul className="pb-rows" data-pending={pending || undefined}>
           {tags.map((item) => (
-            <li key={item.tag} className="group/row flex min-h-12 items-center gap-2 py-1.5 pr-1.5 pl-3">
+            <li key={item.tag} className="pb-row">
               {editing?.tag === item.tag ? (
                 <>
                   <label htmlFor={`rename-${kind}-${item.tag}`} className="sr-only">New name for #{item.tag}</label>
@@ -423,18 +417,13 @@ export function TagListEditor({ kind, noun, initial }: { kind: "NoteTag" | "Reso
                       if (event.key === "Escape") { event.preventDefault(); setEditing(null); }
                     }}
                   />
-                  <Button size="sm" onClick={rename} loading={pending} aria-label="Save new name"><Check aria-hidden="true" /></Button>
-                  <Button size="sm" variant="ghost" iconOnly onClick={() => setEditing(null)} aria-label="Cancel rename"><X aria-hidden="true" /></Button>
+                  <Button size="xs" variant="ghost" iconOnly className={ROW_CONTROL} onClick={rename} disabled={pending} aria-label="Save new name"><Check aria-hidden="true" /></Button>
+                  <Button size="xs" variant="ghost" iconOnly className={ROW_CONTROL} onClick={() => setEditing(null)} aria-label="Cancel rename"><X aria-hidden="true" /></Button>
                 </>
               ) : (
                 <>
-                  <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-sm font-semibold text-text">
-                    <TagIcon tag={item.tag} className="size-3.5" />
-                    <span className="truncate" title={item.tag}>{item.tag}</span>
-                  </span>
-                  <span className="ml-auto shrink-0 text-xs text-text-subtle tabular-nums">
-                    {item.count ? `${item.count} ${item.count === 1 ? noun.one : noun.many}` : "not used yet"}
-                  </span>
+                  <span className="pb-name" title={item.tag}>{item.tag}</span>
+                  <UseCount count={item.count} one={noun.one} many={noun.many} />
                   <Button size="xs" variant="ghost" iconOnly className={ROW_CONTROL} disabled={pending} aria-label={`Rename #${item.tag}`} title="Rename" onClick={() => setEditing({ tag: item.tag, value: item.tag })}>
                     <Pencil aria-hidden="true" />
                   </Button>
@@ -446,9 +435,8 @@ export function TagListEditor({ kind, noun, initial }: { kind: "NoteTag" | "Reso
             </li>
           ))}
         </ul>
-        </div>
       )}
-      <AddRow id={`add-${kind}`} label={`Add a ${noun.one} tag`} placeholder="e.g. drupal" pending={pending} onAdd={(tag) => run(() => addTag({ kind, tag }), setTags, `Added #${tag.toLowerCase()}`)} />
+      <AddRow id={`add-${kind}`} label={`Add a ${noun.one} tag`} placeholder="Add a tag" pending={pending} onAdd={(tag) => run(() => addTag({ kind, tag }), setTags, `Added #${tag.toLowerCase()}`)} />
 
       <ConfirmationDialog
         open={confirming !== null}
@@ -484,7 +472,7 @@ export function TagListEditor({ kind, noun, initial }: { kind: "NoteTag" | "Reso
           run(() => deleteAllTags({ kind }), setTags, "All tags deleted");
         }}
       />
-    </div>
+    </ListCard>
   );
 }
 
@@ -497,7 +485,7 @@ function TypeIconButton({ type, value, disabled, onChange }: { type: string; val
       label={`Icon for ${type}`}
       align="start"
       disabled={disabled}
-      triggerClassName="size-11 rounded-md border-transparent text-accent-text hover:border-border-strong md:size-8"
+      triggerClassName="size-11 rounded-md border-transparent bg-transparent md:size-7"
       placeholder={<TypeIcon type={type} className="size-[18px]" />}
     />
   );

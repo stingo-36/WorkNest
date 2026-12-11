@@ -5,14 +5,13 @@ import type { ReactNode } from "react";
 import { cn } from "@/components/cn";
 import type { DayTracker } from "@/lib/day-tracker";
 
-/** The Tracker as it stood on the open day: to-dos, follow-ups and notes, side by side. */
+/** The Tracker as it stood on the open day: to-dos and follow-ups, side by side. Its notes are in Your log (day-writer.tsx). */
 export function DayTrackerLists({ tracker }: { tracker: DayTracker }) {
-  if (!tracker.todos.length && !tracker.followUps.length && !tracker.notes.length) return null;
+  if (!tracker.todos.length && !tracker.followUps.length) return null;
   return (
     <section className="dw-tracker" aria-label="In your Tracker that day">
       {tracker.todos.length ? <Todos todos={tracker.todos} /> : null}
       {tracker.followUps.length ? <FollowUps followUps={tracker.followUps} /> : null}
-      {tracker.notes.length ? <Notes notes={tracker.notes} /> : null}
     </section>
   );
 }
@@ -91,22 +90,6 @@ function FollowUps({ followUps }: { followUps: DayTracker["followUps"] }) {
             </li>
           );
         })}
-      </ul>
-    </Group>
-  );
-}
-
-function Notes({ notes }: { notes: DayTracker["notes"] }) {
-  return (
-    <Group title="Notes" href="/tracker?view=notes">
-      <ul className="divide-y divide-border">
-        {notes.map((note) => (
-          <li key={note.id} className="min-w-0 py-3 [overflow-wrap:anywhere]">
-            <p className="text-base leading-snug text-text">{note.subject}</p>
-            {note.note ? <p className="mt-0.5 line-clamp-3 text-sm text-text-muted">{note.note}</p> : null}
-            {note.tags.length ? <p className="mt-1 flex flex-wrap gap-x-2 text-sm text-accent-text">{note.tags.map((tag) => <span key={tag}>#{tag}</span>)}</p> : null}
-          </li>
-        ))}
       </ul>
     </Group>
   );

@@ -120,7 +120,7 @@ export function RegisterForm() {
         return;
       }
 
-      const signedIn = await login({ email, password }, "/tracker");
+      const signedIn = await login({ email, password }, "/dashboard");
       if (!signedIn.ok) {
         // The account exists; only the session failed. Send them to sign in.
         setError({
@@ -140,7 +140,7 @@ export function RegisterForm() {
             <span className="auth-step-num">{step === 2 ? <Check className="size-4" aria-hidden="true" /> : "1"}</span>
             <span><b>About you</b>{step === 2 ? <span className="sr-only">, done</span> : null}</span>
           </li>
-          <li className="auth-step-line" aria-hidden="true"><span style={{ width: step === 2 ? "100%" : "0%" }} /></li>
+          <li className="auth-step-line" aria-hidden="true"><span style={{ transform: step === 2 ? "none" : "scaleX(0)" }} /></li>
           <li className="auth-step" aria-current={step === 2 ? "step" : undefined}>
             <span className="auth-step-num">2</span>
             <span><b>Password</b></span>
@@ -155,12 +155,11 @@ export function RegisterForm() {
       className="auth-rise flex min-w-0 flex-col gap-4"
     >
       <div className="flex flex-col gap-2">
-        <p className="auth-eyebrow">Step {step} of 2</p>
         <h1 className="text-4xl text-text md:text-5xl">
-          {step === 1 ? "Make it yours." : "Choose a password"}
+          {step === 1 ? "Make it yours." : "Choose a password."}
         </h1>
         <p className="text-md text-text-muted">
-          {step === 1 ? "Create your private workspace and write the first entry." : "At least " + PASSWORD_MIN_LENGTH + " characters — only you will use it."}
+          {step === 1 ? "Create your private workspace and write the first entry." : "At least " + PASSWORD_MIN_LENGTH + " characters. Only you will use it."}
         </p>
       </div>
 

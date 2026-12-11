@@ -1,122 +1,81 @@
 "use client";
 
-import { CalendarDays } from "lucide-react";
-import { differenceInCalendarDays, format, parseISO } from "date-fns";
-import { ActionPill, DeleteEntry, DoneCircle, FavouriteToggle, LatestLine, NudgePill, Row, type TrackerEntry, ago, dayLabel, followStateOf, fromToday, isOpen, markDone, markOpen, needsYou, plural } from "@/components/tracker/kit";
+import { addBusinessDays, addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
+import { rescheduleFollowUp } from "@/actions/follow-ups";
+import { cn } from "@/components/cn";
+import { ActionPill, DeleteEntry, DoneCircle, FavouriteToggle, LatestLine, NudgePill, type TrackerEntry, ago, dayLabel, followStateOf, isOpen, markDone, needsYou, plural, useRun } from "@/components/tracker/kit";
 
-/** "Overdue · due Thu 8 Oct · 2 days late", "Due Tue 13 Oct · in 3 days", "Someday · no date". */
-function todoMeta(entry: TrackerEntry, today: string) {
-  if (!isOpen(entry)) return entry.completedAt ? `Done ${format(parseISO(entry.completedAt), "EEE d MMM")}` : "Done";
-  if (!entry.dueDate) return "Someday · no date";
-  if (entry.dueDate < today) return `Overdue · due ${dayLabel(entry.dueDate)} · ${fromToday(entry.dueDate, today, "late")}`;
-  if (entry.dueDate === today) return "Due today";
-  return `Due ${dayLabel(entry.dueDate)} · ${fromToday(entry.dueDate, today, "late")}`;
+/** "1 day late", "Today", "Time to ping Ashwini", "Ashwini replied 2d ago", "Mon 14 Dec". */
+export function statusLine(entry: TrackerEntry, today: string): { text: string; late: boolean } {
+  if (!isOpen(entry)) return { text: entry.completedAt ? `Done ${format(parseISO(entry.completedAt), "EEE d MMM")}` : "Done", late: false };
+  if (entry.kind === "FollowUp") {
+    const person = entry.person ?? "someone";
+    if (followStateOf(entry) === "replied") return { text: `${entry.person ?? "Someone"} replied ${ago(entry.updates[0]!.occurredAt, today)}`, late: false };
+    return { text: needsYou(entry, today) ? `Time to ping ${person}` : entry.dueDate ? `Ping ${person} ${dayLabel(entry.dueDate)}` : `Waiting on ${person}`, late: false };
+  }
+  if (!entry.dueDate) return { text: "No date", late: false };
+  const days = differenceInCalendarDays(parseISO(today), parseISO(entry.dueDate));
+  if (days > 0) return { text: `${days} ${plural(days, "day")} late`, late: true };
+  return { text: days === 0 ? "Today" : dayLabel(entry.dueDate), late: false };
 }
 
-/**
- * A to-do row (mockup, 2026-11-14): tick, title, then a line with a red
- * "3 days late" / "Due today" badge, the due date and the ticket. The calendar
- * button opens the to-do to move its date; delete shows on hover.
- */
-export function TodoRow({ entry, today, mode, highlight = false, onOpen }: { entry: TrackerEntry; today: string; mode: "today" | "upcoming" | "done"; highlight?: boolean; onOpen: () => void }) {
-  const late = isOpen(entry) && entry.dueDate && entry.dueDate < today ? differenceInCalendarDays(parseISO(today), parseISO(entry.dueDate)) : 0;
-  const due = !isOpen(entry)
-    ? todoMeta(entry, today)
-    : entry.dueDate ? (entry.dueDate === today ? null : `Due ${dayLabel(entry.dueDate)}`) : "No date";
+/** Puts a late or due-today to-do on the next working day, in one press. */
+function MoveOn({ entry, today }: { entry: TrackerEntry; today: string }) {
+  const { run, pending } = useRun();
+  const start = parseISO(today);
+  const next = addBusinessDays(start, 1);
+  const day = format(next, "yyyy-MM-dd") === format(addDays(start, 1), "yyyy-MM-dd") ? "tomorrow" : format(next, "EEEE");
   return (
-    <Row
-      muted={mode === "done"}
-      highlight={highlight}
-      leading={<DoneCircle entry={entry} />}
-      title={entry.subject}
-      onOpen={onOpen}
-      meta={
-        <p className="tk-row-meta" suppressHydrationWarning>
-          {late ? <span className="tk-badge" data-tone="late">{late} {plural(late, "day")} late</span> : null}
-          {isOpen(entry) && entry.dueDate === today ? <span className="tk-badge" data-tone="today">Due today</span> : null}
-          {due ? <span>{due}</span> : null}
-          {entry.ticketKey ? <span>{entry.ticketKey}</span> : null}
-          {entry.personal ? <span>Personal</span> : null}
-        </p>
-      }
-      actions={
-        <>
-          <DeleteEntry entry={entry} />
-          {isOpen(entry) ? (
-            <button type="button" onClick={onOpen} aria-label={`Change date: ${entry.subject}`} title="Change date" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-text-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-text">
-              <CalendarDays className="size-4.5" strokeWidth={1.8} aria-hidden="true" />
-            </button>
-          ) : null}
-          <FavouriteToggle entry={entry} />
-        </>
-      }
-    />
+    <button type="button" disabled={pending} aria-label={`Move to ${day}: ${entry.subject}`} onClick={() => run(() => rescheduleFollowUp({ followUpId: entry.id, dueDate: format(next, "yyyy-MM-dd") }), `Moved to ${day}`)} className="tkd-link" suppressHydrationWarning>
+      Move to {day}
+    </button>
   );
 }
 
-/** "· time to ping since Wed 7 Oct · 3 days ago", "· replied 2d ago", "· you wrote 3d ago via Slack · ping Tue 13 Oct". */
-function followMeta(entry: TrackerEntry, today: string) {
-  const state = followStateOf(entry);
-  const last = entry.updates[0];
-  if (state === "closed") return entry.completedAt ? `closed ${ago(entry.completedAt, today)}` : "closed";
-  if (state === "replied") return `replied ${ago(last!.occurredAt, today)}`;
-  if (entry.dueDate && entry.dueDate <= today) return `time to ping since ${dayLabel(entry.dueDate)} · ${fromToday(entry.dueDate, today, "ago")}`;
-  const wrote = last ? `you wrote ${ago(last.occurredAt, today)}${last.channel ? ` via ${last.channel}` : ""}` : `added ${ago(entry.createdAt, today)}`;
-  return entry.dueDate ? `${wrote} · ping ${dayLabel(entry.dueDate)}` : wrote;
+/**
+ * A dashboard row (calm dashboard, 2026-12-11): tick, title (opens the entry), what
+ * it needs, then its one action. `small` (Coming up) keeps the title and puts the
+ * day on the right. Star and delete show on hover from md; on phones they are in
+ * the entry's window, and a starred row keeps its star.
+ */
+export function EntryRow({ entry, today, small = false, highlight = false, onOpen }: { entry: TrackerEntry; today: string; small?: boolean; highlight?: boolean; onOpen: () => void }) {
+  const status = statusLine(entry, today);
+  const replied = entry.kind === "FollowUp" && isOpen(entry) && followStateOf(entry) === "replied";
+  const needs = needsYou(entry, today);
+  return (
+    <li data-new={highlight || undefined} data-small={small || undefined} className="tkd-row group">
+      <DoneCircle entry={entry} />
+      <div className="min-w-0">
+        <button type="button" onClick={onOpen} className={cn("tkd-title tap-area", !isOpen(entry) && "text-text-muted line-through")}>{entry.subject}</button>
+        {small ? null : (
+          <>
+            <p className={cn("tkd-status", status.late && "tkd-late")} suppressHydrationWarning>{status.text}{entry.ticketKey ? ` · ${entry.ticketKey}` : ""}</p>
+            <LatestLine entry={entry} />
+          </>
+        )}
+      </div>
+      <div className="tkd-acts">
+        <span className="tkd-quiet" data-on={entry.pinned || undefined}><FavouriteToggle entry={entry} /></span>
+        <span className="tkd-quiet"><DeleteEntry entry={entry} /></span>
+        {small ? <span className="tkd-when" suppressHydrationWarning>{entry.kind === "FollowUp" && entry.person ? `${entry.person} · ` : ""}{entry.dueDate ? format(parseISO(entry.dueDate), "EEE d MMM") : "No date"}</span>
+          : replied ? <><ActionPill label="Done" action={markDone(entry)} success="Closed" /><button type="button" onClick={onOpen} aria-label={`Reply: ${entry.subject}`} className="tkd-btn">Reply</button></>
+          : entry.kind === "FollowUp" ? (needs ? <NudgePill entry={entry} ink /> : null)
+          : needs ? <MoveOn entry={entry} today={today} /> : null}
+      </div>
+    </li>
+  );
 }
 
-/** Eyebrow "TIME TO PING · ASHWINI" over the title; compact (upcoming / finished) = tick + title + person. */
-/** `inGroup`: the row sits under a group that already names its state (Follow-ups tab), so the eyebrow is just the person. */
-export function FollowUpRow({ entry, today, compact = false, inGroup = false, onOpen }: { entry: TrackerEntry; today: string; compact?: boolean; inGroup?: boolean; onOpen: () => void }) {
-  const state = followStateOf(entry);
-  const person = entry.person ?? "Someone";
-  const needs = needsYou(entry, today);
-  if (compact) {
-    return (
-      <Row
-        muted={state === "closed"}
-        leading={<DoneCircle entry={entry} />}
-        title={entry.subject}
-        onOpen={onOpen}
-        meta={<LatestLine entry={entry} />}
-        actions={<><span className="text-sm text-text-muted">{person}</span><DeleteEntry entry={entry} /></>}
-      />
-    );
-  }
-  const status = state === "closed" ? "Closed" : state === "replied" ? "Replied" : needs ? "Time to ping" : entry.dueDate ? `Ping ${dayLabel(entry.dueDate)}` : "Waiting on them";
+/** A finished entry: tick to reopen, title, the day it was finished. */
+export function FinishedRow({ entry, onOpen }: { entry: TrackerEntry; onOpen: () => void }) {
   return (
-    <Row
-      // Wide: the text keeps its width and the buttons drop below it in a narrow column.
-      wide
-      muted={state === "closed"}
-      needs={needs}
-      eyebrow={inGroup ? person : `${status} · ${person}`}
-      leading={<span className="tk-avatar tk-avatar-sm" aria-hidden="true">{person.trim().charAt(0).toUpperCase()}</span>}
-      title={entry.subject}
-      onOpen={onOpen}
-      meta={
-        <>
-          <LatestLine entry={entry} />
-          {!needs && state !== "closed" ? <p className="text-sm text-text-muted" suppressHydrationWarning>{followMeta(entry, today)}</p> : null}
-        </>
-      }
-      actions={
-        <>
-          <DeleteEntry entry={entry} />
-          {state === "closed" ? (
-            <ActionPill label="Reopen" action={markOpen(entry)} success="Reopened" />
-          ) : state === "replied" ? (
-            <ActionPill ink label="Done" action={markDone(entry)} success="Closed" />
-          ) : needs ? (
-            <NudgePill entry={entry} ink />
-          ) : (
-            <>
-              <NudgePill entry={entry} ink={false} />
-              <ActionPill label="Done" action={markDone(entry)} success="Closed" />
-            </>
-          )}
-        </>
-      }
-    />
+    <li data-small="" className="tkd-row group">
+      <DoneCircle entry={entry} />
+      <button type="button" onClick={onOpen} className="tkd-title tap-area text-text-muted">{entry.personal ? entry.subject.split("\n")[0] : entry.subject}</button>
+      <div className="tkd-acts">
+        <span className="tkd-quiet"><DeleteEntry entry={entry} /></span>
+        <span className="tkd-when" suppressHydrationWarning>{entry.person ? `${entry.person} · ` : ""}{entry.completedAt ? format(parseISO(entry.completedAt), "d MMM") : ""}</span>
+      </div>
+    </li>
   );
 }

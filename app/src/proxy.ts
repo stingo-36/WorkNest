@@ -75,7 +75,8 @@ export const config = {
      *  - static asset file extensions and favicon
      *  - the installable-app files (manifest, service worker, offline page):
      *    the browser fetches them signed out too, e.g. installing from /login
+     *  - mac-check.mjs  the script the owner's Mac downloads with curl (no user data)
      */
-    "/((?!api/auth|api/version|_next/static|_next/image|_next/webpack-hmr|favicon.ico|manifest.webmanifest|sw.js|offline.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|woff2?)$).*)",
+    "/((?!api/auth|api/version|_next/static|_next/image|_next/webpack-hmr|favicon.ico|manifest.webmanifest|sw.js|offline.html|mac-check.mjs|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|woff2?)$).*)",
   ],
 };

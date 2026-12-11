@@ -1,18 +1,19 @@
 import Link from "next/link";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight, Award, Bookmark, CalendarDays, ChartColumn, Clock, FileText, Link2, NotebookPen, Paperclip, Sparkles, Star, Terminal, Type, type LucideIcon } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 
-import { Book, Bulb, Cross, Dot, Globe, Pencil, PlaneTrail, Plus, Ring, Sparkle } from "@/components/home/doodles";
+import { Book, Bulb, Calendar, Check as CheckMark, Clip, Cross, Dot, Globe, Pencil, PlaneTrail, Plus, Ring, Sparkle, StarMark } from "@/components/home/doodles";
 import { FeatureShowcase } from "@/components/home/feature-showcase";
 import { RecapAvatar } from "@/components/home/recap-avatar";
 import { ScreenMotion } from "@/components/home/screen-motion";
 import { getCurrentUser } from "@/lib/session";
 
 /**
- * Public homepage — built from the user's "Take it to the next level" banner:
- * a sturdy display serif (DM Serif Display), a dark word chip, a small italic
- * connector, an outlined pill CTA, a hand-drawn orange ring, outline doodles,
- * and four illustrated people standing in colour shapes.
+ * Public homepage, in the workspace's Graphite and ice colours with the owner's serif
+ * (DM Serif Display). On the first screen icons fly in
+ * from all over and form four cards with the owner's 3D characters, under the headline and
+ * its outline doodles (`hero.css`). Below it: the tour, the AI
+ * recap, how it works and the closing call (`home.css`).
  */
 
 const STEPS = [
@@ -21,7 +22,15 @@ const STEPS = [
   { title: "Use it", copy: "Read a short AI summary of any day, look back on your achievements, or pull a report." },
 ];
 
-const line = (i: number) => ({ "--i": i }) as CSSProperties;
+/** The four cards. Each is formed by three icons, which start at `at` (% of the screen). */
+const CARDS: { name: string; tone: string; bits: { icon: LucideIcon; at: [number, number] }[] }[] = [
+  { name: "Work logs", tone: "pink", bits: [{ icon: NotebookPen, at: [7, 20] }, { icon: CalendarDays, at: [84, 15] }, { icon: Clock, at: [17, 56] }] },
+  { name: "Notes", tone: "lilac", bits: [{ icon: FileText, at: [18, 34] }, { icon: Type, at: [93, 44] }, { icon: Bookmark, at: [33, 68] }] },
+  { name: "Resources", tone: "peach", bits: [{ icon: Link2, at: [80, 33] }, { icon: Terminal, at: [6, 43] }, { icon: Paperclip, at: [67, 68] }] },
+  { name: "Reports", tone: "blue", bits: [{ icon: Star, at: [93, 22] }, { icon: Award, at: [16, 13] }, { icon: ChartColumn, at: [83, 57] }] },
+];
+
+const vars = (values: Record<string, string | number>) => values as CSSProperties;
 
 /** Entrance item for ScreenMotion: plays each time its screen becomes active; `i` staggers it. */
 function Anim({ i = 0, className, children }: { i?: number; className?: string; children: ReactNode }) {
@@ -38,7 +47,7 @@ function Section({ id, labelledBy, className = "", children }: { id: string; lab
 
 export async function HomePage() {
   const user = await getCurrentUser();
-  const start = user ? "/tracker" : "/register";
+  const start = user ? "/dashboard" : "/register";
 
   return (
     <div className="home">
@@ -47,62 +56,67 @@ export async function HomePage() {
       {/* Screen 1: header + hero fill exactly one viewport */}
       <div className="home-screen home-screen-hero">
       <header className="home-header home-shell">
-        <Link href="/" className="home-brand">WorkNest</Link>
+        <Link href="/" className="home-brand"><span aria-hidden="true">W</span>WorkNest</Link>
         <nav aria-label="Homepage" className="home-nav">
           <a href="#workspace">Workspace</a>
           <a href="#ai-summaries">AI summaries</a>
           <a href="#get-started">Get started</a>
         </nav>
-        <Link href={user ? "/tracker" : "/login"} className="home-pill home-pill-solid">
+        <Link href={user ? "/dashboard" : "/login"} className="home-pill home-pill-solid">
           {user ? "Open workspace" : "Sign in"}
         </Link>
       </header>
 
-      <main id="main" className="home-screen-hero-main">
-        {/* ---------------------------------------------------------------- hero */}
-        <section className="home-hero" aria-labelledby="hero-title">
-          <div className="home-hero-stage">
-            <div className="home-hero-art" aria-hidden="true">
-              <Plus className="dd dd-plus" />
-              <Ring className="dd dd-ring-orange" />
-              <Book className="dd dd-book" />
-              <PlaneTrail className="dd dd-plane" />
-              <Bulb className="dd dd-bulb" />
-              <Pencil className="dd dd-pencil" />
-              <Globe className="dd dd-globe" />
-              <Cross className="dd dd-cross-red" />
-              <Cross className="dd dd-cross-blue" />
-              <Ring className="dd dd-ring-blue" />
-              <Dot className="dd dd-dot dd-dot-1" />
-              <Dot className="dd dd-dot dd-dot-2" />
-              <Dot className="dd dd-dot dd-dot-3" />
-              <Dot className="dd dd-dot dd-dot-4" />
-              <Dot className="dd dd-dot dd-dot-5" />
-              {/* The user's 3D characters (public/home/hero-1…4.webp, transparent cut-outs) */}
-              {[1, 2, 3, 4].map((n) => (
-                // eslint-disable-next-line @next/next/no-img-element -- static decorative cut-outs
-                <img key={n} src={`/home/hero-${n}.webp`} alt="" draggable={false} className={`hero-person hero-person-${n}`} />
-              ))}
-            </div>
-
-            <h1 id="hero-title" className="home-title">
-              <span className="home-line home-line-1" style={line(0)}>Keep it</span>
-              <span className="home-line home-line-2" style={line(1)}>
-                <span className="home-chip"><span>all</span></span>
-                <em>in</em>
-                <Link href={start} className="home-pill home-pill-outline home-hero-cta">Let&apos;s start</Link>
-              </span>
-              <span className="home-line home-line-3" style={line(2)}>one</span>
-              <span className="home-line home-line-4" style={line(3)}>
+      <main id="main" className="kp-main">
+        <section className="kp-say" aria-labelledby="hero-title">
+          <div className="kp-doodles" aria-hidden="true">
+            <Plus className="dd dd-plus" />
+            <Ring className="dd dd-ring" />
+            <Book className="dd dd-book" />
+            <PlaneTrail className="dd dd-plane" />
+            <Bulb className="dd dd-bulb" />
+            <Pencil className="dd dd-pencil" />
+            <Globe className="dd dd-globe" />
+            <Cross className="dd dd-cross" />
+            <Clip className="dd dd-clip" />
+            <Calendar className="dd dd-calendar" />
+            <StarMark className="dd dd-star" />
+            <CheckMark className="dd dd-check" />
+            <Sparkle className="dd dd-sparkle" />
+            <Dot className="dd dd-dot dd-dot-1" />
+            <Dot className="dd dd-dot dd-dot-2" />
+            <Dot className="dd dd-dot dd-dot-3" />
+          </div>
+          <h1 id="hero-title">
+            <span className="kp-line"><span style={vars({ "--i": 0 })}>Keep it</span> <span className="kp-all" style={vars({ "--i": 1 })}>all</span></span>{" "}
+            <span className="kp-line">
+              <span style={vars({ "--i": 2 })}>in one</span>{" "}
+              <span style={vars({ "--i": 3 })}>
                 place.
-                <svg className="home-scribble" viewBox="0 0 220 220" aria-hidden="true">
+                <svg className="kp-ring" viewBox="0 0 220 220" aria-hidden="true">
                   <circle cx="110" cy="110" r="102" pathLength={1} />
-                  <circle cx="176" cy="74" r="8" className="home-scribble-dot" />
+                  <circle cx="176" cy="74" r="8" className="kp-ring-dot" />
                 </svg>
               </span>
-            </h1>
-          </div>
+            </span>
+          </h1>
+          <Link href={start} className="home-pill home-pill-solid home-pill-lg kp-start">Let&apos;s start <ArrowRight aria-hidden="true" /></Link>
         </section>
+
+        <ul className="kp-cards" aria-label="What WorkNest keeps">
+          {CARDS.map((card, index) => (
+            <li key={card.name} data-tone={card.tone} style={vars({ "--i": index })}>
+              {card.bits.map(({ icon: Icon, at }, bit) => (
+                <span key={bit} className="kp-bit" aria-hidden="true" style={vars({ "--b": bit, "--n": index + bit * 4, "--tx": at[0], "--ty": at[1] })}><Icon /></span>
+              ))}
+              <span className="kp-card">
+                <span className="kp-name">{card.name}</span>
+                {/* eslint-disable-next-line @next/next/no-img-element -- the owner's own static cut-outs */}
+                <img src={`/home/hero-${index + 1}.webp`} alt="" draggable={false} />
+              </span>
+            </li>
+          ))}
+        </ul>
       </main>
       </div>
 

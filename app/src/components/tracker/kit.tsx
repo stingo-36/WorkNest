@@ -2,10 +2,10 @@
 
 import Autocomplete from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
-import { CalendarDays, Check, ChevronDown, ChevronRight, Plus, Star, Trash2 } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, Plus, Star, Trash2 } from "lucide-react";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { differenceInCalendarDays, format, parseISO } from "date-fns";
+import { differenceInCalendarDays, format, isValid, parseISO } from "date-fns";
 import { createFollowUp, deleteFollowUp, pingFollowUp, setFollowUpPinned, setFollowUpStatus } from "@/actions/follow-ups";
 import { cn } from "@/components/cn";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
+import { PERSONAL_TITLE_MAX, isChecklistLine } from "@/lib/checklist";
 import { isStatusNote } from "@/lib/rich-text";
 import { neededSince as neededSinceOf, readEntry, spokeLast } from "@/lib/tracker-rules";
 import type { EntryKind, FollowUpStatus } from "@/generated/prisma/enums";
@@ -64,7 +65,7 @@ export type TrackerEntry = {
  * The board is three plain lists, one per tab. Each kind has one job:
  *   to-do      something you owe — tick it off
  *   follow-up  something you told someone — waiting on them, or they replied
- *   note       something to keep — add updates to it over time
+ *   note       the minutes of a meeting
  */
 export type TrackerView = "todo" | "followups" | "personal" | "notes" | "archived";
 
@@ -73,11 +74,12 @@ export const VIEWS: Array<{ id: TrackerView; label: string }> = [
   { id: "followups", label: "Follow-ups" },
   // Its own tab since 2026-11-17 (was a Work | Personal switch on To-do).
   { id: "personal", label: "Personal" },
-  { id: "notes", label: "Notes" },
+  // Was Notes until 2026-12-11; the id and URL stay `notes`.
+  { id: "notes", label: "Minutes" },
   { id: "archived", label: "Archived" },
 ];
 
-const KIND_LABEL: Record<EntryKind, string> = { Task: "To-do", FollowUp: "Follow-up", Note: "Note" };
+const KIND_LABEL: Record<EntryKind, string> = { Task: "To-do", FollowUp: "Follow-up", Note: "Minutes" };
 
 export const entryLabel = (entry: TrackerEntry) => (entry.personal ? "Personal to-do" : KIND_LABEL[entry.kind]);
 
@@ -88,21 +90,31 @@ export const entryLabel = (entry: TrackerEntry) => (entry.personal ? "Personal t
 export const ListsContext = createContext<{ channels: string[]; noteTags: string[]; people: string[] }>({ channels: [], noteTags: [], people: [] });
 
 /**
- * Note types (2026-11-21): Minutes of Meeting or Other. A MoM is a Note tagged
- * `mom` — the same tag work-log meetings already give their linked minutes
- * (`lib/meeting-minutes.ts` MOM_TAG) — with who it was with and the meeting day.
- * Its text is edited in place; Other notes keep the add-to-this-note history.
+ * The Minutes tab (2026-12-11; was Notes): every Note in the Tracker is the minutes
+ * of a meeting. New ones are tagged `mom` (`lib/meeting-minutes.ts` MOM_TAG) and
+ * their `createdAt` is the meeting day.
  */
 export const MOM_TAG = "mom";
 
-export type NoteType = "mom" | "other";
+/** A date closing a title: "… on 4th Nov 2026", "… - December 9, 2026". */
+const TITLE_DATE = /(?:\s+on|\s*[-–—,·])?\s+(?:(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3})[a-z]*\.?,?|([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?)\s+(\d{4})$/i;
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
-export const NOTE_TYPES: Array<{ value: NoteType; label: string }> = [
-  { value: "mom", label: "Minutes of meeting" },
-  { value: "other", label: "Other" },
-];
-
-export const isMom = (entry: TrackerEntry) => entry.kind === "Note" && entry.tags.includes(MOM_TAG);
+/**
+ * A meeting's day, who it was with, and its title without the date it repeats.
+ * Minutes tagged `mom` carry their own day. Older ones only say it in the title,
+ * so it's read from there; without one, the day they were written.
+ */
+export function meetingOf(entry: TrackerEntry) {
+  const found = TITLE_DATE.exec(entry.subject);
+  const month = found ? MONTHS.indexOf((found[2] ?? found[3]).toLowerCase()) : -1;
+  const said = found && month >= 0 ? `${found[5]}-${String(month + 1).padStart(2, "0")}-${(found[1] ?? found[4]).padStart(2, "0")}` : null;
+  const titleDay = said && isValid(parseISO(said)) ? said : null;
+  const own = localDay(entry.createdAt);
+  const day = entry.tags.includes(MOM_TAG) ? own : (titleDay ?? own);
+  const title = (found && titleDay === day && entry.subject.slice(0, found.index).trim()) || entry.subject;
+  return { day, title, person: entry.person ?? /^meeting with (.+)$/i.exec(title)?.[1] ?? null };
+}
 
 export const momTitle = (person: string, day: string) => `Meeting with ${person} on ${format(parseISO(day), "d MMM yyyy")}`;
 
@@ -223,14 +235,17 @@ export const plural = (count: number, one: string, many = `${one}s`) => (count =
 /** "Thu 8 Oct" */
 export const dayLabel = (iso: string) => format(parseISO(iso), "EEE d MMM");
 
-export const STICKY_TITLE_MAX_LENGTH = 80;
+export const STICKY_TITLE_MAX_LENGTH = PERSONAL_TITLE_MAX;
 
 /** A personal to-do stores its title and details together. Older entries can be body-only. */
 export function splitSticky(subject: string) {
   const [first, ...rest] = subject.split("\n");
-  if (first.length > STICKY_TITLE_MAX_LENGTH) return { title: "", body: subject.trim() };
+  if (first.length > STICKY_TITLE_MAX_LENGTH || isChecklistLine(first)) return { title: "", body: subject.trim() };
   return { title: first.trim(), body: rest.join("\n").trim() };
 }
+
+/** An entry's one-line name, for labels and confirmations: a personal to-do's first line. */
+export const entryName = (entry: TrackerEntry) => (entry.personal ? entry.subject.split("\n")[0] : entry.subject);
 
 /** Run a server action, toast the outcome, refresh the board. */
 export function useRun() {
@@ -293,15 +308,6 @@ export function matches(entry: TrackerEntry, needle: string) {
   return [entry.subject, entry.person, entry.ticketKey, ...entry.tags.map((tag) => `#${tag}`), ...entry.updates.map((u) => u.note)].join(" ").toLowerCase().includes(needle);
 }
 
-/** "in 3 days", "tomorrow", "today", "2 days late" / "3 days ago". */
-export function fromToday(iso: string, today: string, past: "late" | "ago") {
-  const days = differenceInCalendarDays(parseISO(iso), parseISO(today));
-  if (days === 0) return "today";
-  if (days === 1) return "tomorrow";
-  if (days > 1) return `in ${days} days`;
-  return `${-days} ${plural(-days, "day")} ${past}`;
-}
-
 /** Finished entries are always visible and grouped by the day they were finished. */
 function finishedByDay(entries: TrackerEntry[]) {
   const days = new Map<string, TrackerEntry[]>();
@@ -314,25 +320,8 @@ function finishedByDay(entries: TrackerEntry[]) {
     .map(([key, items]) => ({ key, label: format(parseISO(key), "EEEE d MMM"), items }));
 }
 
-/** A lane (Ocean, 2026-11-01): frosted panel, dot + title + count; warm when something needs you. */
-export function Column({ title, count, needs = false, tone, aside, children }: { title: string; count?: number; needs?: boolean; tone?: "overdue" | "upcoming" | "someday"; aside?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <section aria-label={title} data-tone={tone} className={cn("tk-lane flex min-w-0 flex-col", needs && "tk-lane-needs")}>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 pb-2">
-        <h2 className="tk-col-title flex items-center gap-2.5">
-          <span aria-hidden="true" className={cn("tk-lane-dot size-2.5 shrink-0 rounded-full", needs ? "bg-warning" : "bg-primary")} />
-          {title}
-          {count !== undefined ? <span className={cn("rounded-full px-2.5 py-0.5 text-sm font-semibold tabular-nums", needs ? "bg-warning-subtle text-warning" : "bg-surface text-text-muted")}>{count}</span> : null}
-        </h2>
-        {aside ? <p className={cn("text-sm font-medium", needs ? "text-warning" : "text-text-muted")} suppressHydrationWarning>{aside}</p> : null}
-      </div>
-      {children}
-    </section>
-  );
-}
-
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="mt-1 rounded-2xl border-2 border-dashed border-[var(--c-tk-rule)] px-4 py-5 text-md text-text-muted">{children}</p>;
+  return <p className="tkd-blank">{children}</p>;
 }
 
 /** A small sub-label inside a column ("Thu 15 Oct", "Your turn") over its own rows. */
@@ -413,7 +402,7 @@ export function DoneCircle({ entry }: { entry: TrackerEntry }) {
       type="button"
       role="checkbox"
       aria-checked={done}
-      aria-label={done ? `Reopen: ${entry.subject}` : `${verb}: ${entry.subject}`}
+      aria-label={done ? `Reopen: ${entryName(entry)}` : `${verb}: ${entryName(entry)}`}
       title={done ? "Reopen" : verb}
       disabled={pending}
       onClick={() => run(done ? markOpen(entry) : markDone(entry), done ? "Reopened" : entry.kind === "FollowUp" ? "Closed" : "Done")}
@@ -446,13 +435,11 @@ export const PILL_INK = "border-[var(--tk-ink)] bg-[var(--tk-ink)] text-white ho
 
 const PILL_LINE = "border-[var(--c-tk-rule)] bg-surface text-text hover:bg-surface-2";
 
-const PILL_SOFT = "border-[var(--c-tk-rule)] bg-surface text-text hover:bg-surface-2";
-
 /** A row's text button that runs one server action. */
-export function ActionPill({ ink = false, soft = false, label, action, success }: { ink?: boolean; soft?: boolean; label: string; action: () => Promise<{ ok: boolean; error?: { message: string } }>; success: string }) {
+export function ActionPill({ ink = false, label, action, success }: { ink?: boolean; label: string; action: () => Promise<{ ok: boolean; error?: { message: string } }>; success: string }) {
   const { run, pending } = useRun();
   return (
-    <button type="button" disabled={pending} onClick={() => run(action, success)} className={cn(PILL, ink ? PILL_INK : soft ? PILL_SOFT : PILL_LINE)}>
+    <button type="button" disabled={pending} onClick={() => run(action, success)} className={cn(PILL, ink ? PILL_INK : PILL_LINE)}>
       {label}
     </button>
   );
@@ -469,7 +456,7 @@ export function DeleteEntry({ entry }: { entry: TrackerEntry }) {
     <>
       <button
         type="button"
-        aria-label={`Delete: ${entry.subject}`}
+        aria-label={`Delete: ${entryName(entry)}`}
         title="Delete"
         disabled={pending}
         onClick={() => setAsking(true)}
@@ -479,7 +466,7 @@ export function DeleteEntry({ entry }: { entry: TrackerEntry }) {
       </button>
       <ConfirmationDialog
         open={asking}
-        title={`Delete “${entry.subject}”?`}
+        title={`Delete “${entryName(entry)}”?`}
         description="This removes it and everything recorded on it. It can't be undone."
         confirmLabel="Delete"
         destructive
@@ -498,7 +485,7 @@ export function FavouriteToggle({ entry }: { entry: TrackerEntry }) {
     <button
       type="button"
       aria-pressed={entry.pinned}
-      aria-label={`${label}: ${entry.subject}`}
+      aria-label={`${label}: ${entryName(entry)}`}
       title={label}
       disabled={pending}
       onClick={() => run(() => setFollowUpPinned({ followUpId: entry.id, pinned: !entry.pinned }), entry.pinned ? "Removed from favourites" : "Added to favourites")}
@@ -536,8 +523,7 @@ function useNudge(entry: TrackerEntry) {
 
 export function NudgePill({ entry, ink }: { entry: TrackerEntry; ink: boolean }) {
   const nudge = useNudge(entry);
-  // When due it's the row's main action, but softer than "Done" (Ocean, 2026-11-01).
-  return <ActionPill soft={ink} label="I pinged them" action={nudge} success="Noted. It moved to Waiting on them." />;
+  return <ActionPill ink={ink} label="I pinged them" action={nudge} success="Noted. It moved to Waiting on them." />;
 }
 
 /** Grow a textarea with its text (one line when empty). */
@@ -748,7 +734,7 @@ export function useCreate(onSaved: (id: string) => void) {
         setError(Object.values(fields)[0] ?? result.error.message);
         return;
       }
-      toast.success(input.personal ? "Sticky note added" : `${KIND_LABEL[input.kind]} added`);
+      toast.success(input.personal ? "Personal to-do added" : `${KIND_LABEL[input.kind]} added`);
       setError(undefined);
       onSaved(result.data.id);
       router.refresh();
@@ -759,29 +745,6 @@ export function useCreate(onSaved: (id: string) => void) {
 
 /** An ISO instant as the browser's own calendar day, "YYYY-MM-DD". */
 export const localDay = (iso: string) => format(parseISO(iso), "yyyy-MM-dd");
-
-/** A group in the to-do list: a coloured dot, its title and count, an optional hint, then its rows. */
-export function ListGroup({ title, tone, count, hint, collapsible = false, open: forceOpen = false, children }: { title: string; tone: "overdue" | "today" | "needs" | "upcoming" | "someday"; count: number; hint?: string; collapsible?: boolean; open?: boolean; children: React.ReactNode }) {
-  const [expanded, setExpanded] = useState(false);
-  const open = !collapsible || expanded || forceOpen;
-  const id = `tk-grp-${tone}`;
-  return (
-    <section aria-label={title} className="tk-grp" data-tone={tone}>
-      <h2 className="tk-grp-head">
-        {collapsible ? (
-          <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setExpanded(!expanded)} className="tk-grp-toggle">
-            <ChevronRight className={cn("size-4 transition-transform duration-150 motion-reduce:transition-none", open && "rotate-90")} aria-hidden="true" />
-            <span className="tk-grp-dot" aria-hidden="true" />{title}<span className="tk-grp-count">{count}</span>
-          </button>
-        ) : (
-          <><span className="tk-grp-dot" aria-hidden="true" />{title}<span className="tk-grp-count">{count}</span></>
-        )}
-        {hint ? <span className="tk-grp-hint">{hint}</span> : null}
-      </h2>
-      {open ? <div id={id} className="tk-grp-body">{children}</div> : null}
-    </section>
-  );
-}
 
 /**
  * Focus a popup's first field. The Modal is a native <dialog>: its showModal()

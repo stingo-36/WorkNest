@@ -1,4 +1,3 @@
-import "../brand-art.css";
 import "./auth-motion.css";
 
 /**

@@ -93,7 +93,10 @@ export function toWriteDay(date: string, log: Log | null, ctx: LineContext): Wri
     tickets: Object.fromEntries(
       (log?.ticketUpdates ?? []).map((update) => [update.ticket.ticketId, { text: read.get(update.ticket.ticketId) ?? "", status: update.status }]),
     ),
-    files: log?.attachments.filter((item) => item.kind === "File").map((item) => item.name) ?? [],
+    files: log?.attachments.filter((item) => item.kind === "File").map(({ id, name }) => ({ id, name })) ?? [],
+    // Summaries without a model are old code-built ones, hidden everywhere.
+    summary: log?.summaryModel ? log.summary : null,
+    summaryStale: Boolean(log?.summaryGeneratedAt && log.updatedAt > log.summaryGeneratedAt),
     updatedAt: log?.updatedAt.toISOString() ?? null,
   };
 }

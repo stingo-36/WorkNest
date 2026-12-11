@@ -69,14 +69,14 @@ function keyOf(local: Date) {
   return format(local, "yyyy-MM-dd");
 }
 
-export type ReportSprint = { key: string; start: Date; end: Date; current: boolean; logCount: number; hasReport: boolean };
+export type ReportSprint = { key: string; start: Date; end: Date; current: boolean; logCount: number; hasReport: boolean; content: string | null };
 
 /** The current sprint plus every earlier sprint that has work logs, newest first. */
 export async function listReportSprints(userId: string, config: SprintConfig): Promise<ReportSprint[]> {
   const [logs, reports] = await Promise.all([
     prisma.workLog.findMany({ where: { userId }, select: { date: true } }),
     // Reports without a model were code-built before AI-only (2026-10-02); ignored.
-    prisma.sprintReport.findMany({ where: { userId, model: { not: null } }, select: { sprintStart: true } }),
+    prisma.sprintReport.findMany({ where: { userId, model: { not: null } }, select: { sprintStart: true, content: true } }),
   ]);
   const current = getSprint(new Date(), config);
   const byKey = new Map<string, ReportSprint>();
@@ -84,7 +84,7 @@ export async function listReportSprints(userId: string, config: SprintConfig): P
     const sprint = getSprint(local, config);
     if (sprint.offset > current.offset) return;
     const key = keyOf(sprint.start);
-    const entry = byKey.get(key) ?? { key, start: sprint.start, end: sprint.end, current: sprint.offset === current.offset, logCount: 0, hasReport: false };
+    const entry = byKey.get(key) ?? { key, start: sprint.start, end: sprint.end, current: sprint.offset === current.offset, logCount: 0, hasReport: false, content: null };
     byKey.set(key, entry);
     return entry;
   };
@@ -94,8 +94,11 @@ export async function listReportSprints(userId: string, config: SprintConfig): P
     const entry = add(localFromKey(formatDateKey(log.date)));
     if (entry) entry.logCount++;
   }
-  const reported = new Set(reports.map((r) => formatDateKey(r.sprintStart)));
-  for (const entry of byKey.values()) entry.hasReport = reported.has(entry.key);
+  const reported = new Map(reports.map((r) => [formatDateKey(r.sprintStart), r.content]));
+  for (const entry of byKey.values()) {
+    entry.content = reported.get(entry.key) ?? null;
+    entry.hasReport = entry.content !== null;
+  }
   return [...byKey.values()].sort((a, b) => b.start.getTime() - a.start.getTime());
 }
 

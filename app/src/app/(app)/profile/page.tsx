@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { ProfileForm } from "@/components/profile/profile-form";
 import { getAiSettings } from "@/lib/ai-settings";
 import { getClaudeConnection } from "@/lib/claude-connection";
+import { getGithub } from "@/lib/github";
 import { getGmailStatus } from "@/lib/gmail";
 import { requireUser } from "@/lib/session";
 import { SPRINT_CYCLE_ANCHOR } from "@/lib/sprint";
@@ -11,9 +12,9 @@ import { getUserSettings } from "@/lib/user-settings";
 
 export const metadata = { title: "Profile" };
 
-export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ section?: string }> }) {
-  const [{ section }, user] = await Promise.all([searchParams, requireUser()]);
-  const [settings, channels, resourceTypes, meetings, projects, people, noteTags, resourceTags, resourceTypeIcons, ai, gmail, claude] = await Promise.all([
+export default async function ProfilePage() {
+  const user = await requireUser();
+  const [settings, channels, resourceTypes, meetings, projects, people, noteTags, resourceTags, resourceTypeIcons, ai, gmail, claude, github] = await Promise.all([
     getUserSettings(user.id),
     getOrderedListState(user.id, "FollowUpChannel"),
     getOrderedListState(user.id, "ResourceType"),
@@ -26,6 +27,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     getAiSettings(user.id),
     getGmailStatus(user.id),
     getClaudeConnection(user.id),
+    getGithub(user.id),
   ]);
 
   return (
@@ -41,7 +43,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       ai={ai}
       gmail={gmail}
       claude={claude}
-      initialSection={section}
+      github={github.connections}
     />
   );
 }

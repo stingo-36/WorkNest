@@ -106,12 +106,11 @@ Checklist:
 
 ## 5. Turn a "Coming soon" route into a real feature
 
-`/tasks`, `/links`, `/settings` render `ComingSoonPage` (`/reports` is live, see `PRD.md` §5.9). `Task` and `Link`
-already have models, `lib/content.ts` functions and actions.
+Only `/settings` still renders `ComingSoonPage` (`/tasks` and `/links` were removed on 2026-12-11: Tracker and
+Resources cover them).
 
-1. Confirm with the owner that it's wanted (Tracker tasks and Resources already
-   overlap `/tasks` and `/links` — see `PRD.md` §8).
-2. Replace the page body; reuse existing actions; add a nav item (recipe 4).
+1. Confirm with the owner that it's wanted.
+2. Replace the page body; write its actions (recipe 2 pattern); add a nav item (recipe 4).
 3. Update the homepage/nav only once it's genuinely live ("only what exists").
 4. Move the row from "Coming soon" to "Live" in `PRD.md` §4 and add a §5 section.
 

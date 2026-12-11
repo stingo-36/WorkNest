@@ -40,10 +40,9 @@ const TREE_SELECT = {
 
 /** The list view. Page bodies are never loaded here — they can be huge. */
 export async function listNotes(userId: string): Promise<NoteSummary[]> {
-  const notes = await prisma.note.findMany({
+  return prisma.note.findMany({
     where: { userId, deletedAt: null },
-    // Favourites first, then most recently touched.
-    orderBy: [{ favorite: "desc" }, { updatedAt: "desc" }],
+    orderBy: { updatedAt: "desc" },
     select: {
       id: true,
       title: true,
@@ -53,15 +52,12 @@ export async function listNotes(userId: string): Promise<NoteSummary[]> {
       favorite: true,
       createdAt: true,
       updatedAt: true,
-      sections: { orderBy: { order: "asc" }, select: { title: true, _count: { select: { pages: true } } } },
+      sections: {
+        orderBy: { order: "asc" },
+        select: { id: true, title: true, pages: { orderBy: { order: "asc" }, select: { id: true, title: true } } },
+      },
     },
   });
-
-  return notes.map(({ sections, ...note }) => ({
-    ...note,
-    sectionTitles: sections.map((section) => section.title),
-    pageCount: sections.reduce((sum, section) => sum + section._count.pages, 0),
-  }));
 }
 
 export async function getNote(

@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 
+import { reportOutline } from "@/components/reports/report-format";
 import { ReportView } from "@/components/reports/report-view";
 import { getAiSettings } from "@/lib/ai-settings";
 import { getSprintReport, listReportSprints, resolveSprint } from "@/lib/reports";
@@ -23,13 +24,21 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       sprintKey={sprint.key}
       sprints={sprints.map((s) => ({
         key: s.key,
-        label: `${format(s.start, "d MMM")} – ${format(s.end, "d MMM yyyy")}${s.current ? " (current)" : ""}`,
+        label: sprintLabel(s.start, s.end),
+        end: format(s.end, "d MMM"),
+        current: s.current,
         logCount: s.logCount,
-        hasReport: s.hasReport,
+        outline: s.content ? reportOutline(s.content) : null,
       }))}
       report={report ? { content: report.content, model: report.model, generatedAt: report.generatedAt.toISOString(), editedAt: report.editedAt?.toISOString() ?? null } : null}
       stale={stale}
       aiOn={ai.aiOn}
     />
   );
+}
+
+/** "11 – 24 Nov", "28 Oct – 10 Nov"; with the year once it isn't this one. */
+function sprintLabel(start: Date, end: Date) {
+  const year = end.getFullYear() === new Date().getFullYear() ? "" : ` ${end.getFullYear()}`;
+  return `${format(start, start.getMonth() === end.getMonth() ? "d" : "d MMM")} – ${format(end, "d MMM")}${year}`;
 }

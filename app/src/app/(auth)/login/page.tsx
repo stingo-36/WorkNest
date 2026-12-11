@@ -18,7 +18,7 @@ export default async function LoginPage({
     searchParams,
     getCurrentUser(),
   ]);
-  if (user) redirect(user.role === "Admin" ? "/admin" : "/tracker");
+  if (user) redirect(user.role === "Admin" ? "/admin" : "/dashboard");
 
   return (
     <AuthShell variant="login">

@@ -96,8 +96,6 @@ export function TicketWorkCard({
 
   const historyCount = previous?.length;
 
-  const pending = !draft.description.trim();
-
   const quick = QUICK_STATUSES.some((item) => item.value === draft.status);
   function setStatus(status: WorkflowStatus) {
     if (status === draft.status) return;
@@ -111,19 +109,19 @@ export function TicketWorkCard({
     <article
       id={`ticket-card-${ticket.ticketKey}`}
       aria-labelledby={`ticket-heading-${ticket.id}`}
-      className={cn("wl-tk scroll-mt-24", !pending && "is-on")}
+      className="lg-work"
     >
-      <header className="wl-tk-head">
+      <header className="lg-work-head">
         <TicketId className="shrink-0 text-xs">{ticket.ticketKey}</TicketId>
-        <h3 id={`ticket-heading-${ticket.id}`} className="wl-tk-title">{ticket.title}</h3>
-        <div className="wl-tk-status" role="group" aria-label={`Status for ${ticket.ticketKey}`}>
-          <span className="wl-seg">
+        <h3 id={`ticket-heading-${ticket.id}`} className="lg-work-title">{ticket.title}</h3>
+        <div className="lg-work-status" role="group" aria-label={`Status for ${ticket.ticketKey}`}>
+          <span className="lg-seg">
             {QUICK_STATUSES.map((item) => (
-              <button key={item.value} type="button" aria-pressed={draft.status === item.value} data-tone={item.value} onClick={() => setStatus(item.value)}>{item.label}</button>
+              <button key={item.value} type="button" aria-pressed={draft.status === item.value} onClick={() => setStatus(item.value)}>{item.label}</button>
             ))}
           </span>
           {/* The other stages (Blocked, Ready for production, Released) live under More. */}
-          <span className={cn("wl-more", !quick && "is-set")}>
+          <span className="lg-stages" data-set={!quick || undefined}>
             <label htmlFor={`status-${ticket.id}`} className="sr-only">More statuses for {ticket.ticketKey}</label>
             <select id={`status-${ticket.id}`} value={quick ? "" : draft.status} onChange={(event) => { if (event.target.value) setStatus(event.target.value as WorkflowStatus); }}>
               <option value="" disabled>More</option>
@@ -138,7 +136,7 @@ export function TicketWorkCard({
           variant="ghost"
           size="sm"
           iconOnly
-          className="wl-tk-x"
+          className="lg-work-x"
           aria-label={`Remove ${ticket.ticketKey} from this work log`}
           title={`Remove ${ticket.ticketKey} from this work log`}
           loading={detaching}
@@ -170,7 +168,7 @@ export function TicketWorkCard({
           if (!open) void loadHistory();
           setOpen((value) => !value);
         }}
-        className="wl-link-btn mt-2"
+        className="lg-link"
       >
         {project ? <><FolderKanban className="size-3.5" aria-hidden="true" />{project} · </> : null}
         Details

@@ -5,7 +5,6 @@ import { Check, Copy, Plug } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import { createClaudeToken, disconnectClaude } from "@/actions/claude";
-import { ListCard } from "@/components/profile/list-editors";
 import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { toast } from "@/components/ui/toast";
@@ -19,8 +18,7 @@ const REMOVE_COMMAND = "claude mcp remove --scope user worknest";
  * Profile → Claude. Makes the token Claude Code uses to save artifacts into
  * Notes. The command holding it shows once, right after it's made.
  */
-export function ClaudeSettingsCard({ initial }: { initial: ClaudeConnectionView | null }) {
-  const [connection, setConnection] = useState(initial);
+export function ClaudeSettingsPanel({ connection, onChange: setConnection }: { connection: ClaudeConnectionView | null; onChange: (next: ClaudeConnectionView | null) => void }) {
   const [fresh, setFresh] = useState<{ command: string; replaced: boolean } | null>(null);
   const [confirm, setConfirm] = useState<"replace" | "disconnect" | null>(null);
   const [pending, startTransition] = useTransition();
@@ -50,13 +48,10 @@ export function ClaudeSettingsCard({ initial }: { initial: ClaudeConnectionView 
   }
 
   return (
-    <ListCard
-      title="Claude"
-      icon={<Plug className="size-5" />}
-      description="Let Claude Code save artifacts straight into your notebooks. It sees the names of your notebooks and sections, and can add or update artifacts. It can't delete anything or read the rest of WorkNest."
-    >
+    <>
+      <p className="max-w-[70ch] text-md">Claude Code can save artifacts straight into your notebooks. It sees the names of your notebooks and sections, and can add or update artifacts. It can&apos;t delete anything or read the rest of WorkNest.</p>
       {connection ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border-strong bg-surface-2 p-4">
+        <div className="pb-status flex-wrap items-center">
           <Plug className="size-4 shrink-0 text-accent-text" aria-hidden="true" />
           <div className="min-w-0 flex-1 basis-48" role="status">
             <p className="text-sm font-semibold text-text">{connection.lastUsedAt ? "Claude Code is connected" : "Waiting for Claude Code"}</p>
@@ -114,7 +109,7 @@ export function ClaudeSettingsCard({ initial }: { initial: ClaudeConnectionView 
         onCancel={() => setConfirm(null)}
         onConfirm={disconnect}
       />
-    </ListCard>
+    </>
   );
 }
 
@@ -132,7 +127,7 @@ function CommandBox({ label, command }: { label: string; command: string }) {
   }
 
   return (
-    <div className="mt-2 flex flex-wrap items-start gap-3 rounded-xl border border-border-strong bg-surface-2 p-3">
+    <div className="mt-2 flex flex-wrap items-start gap-3 rounded-xl bg-surface p-3">
       <code className="min-w-0 flex-1 basis-48 font-mono text-sm leading-6 break-all text-text">{command}</code>
       <Button size="sm" variant="secondary" aria-label={`Copy the ${label}`} onClick={() => void copy()}>
         {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}

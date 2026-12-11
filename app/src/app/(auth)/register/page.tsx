@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Create account" };
 
 export default async function RegisterPage() {
   const user = await getCurrentUser();
-  if (user) redirect(user.role === "Admin" ? "/admin" : "/tracker");
+  if (user) redirect(user.role === "Admin" ? "/admin" : "/dashboard");
   return (
     <AuthShell variant="register">
       <RegisterForm />

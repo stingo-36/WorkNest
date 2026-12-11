@@ -4,7 +4,7 @@
 > changes scope, or is retired, update the matching section here (see
 > `AGENTS.md → Keeping the docs current`).
 >
-> Last synced with the codebase: **2026-12-10**
+> Last synced with the codebase: **2026-12-11**
 
 ---
 
@@ -51,36 +51,55 @@ placeholder page) · **Retired** (redirects).
 
 | Area | Route | Status | Summary |
 |---|---|---|---|
-| Homepage | `/` | Live (public) | "Next Level" page: serif hero "Keep it all in one place." with four 3D characters on brush strokes; then **Workspace** (`#workspace`, auto-playing tour of Work logs / Tracker / Notes / Resources), **AI summaries** (`#ai-summaries`, notes → summary → 5-15 report, with a 3D character) and **Get started** (`#get-started`, three steps + closing CTA + footer). Desktop scrolls one full-screen section at a time. Login/register use the same style with a 3D character panel. |
+| Homepage | `/` | Live (public) | Animated first screen "Keep it all in one place.": icons fly in and form four cards with the 3D characters, among drawn icons that drift. Then **Workspace** (`#workspace`, auto-playing tour of Work logs / Tracker / Notes / Resources), **AI summaries** (`#ai-summaries`) and **Get started** (`#get-started`, three steps, closing call, footer). Desktop scrolls one full-screen section at a time. |
 | Banner review | `/banner` | **Retired 2026-10-03** | The old "Quiet Studio" homepage review route was removed with its code; the URL now goes to sign-in (signed out) or the 404 page (signed in). |
-| Auth | `/login`, `/register` | Live (public) | Email + password; Ocean look (2026-11-01): sign-in centred over waves, register in two steps (name + email, then passwords) on one form. Direct admin sign-ins land on `/admin`; regular users land on `/tracker`. |
+| Auth | `/login`, `/register` | Live (public) | Email + password; Graphite and ice (2026-12-10): the form beside a coloured block with a 3D character; register in two steps (name + email, then passwords) on one form. Direct admin sign-ins land on `/admin`; regular users land on `/tracker`. |
 | Work Logs | `/work-logs`, `/work-logs/[id]`, `/work-logs/[id]/edit` | Live | The core workflow — see §5.1. |
-| Tickets | `/tickets` | Live · hidden when *Tickets* is off in Profile | Master-detail ticket manager — see §5.2. |
-| Tracker | `/tracker` | Live — **post-login landing page** | To-do · Follow-ups · Personal · Notes · Archived tabs (`?view=`), a plain header (2026-11-17: date · sprint day, greeting, three summary pills — overdue · follow-ups need you · people waiting on your reply — and underline tabs whose counts are only what needs you; search in the desktop top bar), Work to-dos as one white list card in two groups (**Needs you**: late, due today, then follow-ups that need you — first 6 + "Show N more", the just-added to-do always shown and highlighted, and a line when personal to-dos are due or late · **Coming up** by day, No date last) beside a **People** card (Waiting on you with Reply · You're waiting on with Nudge; both open the thread), Follow-ups laid out like Notes — a **New update** composer card (type dropdown — General / Waiting on / I told / They told me — title, optional rich first message, who/where, reminder or "said on" date, star) beside the follow-up list (Your turn · Nudge due · Waiting), rows open the entry dialog (2026-11-01); **Personal** is its own tab (2026-11-17; was an All / Work / Personal switch on To-do) showing sticky notes whose dialog has an Edit action and puts the content and timeline in one column — see §5.3. |
+| Tickets | `/tickets` | Live · hidden when *Tickets* is off in Profile | Board by status with the open ticket beside it — see §5.2. |
+| Tracker | `/tracker` | Live | To-do · Follow-ups · Personal · Minutes · Archived tabs (`?view=`; Minutes is `notes`), in Graphite and ice with one blue and orange only for late (2026-12-11). Rows open the entry dialog — see §5.3. |
 | Notes | `/notes`, `/notes/new`, `/notes/[id]`, `/notes/[id]/edit` | Live | Notebooks: note → sections → pages, with Claude artifacts kept inside pages — see §5.4. |
 | Resources | `/resources`, `/resources/<type>` | Live | Typed personal library, one page per type. Gmail imports use their source email dates — see §5.5. |
 | Favourites | `/favourites` | Live | Everything starred in one place — see §5.6. |
+| Contributions | `/contributions`, `/contributions/<id>` | Live | Open-source fixes and the six steps each goes through; filled in from the owner's Mac and drupal.org — see §5.15. |
+| Repositories | `/repositories` | Live | Every public and private GitHub repository the owner's read-only tokens can see; links to GitHub — see §5.16. |
 | Ask | top bar button (≥1024) / tab bar item (phones); full-height side drawer on desktop | Live | Chat that answers questions about your own records, with numbered links to the sources, looks things up across your logs and Tracker, and proposes Tracker changes (add, done, reopen, reschedule, update) you confirm with one click — see §5.13. |
-| Quick log | full-screen dialog (sidebar button, phone tab bar +, Work Logs header) | Live | Paste rough text → AI draft → review → apply, for a work log, to-dos or follow-ups — see §5.10. |
-| Profile | `/profile` (account menu) | Live | Name, sprint calendar, tickets on/off, AI summary key, Gmail import for Drupal Module Watch, Claude connection — see §5.7. |
+| Quick log | full-screen dialog (sidebar button, phone tab bar +, Work Logs header) | Live | Opens on Personal: write a thought and save it. Or paste rough text → AI draft → review → apply, for a work log, to-dos or follow-ups — see §5.10. |
+| Profile | `/profile` (account menu) | Live | Name, sprint calendar, tickets on/off, AI summary key, Gmail import for Drupal Module Watch, Claude and GitHub connections — see §5.7. |
 | Achievements | `/achievements` (account menu) | Live | Certifications/courses/awards timeline with certificates — see §5.8. |
 | Reports | `/reports` (account menu) | Live | "5-15 Report" per sprint, ready to paste into a doc — see §5.9. |
 | Kaizen phone link | `/api/mobile/*` (no page) | Live | The owner's Kaizen mobile app signs in once and shows the Tracker (Work / Personal to-dos, follow-ups, notes), can add entries, tick them and edit sticky notes, and lists and adds Resources. Nothing else in WorkNest is reachable — see §5.14. |
 | Installable app | manifest + account menu | Live | Install WorkNest on a phone or desktop and launch it in its own app window — see §5.11. |
 | Admin dashboard | `/admin` (Admin account menu only) | Live · Admin only | Searchable account operations: statistics, password reset, record erasure and account deletion — see §5.12. |
-| Dashboard | `/dashboard` | **Retired 2026-09-25** | Redirects to `/tracker`. |
-| Tasks, Links, Settings | `/tasks`, `/links`, `/settings` | Coming soon | Shared `ComingSoonPage`. `Task`/`Link` tables and actions exist but have no UI. |
+| Dashboard | `/dashboard` | Live — **post-login landing page** (2026-12-11; retired between 2026-09-25 and then) | What needs you across every section, then where each section stands — see §5.0. |
+| Settings | `/settings` | Coming soon | `ComingSoonPage`. |
+| Tasks, Links | none | Removed 2026-12-11 | Tracker and Resources cover them. The old `Task`/`Link` tables stay. |
 
 Primary nav (Ocean shell, 2026-11-01): on screens ≥1024px a **sticky left sidebar** — brand,
-a Quick log button, **Workspace** (Work Logs · Tickets (only if enabled) · Tracker · Notes ·
-Resources · Favourites), **You** (Reports · Achievements · Profile & settings · Admin for
+a Quick log button, **Workspace** (Dashboard · Work Logs · Tickets (only if enabled) · Tracker · Notes ·
+Resources · Contributions · Repositories · Favourites), **You** (Reports · Achievements · Profile & settings · Admin for
 admins) and the account card (Install WorkNest when available, Log out) — plus a top bar over
 the content (breadcrumb, **Ask**). On `/work-logs` there is no top bar: **Ask** sits in the sidebar
 (2026-12-10). Below 1024px a slim top header (brand, account menu with
-Tickets, Resources, Favourites and every account page) and a **bottom tab bar**: Tracker ·
+Dashboard, Tickets, Resources, Repositories, Favourites and every account page) and a **bottom tab bar**: Tracker ·
 Logs · raised **+** (Quick log) · Notes · Ask.
 
 ## 5. Features in detail
+
+### 5.0 Dashboard (2026-12-11)
+
+`/dashboard`, first in the sidebar; the logo, sign-in and the installed app open it (phones: logo or account menu). It
+reads every section and links to the page that owns each item; a to-do can also be ticked here.
+
+- **Figures:** to-dos due (and how many are late), follow-ups for you, open tickets (how many are quiet), open contributions.
+- **Needs you:** late and due-today to-dos (personal too), follow-ups with a reply or due a ping, contributions somebody
+  answered, and working days of this sprint before today without a log. Seven shown, then "Show N more".
+- **Top band:** greeting, sprint day, whether today is logged with the way to it, then the figures.
+- **Work in hand:** open tickets or contributions (a switch) by the stage each has reached, four per stage, empty stages
+  left out. Contributions only when tickets are off.
+- **Latest minutes** and **Notebooks**: three each. Side rail: **You're waiting on**, **Coming up** (next five, undated
+  last) and **Personal**.
+- No Completed chart (the owner removed it the same day).
+
 
 ### 5.1 Work Logs — the core workflow
 
@@ -100,23 +119,34 @@ update.*
     becomes a new ticket); a known meeting's name, "standup" or "retro" with a colon is that meeting's
     notes; a line that is only a URL is a link; *Holiday* / *Leave* alone is the day type; anything else
     is other work. An indented line (Shift + Enter) carries on the item above. Buttons under the sheet
-    add a ticket or meeting line.
+    add a ticket or meeting line; **T-** and **M-** mark a line as a ticket or meeting outright (`T-27001 …`,
+    `M-Design chat: …`), which is how a new plain-number ticket or an unrecognised meeting is written.
+    The mark disappears once saved. A button for a
+    ticket or meeting the day already has carries on that item instead of starting it twice.
+  - A saved day is **locked**: double-click it, press **Edit** or Enter to change it. Double-clicking an
+    item in Your log puts the cursor at the end of that line, locked or not; **Cancel** drops the
+    changes (with Undo) and saving locks it again. A day with nothing written is open straight away.
+  - **Attach PDF or file** (10 MB each) stores files at once, creating the log if needed; **Add link** adds a
+    link line. Files open from Your log and can be removed, after a confirm, while editing.
+  - Your log starts with the **AI summary**: rewritten after each save when the content changed, or with
+    *Update* / *Write summary*; a failure says why and keeps the old one.
   - Words such as "merged", "sent to QA" and "blocked" set that day's ticket status; each status is a
     picker, so a wrong guess is one click to fix. An edit to an older day never moves the ticket's
     current status once a later day has an update.
   - Before saving, the panel lists what would come off the log. If the day changed elsewhere meanwhile,
     nothing is written and the page offers *Show the saved version* or *Keep my text*.
   - An empty day offers **Holiday** / **Leave**, with Undo. *Read full log* and *Full editor* open the
-    pages below; file uploads, minutes and the AI summary live there.
-  - Below: the sprint as day tiles (tickets, day off, *Nothing yet*, upcoming), ‹ › to other sprints
+    pages below; meeting minutes and formatting live there.
+  - On top: the sprint as day tiles (tickets, day off, *Nothing yet*, upcoming), ‹ › to other sprints
     (no future ones), and **Find a day or ticket** (⌘K), which searches every log and typed dates. Then
     the open day's Tracker to-dos, follow-ups and notes. Future days are inert.
-- **Editor (`/work-logs/[id]/edit`, the day page; redesigned 2026-11-18 as numbered steps):**
-  *Full editor* on the sprint page opens it with a top bar (**Back to sprint**, ‹ › to
-  neighbouring logs, day type, View log), then **one white card** — the date ("Today" for
-  today), an optional title line (the AI fills an empty one), an "x of 3" progress count and
-  the save status — holding numbered steps separated by hairlines, then **Finish day**.
-  The day's to-dos sit in a small block under the card (the old "On this page" rail is gone).
+- **Editor (`/work-logs/[id]/edit`, the day page; numbered steps since 2026-11-18, Graphite and
+  ice 2026-12-11):** *Full editor* on the sprint page opens it. The header has a link back to that
+  day on Work Logs, ‹ › to neighbouring logs, the date, an optional title line (the AI fills an
+  empty one), day type, **Paste notes** and **View log**. The numbered steps are on one white
+  sheet. Beside it, and in view while you scroll: **Your day** (dark: each step ticked once
+  written, "x of 3 written", the save status and **Finish day**; a step's name jumps to it),
+  **Files and links** and the day's to-dos. Below 1024px these follow the sheet, files first.
   Steps (a step's number turns into a tick when done):
   1. **Meetings** — one row per meeting (name, a small notes box whose formatting toolbar
      shows only while typing, **Minutes**, **Skip**). Every new log starts with the user's
@@ -125,10 +155,10 @@ update.*
      has notes) with **Undo** in the toast; **+ Add meeting** adds one. Done when every
      meeting left has notes. Notes are Markdown (TipTap WYSIWYG, saved as Markdown text).
      **Minutes of meeting (MoM)** (2026-11-11): a row's *Minutes* link opens the minutes
-     row, linking full minutes kept in **Tracker → Notes**. *Add full minutes (MoM)*
+     row, linking full minutes kept in **Tracker → Minutes**. *Add full minutes (MoM)*
      opens a dialog: **Write new** (title, suggested "<meeting> — <date>", and the
      Tracker rich editor; saved as a Note tagged `#mom` and linked) or **Link existing**
-     (search the Tracker notes, `#mom` first). Links open the note
+     (search the Tracker minutes). Links open the note
      (`/tracker?open=<id>`); one MoM can be linked from several days; unlinking (×)
      keeps the note. The day's read page lists the links under each meeting. Meeting
      notes stay the short "decisions, actions" summary; the minutes are the full record.
@@ -146,7 +176,7 @@ update.*
        the ticket's status from the newest surviving update.
   3. **Anything else?** (was *Work done*; stored as `learningNotes`) — optional free
      Markdown for whatever isn't on a ticket.
-  4. **Files & links** (optional, unnumbered) — drop files, browse, or **paste a screenshot
+  - **Files and links** (optional, beside the steps) — drop files, browse, or **paste a screenshot
      anywhere on the page outside a text box** (≤10 MB each, ≤10 per upload); add links.
      A paste inside a text box still goes into that text, as before.
   - **Finish day** waits for every autosave, then opens the day's read page
@@ -158,14 +188,13 @@ update.*
     (overdue / due that day), in the browser's local day. Links to `/tracker`.
 - **Autosave** is debounced, shows a save-status indicator, never toasts, and never
   creates duplicate rows.
-- **Detail (`/work-logs/[id]`, Ocean v2 2026-11-01):** "‹ All work logs" with ‹ › to
-  neighbouring logs (each showing its date from md); a **hero card** (date badge, date +
-  day type, the log's title — or the date — Copy as text, Edit log, and counts: tickets /
-  meetings / to-dos done); then **AI summary**, **Ticket work** — each ticket shows this
-  log's update highlighted and its other updates (work-log and direct) as a timeline, two
-  shown and the rest behind "Show N more updates" (replaces the separate Ticket history
-  card) — then **Meetings** and **Work done** side by side; a sticky right column holds the
-  day's **To-dos**, **Attachments & links** and **Activity** (+ who).
+- **Detail (`/work-logs/[id]`, 2026-12-11):** a link back to that day on Work Logs and ‹ › to
+  neighbouring logs (with their dates from md); day type and date, the log's title (or the date),
+  one line of counts (tickets, meetings, to-dos done), Copy as text and Edit log. Then one white
+  sheet: **Tickets** (what was done that day, then the ticket's other updates, work-log and direct,
+  two shown and the rest behind "Show N more updates"), **Meetings** (those without notes or
+  minutes share one line of names) and **Work done**. Beside it: the dark **AI summary** (first on
+  phones and tablets), **To-dos**, **Files and links**, and who made it and when.
 - **AI summary and title in the background (2026-10-09):** leaving a log's editor
   (navigating away, closing or reloading the tab; not Finish day, which hands it to the
   read page) refreshes the AI summary in the
@@ -182,7 +211,7 @@ update.*
   *too long* with a clear message instead of "couldn't reach the AI".
 - **Summary (detail page):** generated **once automatically** the first time the log
   is viewed with content in it (if the background run hasn't already), and whenever the
-  user clicks *Regenerate*. **AI
+  user clicks *Update*. **AI
   only** via **OpenRouter** (free models by default; key from Profile → **AI**, else the server's `OPENROUTER_API_KEY`), with **Groq** (`GROQ_API_KEY`)
   as a backup AI when OpenRouter fails or has no key. **No code-built fallback:**
   with no key the card says AI isn't set up (link to Profile) and generates nothing; if
@@ -199,28 +228,26 @@ update.*
 
 - Ticket keys are free text in the user's own scheme, **unique per user**, not
   globally. No Jira sync.
-- `/tickets` (redesigned 2026-10-11 in the shared page style): the **Tickets** title,
-  "N tickets · your own key scheme" (eyebrow), a **New ticket** button
-  for standalone creation, and a search pill (⌘K);
-  then (Ocean v2 list + detail, 2026-11-02) a **list card**: status filter chips (All ·
-  In progress · Blocked · Sent to QA · Ready for production · Released · Done, with
-  counts; **All** by default; since 2026-11-21 a status with no tickets is hidden unless it's the one being viewed) over the tickets **grouped by status** (key, title,
-  project, log count, last updated; the open one gets a teal rule). Beside it the
-  **open ticket** (key, status, project, Edit ticket details; title; log count +
-  updated) with **status steps** — six clickable steps showing when each was first
-  reached (they replace the Status dropdown and the old journey strip; Save applies
-  the pick) and "Open for / Done in N days" — then the latest update, **Add an update**
-  (2026-11-21: one line of help and a compact field — toolbar on focus, "What changed?" —
-  the same shape as a ticket on the day page) and newest-first history. From xl (1280) the list sticks beside the ticket;
-  below xl tapping a ticket opens it **full screen** with "← All tickets" (Esc also
-  closes). The first ticket in the list is open by default.
+- `/tickets` is a **board** (2026-12-10, Graphite and ice): the title with "N open, N finished", a
+  search box (⌘K; number, title, project) and **New ticket**. Then a **column per status** (In progress ·
+  Blocked · Sent to QA · Ready for production · Released), newest first; a status with no tickets is a slim
+  strip. A card shows number, title, the last update and its age, or a blue **Quiet for N days** once five
+  working days have passed without one. **Done** is a dark strip below (5 shown, then *Show all*).
+- **Dragging a card** to a column or to Done changes its status and writes "Status changed from … to …"
+  in the history; the message offers **Undo**, which removes that entry again.
+- The **open ticket** sits beside the board: number, title, project, "Open for / Done in N working days",
+  **Edit details**, history newest first (5, then *Show N older*; work-log updates have **Log**, updates
+  written here have **Delete**), then one field, the status pills and one button that says what it will do
+  ("Save and move to Blocked"; ⌘/Ctrl+Enter). Unsaved text stays with its ticket while others are looked at.
+  The newest ticket in progress is open at first. Under 1280px the panel lies over the board (full
+  screen on phones) and opens only on a tap; × or Esc closes it. New ticket uses the same panel.
 - Edit the ticket's current **ticket number**, **title**, **status** and **project/site**
   directly. Ticket numbers remain unique within the signed-in user's workspace.
 - **Standalone updates** written on this page are `TicketHistoryEntry` rows. They can
   be deleted (with confirmation). Work-log updates (`TicketWorkUpdate`) are shown in
   the same newest-first timeline, labelled by source, and can **never** be edited or
   deleted from here.
-- A ticket "journey" view accounts for holiday/leave days.
+- Working-day counts leave out weekends and holiday/leave days.
 - **Workflow statuses (UI, sentence case since 2026-11-21):** In progress → Blocked → Sent to QA → Ready for Production →
   Released → Done. Legacy stored values (Open, Waiting, Testing, Completed, Closed) are
   normalised into these six.
@@ -231,50 +258,36 @@ update.*
 
 ### 5.3 Tracker
 
-Tabs (`?view=todo|followups|personal|notes|archived`; Personal and Archived added later) in the Work Logs teal-and-ink palette. Layout
-from the owner's mockup (2026-10-14, second pass): a top line with the date on the left and
-the tabs (open counts; Follow-ups amber when one needs you) plus a compact search pill (⌘K;
-text and `#tag`) on the right; then **Tracker** with the tab's underline **add field** beside
-it (Enter or *Add* saves; tool buttons open small panels). Below, **two columns** from lg
-(stacked on smaller screens), each a big title + count over a 2px rule (amber when
-something needs you). Rows carry an uppercase status eyebrow ("NUDGE DUE · ASHWINI").
-The latest saved update appears under each to-do and follow-up title (*Latest reply* /
-*Last note*), so routine context is visible without opening the dialog; note rows show
-only their title, tags and when they changed. Finished items sit in one collapsed **Completed / Closed / Archived** group
-(*Show*/*Hide*; a search opens it) grouped by completion date. New reminder dates default to today,
-Slack is the default channel, and the required **Who** field filters saved names as the
-user types and completes the first match inline (Tab/Enter accepts), while still accepting a new name. Reminder copy explains that the selected
-date is when WorkNest should prompt the user to follow up again if nobody has replied.
+Tabs (`?view=todo|followups|personal|notes|archived`) under one header: date · sprint day, greeting, and a
+search (⌘K; text and `#tag`) that covers the open tab. Tab counts mean one thing: how many need you (Minutes and
+Archived show none). The latest saved update appears under a to-do or follow-up (*Latest reply* / *Last note*);
+finished items sit in one collapsed line per tab, which a search opens. New to-dos default to today, Slack is the
+default channel, and the required **Who** field filters saved names as the user types and completes the first match
+inline (Tab/Enter accepts), while still accepting a new name.
 
 | Tab (`EntryKind`) | Tab badge | Add | Columns | Row actions |
 |---|---|---|---|---|
-| **To-do** (`Task`) | overdue/due-today to-dos + follow-ups that need you | title · due date · ★ | left **Today** (incl. follow-ups: nudge due / replied) + "✓ N completed today · Show"; right **Upcoming** by *tomorrow's date · Later this week · Next week · Later · No date* (to-dos + future nudges) | round tick (done / close / reopen) · ★; follow-ups: Mark nudged / Got it |
-| **Follow-ups** (`FollowUp`) | replies + pings due | **New follow-up** popup (2026-11-17): type · title · who + where (channel) · date | one list (2026-11-17): *Your turn* · *Time to ping* · *Waiting on them* + collapsed closed line | I pinged them · Done (= close); replied: Done. **Time to ping** runs on the *effective* reminder (2026-11-21): a reminder dated on or before your last message is out of date, so the ping falls 2 working days after that message (`lib/tracker-rules.ts`; Tracker, Kaizen API and Ask) |
-| **Notes** (`Note`) | none (2026-11-17; was open notes) | **New note** button in the card header opens the composer in a popup: type (Minutes of meeting / Other) · title · body · formatting · tags · ★; a MoM also takes meeting date and who | one full-width **Notes** card (2026-11-11): count, search (beside New note from 1024px), tag filter chips (All + each tag), then **Pinned · This week · Earlier** (title, tag chips and "2 days ago" / "28 Oct" only — the text stays inside), collapsed archive at the bottom | ★ (Restore on archived) |
+| **To-do** (`Task`, `todo`) | overdue/due-today to-dos + follow-ups that need you | title · due date · ★ | see **To-do tab** below | round tick · **Move to** the next working day (late or due today) · ★ and delete on hover (phones: in the dialog); follow-ups: I pinged them, or Reply and Done |
+| **Follow-ups** (`FollowUp`) | replies + pings due | **New follow-up** popup (2026-11-17): type · title · who + where (channel) · date | three columns with big counts (2026-12-11; one column below 1280): *Your turn* · *Time to ping* · *Waiting on them*, then the collapsed closed line | I pinged them · Done (= close); replied: Done. **Time to ping** runs on the *effective* reminder (2026-11-21): a reminder dated on or before your last message is out of date, so the ping falls 2 working days after that message (`lib/tracker-rules.ts`; Tracker, Kaizen API and Ask) |
+| **Minutes** (`Note`, `notes`; was Notes until 2026-12-11) | none | **New minutes** popup: With · meeting date · title (optional, else "Meeting with Ashwini on 4 Nov 2026") · body · tags · ★ | one white list: filter by who (and any extra tags), then **Favourites** and a group per month, newest meeting first. Each row: the meeting's day, its title without the date it repeats, who it was with. The text stays inside; collapsed archive at the bottom. The header search covers the text | ★ (Restore on archived) |
 
-- **Simpler To-do** (2026-11-17, phase 1 of the Tracker simplification, from the owner-approved
-  clickable prototype): the four stat cards, sprint meter, Next up card and This week card are gone.
-  The header shows the sprint day in the date line and three pills (overdue → To-do; follow-ups
-  need you and people waiting on your reply → Follow-ups). Tab counts mean one thing — how many
-  need you (To-do = its Needs you group; Follow-ups = replies + nudges due; Notes and Archived show
-  none). Work to-dos are two groups: **Needs you** (overdue oldest first, then due today, then
-  follow-ups that need you; six shown, "Show N more" / "Show fewer"; the to-do you just added always
-  shows, highlighted, until you change tab) and **Coming up** (open to-dos and future nudges by
-  tomorrow · later this week · next week · later · no date). A line under Needs you says when
-  personal to-dos are due or late and opens Personal. The rail's **People** card lists who is
-  waiting on your reply (Reply) and who you're waiting on (Nudge when due, else "Waiting"); a
-  person with threads both ways is in both.
-- **Personal tab** (2026-11-17, phase 2 of the Tracker simplification): personal to-dos have their own tab, `?view=personal`, between Follow-ups and Notes; the All / Work / Personal switch and the mixed All list are gone, and To-do always shows work. Its count is personal to-dos due or late; `?open=<id>` of a personal to-do opens it on this tab; the Needs you line "N personal to-dos are due or late · Open Personal" opens it. The sticky-note behaviour below is unchanged.
+- **To-do tab** (2026-12-11; called Dashboard for a few hours, until the Dashboard got its own page):
+  - **Today**: late oldest first, then due today, then follow-ups that need you (six shown, "Show N more"; the to-do you
+    just added always shows, highlighted). Late and due-today to-dos have **Move to** the next working day.
+  - **Coming up** beside it: open to-dos and future reminders by date, undated last (eight shown, "Show N more").
+  - Finished ones fold into "N done · Show" under both. A search filters everything.
+- **Personal tab** (2026-11-17, phase 2 of the Tracker simplification): personal to-dos have their own tab, `?view=personal`, between Follow-ups and Minutes; the All / Work / Personal switch and the mixed All list are gone, and the first tab shows work. Its count is personal to-dos due or late; `?open=<id>` of a personal to-do opens it on this tab.
 - **Work / Personal** (2026-10-21; **All** added 2026-11-14 — work and personal to-dos in one list; both replaced by the Personal tab 2026-11-17): the To-do tab had a toggle beside the tabs,
   **Work** selected every time the page opens. *Work* is the Today | Upcoming queue above.
-  *Personal* is a wall of **sticky notes** (yellow/pink/green/blue/lilac paper, slight tilt;
-  1 → 2 → 3 columns at 375/768/1280): tick, a bold **title** (the first line) over the
-  **details** as body text — both open the dialog; a first line over 80 characters shows as
-  body — then last note, date if any (amber when overdue/today), delete and ★. The add bar
-  there has a **Title** line ("Title — jot a personal to-do…") and a **Details (optional)**
-  box under it (2026-11-21), saved together as title + new line + details, and starts with
-  **no date**; Enter adds, Shift+Enter in Details starts a new line. Each sticky has **Edit** (pencil):
-  the text becomes an in-place editor — Enter saves, Shift+Enter new line, Escape cancels.
+  *Personal* is **one compact list** (2026-12-11; was big white sheets, sticky notes before that): tick, a
+  **title** (the first line) over the **details** as small text and checkboxes (first six, then "Show N more"); the title opens the dialog; a first line over 80 characters shows as
+  body. Then last note, date if any (orange when late), delete (on hover from md), edit and ★. The add bar
+  there has a **Title** line and, once you click into it, a **list** box under it; no date to start with.
+  **Checklists (2026-12-11):** in the body, Enter turns the line into a checkbox and Shift+Enter is a new
+  line in the same item (as in Quick log → Personal); Enter in the title moves to the list, and only the
+  button saves. Items are ticked right in the row or in the opened to-do, saved at once, with "2 of 5 done"
+  under them. Ticking every item does not finish the to-do: its own tick does that. Each row has **Edit**
+  (pencil): the same title and list in place, as in the dialog.
   Only personal to-dos are editable this way; work to-dos stay one-line and as recorded.
   Done ones fold into "✓ N done · Show".
   Personal to-dos count in the To-do badge, but are **kept out of Work Logs** (day cards,
@@ -292,8 +305,7 @@ date is when WorkNest should prompt the user to follow up again if nobody has re
   fields are unchanged. Plainer words on Tracker screens: *Mark nudged* → **I pinged them**, *Got it*
   / *Close* → **Done**, *Nudge due* → **Time to ping**, *Waiting* → **Waiting on them**, the People
   card's *Nudge* → **Ping**. "Nudge" still appears in Ask, Work Logs and the Kaizen app. Polish (same
-  day): Follow-ups uses To-do's white list card, rows name only the person (the group already says the
-  state), the People card's counts are real totals with "+N more", and Notes / Archived lost their hint
+  day): a follow-up names only the person (its column already says the state), and Notes / Archived lost their hint
   boxes.
 - **I pinged them** (was *Mark nudged*) appends an "I followed up" update ("Pinged them again";
   "Nudged" before 2026-11-17 — old rows keep it, the record is append-only), last channel, and
@@ -350,7 +362,12 @@ date is when WorkNest should prompt the user to follow up again if nobody has re
   tag on open notes, most used first; brought back 2026-11-11); a tag chip on a row filters
   to that tag. Notes group into *Pinned* (starred), *This week* (changed in the last 7 days)
   and *Earlier*; each group's rows flow into 2 columns from 1024px and 3 from 1440px.
-- Notes also hold **minutes of meeting**: ones written from a work-log meeting card are
+- **Everything in this tab is minutes (2026-12-11, owner).** There is no *Other* type; longer notes belong in Notes
+  (§5.4). New minutes are tagged `mom` and carry their meeting day. Older ones without the tag take the day, and who it was
+  with, from the title ("Meeting with Ashwini on 4th Nov 2026"), else the day they were written; changing the date in
+  Details tags them. This replaces the type, tag-row and grouping notes above. Ask can still save a plain
+  "note" here.
+- Minutes written from a work-log meeting: ones written from a work-log meeting card are
   tagged `#mom` (search `#mom` to list them) and linked back from that meeting (§5.1).
 - **Titles can be changed** (2026-12-09): in the opened note, work to-do or follow-up, click
   the title or its pencil. Enter or leaving the field saves (so the note's own **Save** takes
@@ -385,50 +402,40 @@ date is when WorkNest should prompt the user to follow up again if nobody has re
 - Each note has a title, description, an icon (searchable react-icons: Simple Icons,
   Lucide, Font Awesome 6) and an accent colour derived from the icon (brand colour
   when known).
-- Favourite notes sort to the top. Deleting moves a note to trash (`deletedAt`);
+- Deleting moves a note to trash (`deletedAt`);
   notes can be restored.
-- **List (`/notes`, library list since the Ocean redesign, 2026-11-01; was a bookshelf):**
-  title **Notes** + today's date, counts (notebooks · sections · pages · starred), a search
-  pill (title, description, section names; ⌘K) and a *New note* button. Then one **row**
-  per notebook (starred first): an icon tile in the note's accent colour, title,
-  description (or first section names), sections, pages, last edit and a star. From lg a
-  click previews the notebook on the right — cover band, description, numbered sections,
-  *Open*; below lg a row opens the notebook. No notebooks: a *Start your first notebook*
-  link. A search with no hits offers *Clear search*.
-- **Reading a note (`/notes/[id]`, redesigned 2026-10-02):** a documentation-style
-  reader. **Everything is open** — every section and page in one continuous column
-  (section opener: *Section X of N · N pages* + large title; pages numbered *2.3* with
-  large titles). A **sticky bar** under the app header always shows the section you
-  are in › the current page (and *Section X of N*), switching as you scroll. At lg+ a
-  sticky left sidebar holds the note (icon, title, counts), **every section with all
-  its topics listed** (the section name pins while its topics scroll past; the current
-  page is highlighted, neutral colours — not the note's accent). **Star / Edit / Trash
-  sit in the sticky bar** (lg+). Below lg the note header (with the actions) sits at the
-  top and a ☰ button in the bar opens the same contents list. The current page is
-  measured from scroll position each frame; clicking a topic smooth-scrolls to land
-  under the bar — the scroll follows the heading frame by frame and pages it flies
-  past wait to load until it lands, so there is no snap at the end (2026-10-04).
-  Headings inside a page show as coloured bands (level 1 navy, level 2 blue, level 3
-  green; 2026-11-25), so each block of a topic (e.g. Definition, Example) is easy to
-  spot. Page titles carry no "1.1"-style numbers (2026-11-25). From lg it is a **two-column
-  docs layout**: contents on the left (current section a slate pill, current page sky)
-  and the reading column at full width (the right "On this page" rail was removed
-  2026-11-02 so notes read wider).
-  **Full screen (2026-11-28):** a button in the sticky bar hides the app's sidebar, top
-  bar and tab bar and asks the browser for full screen where it can; the same button
-  or Esc leaves it.
-- **Editing a note:** a saved note opens with every section and page folded (a new
-  note's first page stays open); the formatting toolbar sticks under the save bar while
-  you scroll a long page; deleting a section or page asks first (as does trashing a note
-  from the reader). The *At a glance* outline beside the editor is capped to the
-  screen and scrolls on its own; clicking a section/page there smooth-scrolls to it.
-  A page's editor mounts only when it comes near the screen (long notebooks stay
-  smooth to scroll).
-  Each section header has an **Add page** icon beside Duplicate and Delete, so a page
-  can be added without unfolding the section and scrolling to its bottom button
-  (2026-11-28); it opens the section and scrolls to the new page.
+- **List (`/notes`, 2026-12-10):** title, one search over notebooks, sections and pages, and
+  *New notebook*. **Continue reading** opens the page last read on this device. On the left,
+  every notebook with its coloured icon, page count, last edit and star, as *Recent*, *A to Z*
+  or *Starred*. On the right, the picked notebook under a cover in its language's colour
+  (*Edit*, *Open notebook*), with its sections as columns and their pages as links that open
+  that page. Six sections show, the rest under *Show N more sections*. While searching, rows
+  say how many pages match, matching pages are marked and every section shows. Phones show
+  the list, then the picked notebook with *All notebooks* to go back.
+- **Reading a note (`/notes/[id]`, 2026-12-10):** a bar in the notebook's language colour holds
+  back, icon, title, description, star, full screen, trash and *Edit* (which opens the editor on
+  the page being read). Sections are **tabs**; the open section's pages follow one another on one
+  white sheet, ending in *Next section*. Beside it, *Search this notebook* (every section) and the
+  section's pages, which mark the page on screen and jump to the one clicked; on phones that
+  list sits above the notes. `#page-…` and `#section-…` links open the right section.
+  Headings inside a page show as bands (level 1 graphite, 2 soft blue, 3 ice grey). Pages mount
+  as they come near the screen, so long notebooks stay quick.
+  **Full screen (2026-11-28)** hides the app's sidebar, top bar and tab bar and the page list,
+  and asks the browser for full screen where it can; the same button or Esc leaves it.
+- **Editing a note (2026-12-10):** the same bar, where the icon, title and description are edited
+  in place, with the save state, *Cancel* (asks first when something would be lost) and *Save*
+  (also ⌘S / Ctrl+S). Sections are tabs with **+ Section**; **one page is open at a time** on the
+  white sheet. Its tools stick to the top in one row: text style, bold to highlight, lists,
+  quote, link, code block, table, divider, Claude artifact, undo and redo; *More tools* has
+  alignment, inline code and *Clear formatting*; row and column tools appear inside a table.
+  **Page options** moves the page to another section, duplicates or deletes it; moving and
+  deleting offer **Undo**. Beside the sheet: the section's name, its options (move left or right,
+  duplicate, delete, which asks first), its pages (drag, or the arrows on the open one) and
+  *Add page*. Once the bar has scrolled away a *Save* button joins that panel; phones keep Save
+  and Cancel in a bar at the bottom. Nothing is stored until Save; if something is missing a name,
+  Save opens it and says what to fix. A new notebook uses the same page.
 - **Artifacts (2026-12-09):** a page can hold interactive HTML pages made in Claude.
-  **Add artifact** in the page's toolbar takes the file from Claude's *Export → HTML*
+  **Add Claude artifact** in the page's toolbar takes the file from Claude's *Export → HTML*
   (≤4 MB, dropped or chosen); the title is filled in from the file and can be changed.
   WorkNest keeps the whole file, so deleting the artifact in Claude changes nothing here.
   There is no link back to Claude.
@@ -461,19 +468,14 @@ date is when WorkNest should prompt the user to follow up again if nobody has re
   URL, type or a **tag** (`#` ignored, spaces = dashes, so "vibe coding" finds
   `vibe-coding`) — and each resource can be **favourited**, **edited**
   (pencil on every card/row → the same form, prefilled) or deleted.
-- Layout (2026-11-17, modelled on Notes; replaced the Ocean v2 hero + type chips):
-  **Resources** with today's date and counts (*resources · types · starred · new today*),
-  a search pill (⌘K; text and `#tag`) and **Add resource**. Below, one **row per type** —
-  a tile in the type's tone (eight Ocean tones, fixed per type name) with its icon, the
-  type name (+ "N new" for today's Gmail imports), its newest titles, item count and latest
-  date — beside a **preview** of the picked type (≥ xl; 2026-11-20, was lg): tone band,
-  the Gmail line (*From Gmail · last email added N* · **Undo**) when Gmail fills it, its
-  newest items — each **Open ↗** (links) or **Copy** (commands / snippets) and ★ in one
-  tap — then **+ Add** (to that type) and **Open**. Below xl a row opens the type. The type
-  Gmail fills is listed first; the rest follow the Profile order.
-- **Search (2026-11-20)** lists the matching **resources themselves** (newest first,
-  across types) as rows — tile, title ↗, a type chip, the site or the command, one line of
-  description, tags, then Copy / Open, ★, edit, delete. Clearing it brings the type rows back.
+- Layout (2026-12-10, replaced the type rows + preview): **Resources** with its counts, a search
+  box (⌘K; text and `#tag`) and **Add resource**, then one paper **folder per type** in its own
+  colour. Up to four of its newest resources stick out as papers; a link opens its site in one
+  click, a command opens the folder. The front shows the type, its icon and *N new on 9 Dec*
+  (everything from the newest email's day, marked **New** for a week) or *Last saved*. The type
+  Gmail fills comes first; the rest follow the Profile order.
+- **Search** covers every folder and lists the matching resources, newest first, each with its
+  folder's name in colour. **Pasting a link** into the same box opens Add with it filled in.
 - **Add starts from what you paste (2026-11-20):** the first field is *Paste a link or a
   command*. A link fills the **title** (a drupal.org project → its module name; otherwise
   the site + last path part, no fetching) and a **type** guessed from the user's own list
@@ -484,25 +486,22 @@ date is when WorkNest should prompt the user to follow up again if nobody has re
   web Add only — Gmail import has its own skip, the mobile API doesn't check). Edit keeps
   the full form (type, title, URL, command/code, description, tags).
 - **Merge look-alike types (2026-11-20):** when two or more of Website / Link / Reference
-  hold items, a note under the type rows offers **Merge into Links** — it retypes those
+  hold items, a note under the folders offers **Merge into Links** — it retypes those
   resources and drops the merged types from the Profile list, with **Undo** in a 15-second
   toast. **Keep separate** hides the note in that browser.
-- **Type page** `/resources/<type>` (the type's key, e.g. `/resources/drupal`): ‹ Resources,
-  a banner in the type's tone (*Resource type · N items*, **Add to <type>**), the Gmail
-  line when that type is the one Gmail fills (*Auto-import is on … Last checked … Last
-  email added N* · **Undo** · Settings), *All / New / Starred* filters with counts, a
-  search, then the cards: **link cards** (initials tile, title ↗ + site, star,
-  description, tags, edit/delete on hover; a Gmail import added today has a blue ring and
-  "New · from Gmail") or, for commands/snippets, **dark code cards** (Copy, `$` prompt).
-  **Drupal** uses one row per resource with its description, tags, date and a visible
-  **Open** button that opens the resource link in a new tab. Resources sort by the email
-  date for Gmail imports and the added date for manual entries. New Gmail imports are highlighted.
+- **Open folder** `/resources/<type>` (the type's key, e.g. `/resources/drupal`): every folder
+  stays as a coloured tab, plus **Starred** (`/resources/starred`) and *All folders*. A folder
+  with Gmail imports is grouped **by day** (email date for imports, added date for manual ones):
+  the newest four days, then **Show N older**. Its header has the Gmail label, when it was last
+  checked, **Undo last email** and Settings. Other folders show one sheet per resource: title,
+  site, description, date, tags. Everything has **Open** (or **Copy** for commands / snippets,
+  shown as light code blocks), star, edit and delete.
 - **Gmail import → Drupal (2026-11-17):** with Gmail connected (§5.7), WorkNest checks
   the full chosen label (default *Drupal Daily*). Drupal Module Watch and the
   older digest both import the module name, project link, description and email date as resources of the chosen
   type (default *Drupal*), tagged `drupal`; *Module of the Day* is starred. Modules whose
-  URL is already in the library are skipped. Checks run after a Resources page loads, at
-  most every six hours, plus **Check now** in Profile. The next check fills in dates for
+  URL is already in the library are skipped. Checks run in the background with the Mac check (§5.15, 2026-12-11) and after a Resources
+  page loads, at most every six hours, plus **Check now** in Profile. The next check fills in dates for
   existing imports whose source is still in the label. **Undo last email** (2026-11-21:
   asks first) removes everything the latest email added; that email is never imported
   again — the confirmation says so. Resources added by hand are never touched.
@@ -516,16 +515,15 @@ date is when WorkNest should prompt the user to follow up again if nobody has re
 ### 5.6 Favourites
 
 Aggregates favourite **notes**, favourite **resources**, and **Important** (starred,
-open) **tracker** entries. Redesigned 2026-10-11 from the owner's screenshot: the
-**Favourites** title and "Everything you starred, in one place.", then **underline tabs**
-— *All · Important · Notes · Resources* with counts (`?show=important|notes|resources`).
-*All* shows **Important** ("N open in Tracker", an *Open Tracker →* button) as two
-columns of items, a rule, then **Notes** and **Resources** side by side. Each item is a
-disc (ink with an amber star; the notebook's colour and icon; a resource's initials), a
-meta line (kind · person · due date / sections · updated / site), and a big title that
-opens it (resources with a URL open the site ↗; commands/snippets show their code). An
-empty group says how to fill it with a *Go to …* link. One tab shows just that group in
-two columns.
+open) **tracker** entries. Redesigned 2026-12-11 to match the Tracker: text tabs
+*All · Important · Notes · Resources* with counts (`?show=important|notes|resources`),
+then white panels. *All* shows **Important** beside **Notes** and **Resources** (stacked
+below 1024px); one tab shows just that group, in two columns. Each row has a title, what it
+is (kind · person · due date, orange when a to-do is late / sections · updated / site), and
+for notebooks and resources a small cover or initials. A Tracker title opens that entry, a
+notebook its page, a link its site ↗; commands and snippets show their code. The **star on
+a row removes it from the page**, with Undo. Each panel links to where its stars are given;
+with nothing starred at all, one panel explains what can be starred and where.
 
 ### 5.7 Profile
 
@@ -553,6 +551,12 @@ two columns.
   notes. The card shows when it was last used, **New token** and **Disconnect**; changing the
   password also ends it. Claude Code only: the Claude website and phone app need a sign-in
   (OAuth), which isn't built.
+- **GitHub** (2026-12-11): the owner makes a **fine-grained, read-only token** on GitHub (a link
+  opens GitHub's form with the name, one year and the Metadata: read permission filled in; they
+  choose *All repositories*) and pastes it. It is checked with GitHub, stored encrypted and never
+  shown again. GitHub ties such a token to one owner, so an organisation needs its own, with its
+  name typed beside it. Each has its counts, last check, problem and **Disconnect**; a new token
+  for the same owner replaces the old one. Classic tokens (`ghp_`) are refused: they can write.
 - **AI summaries** (a card under Account): the user's own **OpenRouter API key** (checked with OpenRouter on
   save, stored encrypted, never shown again — only its last 4 characters) and an
   optional model list (empty = free Gemma, then any free model). Saves on its own, not via the bar.
@@ -561,16 +565,14 @@ two columns.
   encrypted, last 4 shown, Remove), else the server's `GROQ_API_KEY`; Groq answers
   whenever OpenRouter fails, or everything when there's no OpenRouter key. With none,
   AI is off and no summaries or reports are generated (§5.1, §5.9). Shows a privacy note about what is sent.
-- Layout (Ocean v2, 2026-11-02): a **deep-ocean identity card** (initials, name, email,
-  sprint length, tickets on/off) above a **grouped menu** (*You*: Account (with Password
-  and the AI summaries card), Sprint calendar, Work logs · *Lists*: People, Follow-up channels,
-  Resource types, Default meetings, Projects / sites · *Tags*: Note tags, Resource tags) —
-  a sticky left column from lg, scrolling chips on phones/tablets. The open section shows
-  on the right under "Settings · <group>" as cards with an icon-tile header (Account's
-  Name + Email side by side; password fields 3-up from xl; OpenRouter and Groq as two
-  panels from xl). **Only the chosen section is shown** (`?section=` keeps it on refresh).
-  Account/sprint/tickets save together via a bottom bar that appears once something
-  changes; menu items with unsaved edits show a dot.
+- Layout (**Board**, 2026-12-10, Graphite and ice): everything on one page, no menu. First the
+  name (typed in place) with Change password, beside the current sprint day by day with its
+  length and start date. Then five **connection** cards (Gmail, OpenRouter, Groq, Claude Code, GitHub)
+  that say how each one is; peach means it needs the owner. Their buttons open the settings
+  under the cards. Then every list in its own colour, and the Tickets switch.
+  `?section=` opens a part (`ai`, `groq`, `gmail`, `claude`, `github`, `password`) or scrolls to a list.
+  Name, sprint and Tickets save together from a bar that appears once something changes;
+  everything else saves on its own.
 - **Dropdown lists** (save immediately; removing an option never rewrites items
   already using it):
   - *Follow-up channels* (Tracker "Where"), *Resource types*, *Default meetings* —
@@ -597,36 +599,38 @@ two columns.
   **certificate files** (PDF/image, ≤10 MB each, open inline). Add/edit in a popup —
   files picked there upload when you save; saved files can be removed. Delete asks
   for confirmation and removes the files too.
-- Layout (redesigned 2026-10-08): a totals strip (completed · in progress · days of
-  effort), then a **timeline grouped by year** (in-progress group first, each year a
-  slate pill) with a medal per entry on a rail — **in the centre with cards alternating
-  left/right from lg**, on the left at md, full-width cards on phones. Card = type /
-  status eyebrow, title, description, a facts strip (Started · Finished · Duration ·
-  Assigned by), and a certificate footer row ("View certificate"). Edit/delete show on
-  hover/focus at lg+, always on touch widths.
+- Layout (**Year**, 2026-12-10, Graphite and ice): each year, newest first, as twelve month
+  columns with a bar per achievement, as long as it took (one still going runs to today; one
+  that crosses New Year sits in the year it ended). With only one date it fills that month.
+  With none, a month and year in the title ("Heroes of the month October 2026") place it;
+  otherwise it goes under "No date". The chosen one (the latest at first) opens under its year
+  with its picture, or a drawn certificate for a PDF, its facts, the files, Edit and Delete.
+  Phones keep the calendar: months as single letters, titles under the bars.
 
 ### 5.9 Reports
 
-- `/reports?sprint=YYYY-MM-DD`: pick a sprint from a **row of sprint cards** (current,
-  plus every earlier sprint with logs; each shows its log count and whether a report is
-  saved). Below (2026-10-08), a "desk": a toolbar (copy buttons, Generate/Regenerate)
-  above the report rendered as a **sheet of paper**.
-- **Generate report** builds the user's **"5-15 Report"** in their doc format:
+- `/reports?sprint=YYYY-MM-DD` (2026-12-10): a **desk** with every sprint as a small page, newest
+  first (this one, plus earlier ones with logs). A saved report shows as its own lines in small;
+  one without a report says *Not written*, or *2 logs so far*. The header names finished sprints
+  that still need one. The chosen sprint's report lies below as a **full page**, with its log
+  count, when it was written and its actions beside it. Each report has its own colour on its small
+  page and its header, and the desk takes the open one's; the copy for Google Docs keeps the doc's light blue.
+- **Write report** (*Write it now* while the sprint is going) builds the user's **"5-15 Report"** in their doc format:
   `{Name} 5-15 Report`, `(dd-MM-yyyy to dd-MM-yyyy)`, **Completed This Week** (groups
   titled `Ticket <key> - <title>` or a topic, with full-sentence bullets) and
   **Problems or Blockers**. Source: the sprint's work logs (ticket updates, Work done)
   and to-dos completed / still overdue at sprint end (archived to-dos don't count as overdue, 2026-11-27). **No meetings section** — meeting
   notes are only context the AI may fold into related work.
 - **AI only** via OpenRouter (same key as summaries). With no key the page says so and
-  the Generate button is disabled; if a request fails or the reply ignores the format,
+  there is no Write button; if a request fails or the reply ignores the format,
   the reason is shown and nothing is saved (an existing report stays). No code-built
-  report; older ones are hidden. Stored per sprint; *Regenerate* replaces it; a note
+  report; older ones are hidden. Stored per sprint; *Write again* replaces it; a note
   appears when a log in the sprint changed after generation.
 - **Edit** (2026-11-21) opens the saved report's text (its Markdown: `##` section, `###`
   ticket, `-` bullet) beside a live preview; **Save report** stores it (⌘/Ctrl+Enter) and the
-  footer adds "Edited …". The copy buttons copy the edited text. *Regenerate* on an edited
+  line beside it adds "Edited …". The copy buttons copy the edited text. *Write again* on an edited
   report asks first, since it replaces the edits. Only an existing AI report can be edited.
-- A copy bar on the report offers **Copy for Google Docs** (formatted) and **Copy as
+- Beside the report: **Copy for Google Docs** (formatted) and **Copy as
   plain text**. The preview and the formatted copy follow the doc's layout: centred bold title with the
   date line, light-blue section bands, bold group titles, bullets. The clipboard gets
   HTML with the doc's own styles (Arial 20/14/15/14/11pt, band `#e6f0fa`) plus a
@@ -635,11 +639,11 @@ two columns.
 ### 5.10 Quick log (added 2026-10-08; two steps since 2026-11-20)
 
 A popup opened from the nav's ⚡ **Quick log** button (phone: the dock's **+**) or **Paste
-notes instead** on a Work Logs day page. It opens on what fits where you are: the Tracker →
-**To-dos** (its Follow-ups tab → **Follow-ups**), a day page → **Work log for that day**,
-anywhere else → a work log for today. Two steps:
+notes instead** on a Work Logs day page. It opens on **Personal** from every page (2026-12-11; before, it
+opened on what fitted the page). Only **Paste notes instead** (that day's work log) and Ask's
+**Open in Quick log** open on Work log. Personal saves at once; the other three take two steps:
 
-1. **Paste.** Tabs at the top pick **Work log · To-dos · Follow-ups** (no separate Choose
+1. **Paste.** Tabs at the top pick **Personal · Work log · To-dos · Follow-ups** (no separate Choose
    screen). A work log also picks the day with chips: **Today · Yesterday · Older** (the six
    weekdays before yesterday) — weekdays only, never the future; on a weekend Today/Yesterday
    become Friday/Thursday. The box has a short light hint; **Show an example** reveals a full
@@ -651,6 +655,18 @@ anywhere else → a work log for today. Two steps:
    label — *New*, *Update / Notes added*, or *Check ticket / Optional / Who?* when it
    needs the user. **Nothing is saved until Apply.** Apply then opens the day's log
    (work log) or the Tracker tab (to-dos / follow-ups) with a toast.
+
+**Personal** (2026-12-11) is for dumping a thought from any page, so it has no second step and no
+AI. It has a **Title** and a **list**: type a line and press Enter and it becomes a checkbox, with the
+next one ready; Shift+Enter is a new line in the same item; Enter on an empty checkbox goes back to
+plain text. **Save** is the button (⌘/Ctrl+Enter also works). It saves one personal to-do, no date,
+and you stay on the page; the toast's **Open** goes to the Tracker's Personal tab, where items are
+ticked. A list needs a title; plain text alone may go without (its first line becomes the title).
+Over 1,000 characters it says how much is too long and keeps the text.
+
+**Look** (2026-12-11): a pad to write on. Graphite top with index tabs, and one ice page where the
+open tab runs into the paper. Each tab asks its own question ("What’s on your mind?"), and you write
+straight on the page: no box, only a rule that turns blue. Charcoal main button.
 
 The popup is a normal centred size (`lg`) while pasting and widens (`xl`) for Review; on
 phones it's a full-screen sheet with the buttons at the bottom. The cursor starts in the box.
@@ -799,6 +815,92 @@ Home card fed by WorkNest — the same pattern Kaizen already uses for SpendWise
   `authVersion`) stops the phone at its next request, like web sessions. Rotating
   `AUTH_SECRET` cuts off every phone.
 
+### 5.15 Contributions (added 2026-12-10)
+
+Open-source fixes (drupal.org modules) and how far each has got, including ones that are only
+fixed on the owner's Mac. The table fills itself in (owner's request, 2026-12-10: "i dont want to
+type anything"): the Mac reports local work, drupal.org the rest.
+
+- **Six steps, each with its own icon** (on the details page in its own colour when done, grey when not): Fixed locally → Committed and pushed → Merge request opened → Comment
+  posted → Got a reply → Merged. The **next step** is the first one not ticked. **Closed without
+  merging** also counts as done.
+- **Whose turn it is** (2026-12-10) follows the owner's flow. First match wins:
+  - Merged, closed, or the issue itself is closed → done.
+  - New changes on the Mac → Your turn, *Push your new changes*.
+  - The issue says *needs work* → Your turn, *Changes asked for*.
+  - The issue is *reviewed and tested* → Waiting for others, *Ready to merge*.
+  - Somebody commented after the user's last comment or push → **Someone replied**, *ressa replied*.
+    It goes back to waiting (*Waiting for an answer*) once the user comments or pushes.
+  - Otherwise the next step: *Post your comment* is the user's, *Waiting for a reply* the others'.
+- **The list is tracks** (2026-12-10, replaced the table): one bar per fix, filled as far as its last
+  ticked step under six step headings with their counts. Bars are grouped and coloured by status:
+  Someone replied and Your turn (orange), Waiting for others (ice blue), Merged (green), Closed without merging
+  (grey); empty groups don't show. Search covers module, title, issue, merge request and branch.
+  A bar opens the fix **beside the list**: links, the newest reply with a link to answer it, the six steps, commit message, branch, a link to
+  its notes and drafts, and Edit. Nothing changes from the bars or the panel (owner's request,
+  2026-12-10: a click on a tick changed a row by accident). **Add contribution** takes a module,
+  what was fixed, an optional issue link or number and merge request number, and what's done so
+  far. An issue can be in the list once. Typing a merge request number turns that step on.
+- **Edit** (in the panel and on the details page) opens one popup with every field
+  and the steps. Nothing is kept until Save. Folder and branch are left to the Mac check when it
+  reports that issue.
+- **Details page:** problem and fix, a draft of the issue comment and the commit message (each
+  with Copy), notes, the steps, links, folder and branch. To read; Remove is here too.
+- **Connect your Mac:** the user names the folder holding their Drupal project and gets one
+  command for Terminal. It installs a small script that checks straight away and every 15
+  minutes. The line under the list says when it last checked.
+- **What the check looks at:** git checkouts whose remote is on drupal.org, and in them the
+  branches with an issue number in the name. Any other repository is ignored and never sent. It
+  sends the project, issue number, branch, folder, the user's commit message and counts, never
+  code, and it changes nothing on the Mac.
+- **What the check does:** adds a missing issue once there's work on it, ticks *Fixed locally*
+  (changed files, or a commit by the user) and *Pushed* (none of their commits are left on the
+  Mac only), and shows "2 files not committed, 1 commit not pushed". New work after a push turns
+  the next step into "Push your new changes". It never unticks, never ticks a step the user
+  unticked, never brings back a removed row, and never replaces text the user wrote.
+- **The drupal.org check** fills in what the Mac can't see. It reads the user's public merge
+  requests and comments, with no login, and never posts. It adds merge requests the table doesn't
+  have, turns on Merge request, Comment and Merged (and the two steps before them), and marks one
+  closed without merging, or open again. Same limits as the Mac check: a step never goes back, and
+  steps the user turned off, removed rows and the user's text stay. Comments drupal.org writes
+  itself and label changes don't count. It reads the newest 100 merge requests and comments.
+- **Replies** (2026-12-10): for each open fix, and ones done in the last 30 days, it reads the
+  comments on the issue and the merge request, and the issue's status. The newest one by somebody
+  else since the user joined in is kept: who, when, and its text. Bots, automatic messages and
+  comments with no text don't count. WorkNest never answers for the user.
+- **Dates** (2026-12-11): every done step shows its day on the details page and in the panel, and a bar
+  ends with the day of the newest thing that happened. drupal.org's day wins over the day a tick was
+  made: the first commit, the merge request's opening, the first comment, the merge.
+- **Texts fill themselves in** (2026-12-11), only while empty: *Problem and fix* from the issue's
+  Problem part and the merge request's description (its title when there is none), *Issue comment*
+  from the user's first comment on the issue. Fixes done over a month ago are read too until they
+  have a problem text.
+- **When it runs:** after each Mac check, when the page is opened and the last one is over 10
+  minutes old, and with **Refresh** at the top of the page, which says how many fixes changed. Refresh also
+  turns steps the user unticked back on when drupal.org shows they're done (2026-12-10); the
+  automatic checks leave those off. The username is worked out from the branches the Mac
+  reported; **Add username** / **Change account** sets it.
+- **By hand only:** work with no merge request that the Mac can't see either, such as modules
+  without git or work on a main branch. Edit can still change anything.
+- **Ending it:** Disconnect, a new command, or a password change stops the token. `node
+  ~/.worknest/mac-check.mjs uninstall` removes the script and its timer.
+
+### 5.16 Repositories (added 2026-12-11)
+
+Every GitHub repository the connected tokens can see, public and private (§5.7 connects them).
+
+- Grouped by when each last changed: this week, this month, this year, longer ago. A tile has the
+  name, Public or Private (and Fork, Archived), the description, main language and when it was
+  updated, and opens GitHub in a new tab. The owner's name shows once there is more than one.
+- **All / Public / Private** are the filter and the counts, each as wide as its share. Search
+  matches owner, name, description and language, and the counts follow it.
+- The list is saved, so the page opens at once. It is read again with **Refresh**, and when the page
+  opens and the last check is over 10 minutes old.
+- States: not connected (links to Profile), loading, no repositories, nothing found. An expired or
+  unreadable token, a rate limit or no answer shows an orange line over the last saved list.
+- Limits: private repositories on somebody else's personal account don't appear (GitHub's read-only
+  tokens can't reach them), and GitHub's search stops at 1,000 per owner; the page says so then.
+
 ## 6. Non-functional requirements
 
 - **User isolation:** every regular query is scoped by `userId` taken from the
@@ -821,6 +923,4 @@ dark mode (removed).
 
 ## 8. Open questions / next candidates
 
-- Should standalone `/tasks` and `/links` be removed now that Tracker tasks and
-  Resources cover them?
 - Global search across logs, tickets, notes, resources.

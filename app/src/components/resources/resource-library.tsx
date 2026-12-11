@@ -1,86 +1,69 @@
 "use client";
 
-import { format, isToday } from "date-fns";
-import { ChevronRight, Mail, Plus } from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
+import { ArrowUpRight, ChevronLeft, Plus } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
 
-import { cn } from "@/components/cn";
-import { PageHead, SearchPill, primaryPill } from "@/components/shell/page-head";
 import { mergeResourceTypes, undoMergeResourceTypes } from "@/actions/content";
-import { FormError } from "@/components/ui/field";
-import { toast } from "@/components/ui/toast";
-import { CODE_TYPES, GmailUndoButton, ResourceComposer, ResourceDate, ResourceQuickActions, ResourceRow, isNewImport, safeHost, type ResourceItem } from "@/components/resources/resource-cards";
+import { FolderRow, FolderSheet, GmailUndoButton, ResourceComposer, type ResourceItem } from "@/components/resources/resource-cards";
 import { TypeIcon, TypeIconsProvider, type TypeIconMap } from "@/components/resources/type-icon";
-import { compareResourceDates, matchesSearch, orderTypes, resourceDate, resourceTypeKey, typeMeta, typeSlug, typeTone } from "@/lib/resource-types";
+import { SearchPill } from "@/components/shell/page-head";
+import { toast } from "@/components/ui/toast";
+import { STARRED_KEY, compareResourceDates, folderTones, isWebLink, matchesSearch, orderTypes, resourceDate, resourceTypeKey, typeMeta, typeSlug } from "@/lib/resource-types";
 
-export type { ResourceItem } from "@/components/resources/resource-cards";
+type Folder = { type: string; key: string; label: string; tone: string; items: ResourceItem[] };
 
-const PREVIEW_ITEMS = 8;
-
-type TypeGroup = { type: string; items: ResourceItem[]; fresh: number };
-
-/** The latest Gmail email that added something, for the preview's "N added · Undo". */
-export type LatestGmailImport = { messageId: string; added: number } | null;
+/** The Gmail import that fills one folder, when Gmail is connected. */
+export type LibraryGmail = { type: string; label: string; lastSyncAt: string | null; latest: { messageId: string; added: number } | null } | null;
 
 /** Built-in types that hold the same kind of thing; the merge note offers to fold them into Links. */
 const LOOK_ALIKE = ["Website", "Link", "Reference"];
 const MERGE_HIDDEN_KEY = "worknest.resources.mergeHidden";
+/** Papers showing above a folder, and days open in the Gmail folder before "Show older". */
+const PAPERS = 4;
+const DAYS = 4;
+/** The last email's resources read as new for a week. */
+const NEW_FOR_MS = 7 * 86_400_000;
 
 /**
- * Resources as a library of types (2026-11-17, modelled on Notes; was a hero
- * with type chips and cards): one row per type — tone tile, name, its first
- * titles, count, latest date — beside a preview of the picked type (≥ lg) with
- * its items and an Open button. Below xl a row opens the type's page.
- * 2026-11-20: search lists the matching resources themselves; preview items
- * open / copy in one tap; a note offers to merge look-alike types.
+ * Resources as paper folders (2026-12-10, replaced the type rows + preview and the
+ * type page's banner): one folder per type in its own colour, its newest resources
+ * sticking out as papers that open in one click. An open folder (`/resources/<type>`)
+ * keeps the others as tabs; the one Gmail fills is grouped by day, the rest are
+ * sheets. The search box covers every folder, and a pasted link starts Add.
  */
-export function ResourceLibrary({
-  resources,
-  types: typeList,
-  typeIcons,
-  savedTags,
-  gmailType,
-  gmailLatest,
-  loadError,
-}: {
+export function ResourceLibrary({ resources, types: typeList, typeIcons, savedTags, gmail, open }: {
   resources: ResourceItem[];
   /** Profile → Dropdown lists → Resource types, in the user's order. */
   types: string[];
   typeIcons: TypeIconMap;
   savedTags: string[];
-  /** The type Gmail import fills, when Gmail is connected. */
-  gmailType: string | null;
-  gmailLatest?: LatestGmailImport;
-  loadError?: string;
+  gmail: LibraryGmail;
+  /** The open folder's type key, `STARRED_KEY`, or null for the folders themselves. */
+  open: string | null;
 }) {
   const router = useRouter();
+  const calendar = useCalendar();
   const [query, setQuery] = useState("");
-  const [pickedKey, setPickedKey] = useState<string | null>(null);
-  /** The Add popup: the type it starts on ("" = guess from what's pasted), or edit. */
-  const [composing, setComposing] = useState<{ type: string; resource?: ResourceItem } | null>(null);
+  const [allDays, setAllDays] = useState(false);
+  /** The Add popup (`type` "" = guess from what's pasted), or edit. */
+  const [composing, setComposing] = useState<{ type: string; source?: string; resource?: ResourceItem } | null>(null);
 
-  // The type Gmail fills leads, so new imports are the first thing on the page.
-  const order = useMemo(() => {
-    const types = orderTypes(typeList, resources);
-    if (!gmailType) return types;
-    const lead = types.find((type) => resourceTypeKey(type) === resourceTypeKey(gmailType));
-    return lead ? [lead, ...types.filter((type) => type !== lead)] : types;
-  }, [typeList, resources, gmailType]);
-  const groups = useMemo<TypeGroup[]>(() => order
-    .map((type) => {
-      const items = resources
-        .filter((resource) => resourceTypeKey(resource.type) === resourceTypeKey(type))
-        .sort(compareResourceDates);
-      return { type, items, fresh: items.filter(isNewImport).length };
-    })
-    .filter((group) => group.items.length > 0), [order, resources]);
-  // Search lists the resources themselves, newest first, across every type.
-  const results = useMemo(() => (query.trim()
-    ? resources.filter((resource) => matchesSearch(resource, query)).sort(compareResourceDates)
-    : []), [resources, query]);
-  const picked = groups.find((group) => resourceTypeKey(group.type) === pickedKey) ?? groups[0] ?? null;
+  const sorted = useMemo(() => [...resources].sort(compareResourceDates), [resources]);
+  const folders = useMemo<Folder[]>(() => {
+    const gmailKey = gmail ? resourceTypeKey(gmail.type) : null;
+    const used = orderTypes(typeList, sorted).filter((type) => sorted.some((item) => resourceTypeKey(item.type) === resourceTypeKey(type)) || resourceTypeKey(type) === open);
+    // The folder Gmail fills leads, so new imports are the first thing on the page.
+    used.sort((a, b) => Number(resourceTypeKey(b) === gmailKey) - Number(resourceTypeKey(a) === gmailKey));
+    const tones = folderTones(used);
+    return used.map((type) => {
+      const key = resourceTypeKey(type);
+      return { type, key, label: typeMeta(type).plural, tone: tones.get(key)!, items: sorted.filter((item) => resourceTypeKey(item.type) === key) };
+    });
+  }, [typeList, sorted, gmail, open]);
+  const folderOf = (resource: ResourceItem) => folders.find((folder) => folder.key === resourceTypeKey(resource.type))!;
 
   const knownTags = useMemo(() => {
     const counts = new Map<string, number>();
@@ -89,92 +72,129 @@ export function ResourceLibrary({
     return [...used, ...savedTags.filter((tag) => !counts.has(tag))];
   }, [resources, savedTags]);
 
-  const usedTypes = order.filter((type) => resources.some((resource) => resourceTypeKey(resource.type) === resourceTypeKey(type)));
-  const starred = resources.filter((resource) => resource.favorite).length;
-  const addedToday = resources.filter((resource) => isToday(new Date(resource.createdAt))).length;
-  const fromGmail = (type: string) => gmailType !== null && resourceTypeKey(gmailType) === resourceTypeKey(type);
+  // New = everything from the newest email's day, for a week.
+  const newestEmail = sorted.find((item) => item.source === "gmail" && item.sourceEmailDate)?.sourceEmailDate ?? null;
+  const newDay = newestEmail && calendar.now && calendar.now - Date.parse(newestEmail) < NEW_FOR_MS ? calendar.day(newestEmail) : null;
+  const isNew = (item: ResourceItem) => newDay !== null && item.source === "gmail" && item.sourceEmailDate !== null && calendar.day(item.sourceEmailDate) === newDay;
+
+  const starred = sorted.filter((item) => item.favorite);
+  const searching = query.trim() !== "";
+  const results = searching ? sorted.filter((item) => matchesSearch(item, query)) : [];
+  const openFolder = folders.find((folder) => folder.key === open) ?? null;
+  const dateLabel = (item: ResourceItem) => {
+    const date = resourceDate(item);
+    return date ? `${item.source === "gmail" ? "From email" : "Saved"} ${calendar.short(date)}` : "Date unknown";
+  };
+  const edit = (resource: ResourceItem) => () => setComposing({ type: resource.type, resource });
+
+  function search(next: string) {
+    // A pasted link (not one being typed) goes straight to Add.
+    if (isWebLink(next) && next.length - query.length > 3) { setQuery(""); setComposing({ type: "", source: next.trim() }); return; }
+    setQuery(next);
+  }
 
   return (
     <TypeIconsProvider value={typeIcons}>
-      <div className="tk-focus flex w-full min-w-0 flex-col gap-8">
-        <PageHead
-          title="Resources"
-          meta={format(new Date(), "EEEE d MMM yyyy")}
-          stats={resources.length ? [
-            { value: resources.length, label: resources.length === 1 ? "resource" : "resources" },
-            { value: usedTypes.length, label: usedTypes.length === 1 ? "type" : "types" },
-            { value: starred, label: "starred" },
-            ...(addedToday ? [{ value: addedToday, label: "new today" }] : []),
-          ] : undefined}
-          actions={
-            <>
-              <SearchPill id="resource-search" label="Search resources" value={query} placeholder="Search titles, links, commands and #tags" onChange={setQuery} shortcut className="w-full md:w-96" />
-              <button type="button" onClick={() => setComposing({ type: "" })} className={primaryPill}>
-                <Plus strokeWidth={2} aria-hidden="true" />
-                Add resource
-              </button>
-            </>
-          }
-        />
-
-        <FormError>{loadError}</FormError>
-
-        {resources.length === 0 ? (
-          <button type="button" onClick={() => setComposing({ type: "" })} className="group/new flex cursor-pointer flex-col items-center justify-center gap-3 rounded-[var(--radius-2xl)] border-2 border-dashed border-[var(--c-tk-rule)] px-6 py-14 text-center">
-            <span className="grid size-12 place-items-center rounded-full bg-sidebar text-sidebar-fg transition-colors duration-150 group-hover/new:bg-sidebar-3">
-              <Plus className="size-5" strokeWidth={2} aria-hidden="true" />
-            </span>
-            <span className="text-lg font-semibold text-text">Add your first resource</span>
-            <span className="max-w-md text-base text-text-muted">Links, commands, docs and tools you reach for, grouped by type.</span>
-          </button>
-        ) : query.trim() ? (
-          results.length === 0 ? (
-            <p className="py-12 text-center text-lg text-text-muted">
-              Nothing matches “{query.trim()}”.{" "}
-              <button type="button" onClick={() => setQuery("")} className="cursor-pointer font-semibold text-accent-text hover:underline">Clear search</button>
-            </p>
-          ) : (
-            <section aria-label="Search results" className="flex min-w-0 flex-col gap-3">
-              <p role="status" className="text-sm text-text-muted">{results.length} {results.length === 1 ? "resource matches" : "resources match"} “{query.trim()}”</p>
-              <ul className="rs-rows">
-                {results.map((resource) => <ResourceRow key={resource.id} resource={resource} onEdit={() => setComposing({ type: resource.type, resource })} />)}
-              </ul>
-            </section>
-          )
-        ) : (
-          <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(20rem,1fr)]">
-            <section aria-label="Resource types" className="min-w-0">
-              <div className="hidden grid-cols-[minmax(0,1fr)_4.5rem_6rem_2.75rem] gap-3 border-b border-[var(--c-tk-rule)] px-3 pb-2.5 text-2xs font-semibold tracking-[0.1em] text-text-subtle uppercase md:grid">
-                <span>Type</span><span>Items</span><span>Latest date</span><span className="sr-only">Open</span>
-              </div>
-              <ul className="flex flex-col">
-                {groups.map((group) => (
-                  <TypeRow
-                    key={group.type}
-                    group={group}
-                    href={`/resources/${typeSlug(group.type)}`}
-                    picked={picked?.type === group.type}
-                    onPick={() => setPickedKey(resourceTypeKey(group.type))}
-                  />
-                ))}
-              </ul>
-              <MergeNote groups={groups} />
-            </section>
-            {picked ? (
-              <TypePreview
-                group={picked}
-                href={`/resources/${typeSlug(picked.type)}`}
-                gmail={fromGmail(picked.type) ? gmailLatest ?? null : undefined}
-                onAdd={() => setComposing({ type: picked.type })}
-              />
-            ) : null}
+      <div className="rf">
+        <header className="rf-head">
+          <div>
+            <h1>Resources</h1>
+            <p>{count(resources.length, "resource")} in {count(folders.filter((folder) => folder.items.length).length, "folder")}</p>
           </div>
+          <SearchPill id="resource-search" label="Search resources, or paste a link to add it" value={query} placeholder="Search, or paste a link to add it" onChange={search} shortcut className="rf-search" />
+          <button type="button" onClick={() => setComposing({ type: openFolder?.type ?? "" })} className="rf-btn">
+            <Plus aria-hidden="true" />Add resource
+          </button>
+        </header>
+
+        {searching ? (
+          <section className="rf-body" data-folder="stone" data-alone aria-label="Search results">
+            <div className="rf-title">
+              <h2 role="status">{results.length ? `${count(results.length, "result")} for “${query.trim()}”` : `Nothing matches “${query.trim()}”`}</h2>
+              <button type="button" onClick={() => setQuery("")} className="rf-link">Clear search</button>
+            </div>
+            {results.length ? (
+              <ul className="rf-rows">
+                {results.map((item) => {
+                  const folder = folderOf(item);
+                  return <FolderRow key={item.id} resource={item} folder={folder} onEdit={edit(item)} />;
+                })}
+              </ul>
+            ) : null}
+          </section>
+        ) : open !== null ? (
+          <div>
+            <nav aria-label="Folders" className="rf-tabs">
+              <Link href="/resources" className="rf-all"><ChevronLeft aria-hidden="true" />All folders</Link>
+              {folders.map((folder) => (
+                <Link key={folder.key} href={`/resources/${typeSlug(folder.type)}`} data-folder={folder.tone} aria-current={folder.key === open ? "page" : undefined}>
+                  {folder.label}<span>{folder.items.length}</span>
+                </Link>
+              ))}
+              <Link href={`/resources/${STARRED_KEY}`} data-folder="stone" aria-current={openFolder ? undefined : "page"}>Starred<span>{starred.length}</span></Link>
+            </nav>
+            <section className="rf-body" data-folder={openFolder?.tone ?? "stone"} aria-label={openFolder?.label ?? "Starred"}>
+              <div className="rf-title">
+                <h2>{openFolder?.label ?? "Starred"}</h2>
+                {openFolder && gmail && resourceTypeKey(gmail.type) === openFolder.key ? (
+                  <>
+                    <p>
+                      From your “{gmail.label}” Gmail label, plus anything you add.{" "}
+                      <span suppressHydrationWarning>{gmail.lastSyncAt ? `Checked ${formatDistanceToNow(new Date(gmail.lastSyncAt), { addSuffix: true })}.` : "Not checked yet."}</span>
+                    </p>
+                    {gmail.latest ? <GmailUndoButton messageId={gmail.latest.messageId} added={gmail.latest.added} className="rf-link" /> : null}
+                    <Link href="/profile?section=gmail" className="rf-link">Settings</Link>
+                  </>
+                ) : null}
+              </div>
+              {openFolder && openFolder.items.some((item) => item.source === "gmail") ? (
+                <Days items={openFolder.items} calendar={calendar} all={allDays} onShowAll={() => setAllDays(true)} edit={edit} />
+              ) : (openFolder?.items ?? starred).length ? (
+                <ul className="rf-sheets">
+                  {(openFolder?.items ?? starred).map((item) => <FolderSheet key={item.id} resource={item} date={dateLabel(item)} onEdit={edit(item)} />)}
+                </ul>
+              ) : (
+                <p className="rf-empty">{openFolder ? "Nothing here yet. Paste a link in the box above to add one." : "Nothing starred yet. Use the star on any resource."}</p>
+              )}
+            </section>
+          </div>
+        ) : resources.length ? (
+          <>
+            <div className="rf-folders">
+              {folders.map((folder) => {
+                const fresh = folder.items.filter(isNew).length;
+                const newest = resourceDate(folder.items[0]);
+                return (
+                  <section key={folder.key} className="rf-folder" data-folder={folder.tone} aria-label={folder.label}>
+                    <p className="rf-tab">{count(folder.items.length, "resource")}</p>
+                    <ul>
+                      {folder.items.slice(0, PAPERS).map((item) => (
+                        <li key={item.id}><Paper item={item} href={`/resources/${typeSlug(folder.type)}`} fresh={isNew(item)} /></li>
+                      ))}
+                    </ul>
+                    <Link href={`/resources/${typeSlug(folder.type)}`} className="rf-front">
+                      <h2>{folder.label}</h2>
+                      <span>{fresh && newDay ? `${fresh} new on ${calendar.short(newestEmail!)}` : newest ? `Last saved ${calendar.short(newest)}` : ""}</span>
+                      <TypeIcon type={folder.type} className="rf-mark" strokeWidth={1.6} />
+                    </Link>
+                  </section>
+                );
+              })}
+            </div>
+            <MergeNote groups={folders} />
+          </>
+        ) : (
+          <section className="rf-body" data-folder="green" data-alone>
+            <div className="rf-title"><h2>Start your first folder</h2></div>
+            <p className="rf-empty">Links, commands, docs and tools you reach for, one folder per type. Paste a link in the box above to add one.</p>
+          </section>
         )}
 
         {composing ? (
           <ResourceComposer
             // "" = the link-first form guesses; fall back to Link, then the list's first type.
             initialType={composing.type || typeList.find((type) => resourceTypeKey(type) === resourceTypeKey("Link")) || typeList[0] || "Other"}
+            initialSource={composing.source}
             resource={composing.resource}
             knownTags={knownTags}
             typeOptions={typeList}
@@ -187,93 +207,64 @@ export function ResourceLibrary({
   );
 }
 
-/** One type row. Below xl the name opens the type; from xl (room for the preview) a click previews it on the right. */
-function TypeRow({ group, href, picked, onPick }: { group: TypeGroup; href: string; picked: boolean; onPick: () => void }) {
-  const label = typeMeta(group.type).plural;
-  const latestDate = resourceDate(group.items[0]);
+const count = (value: number, word: string) => `${value} ${word}${value === 1 ? "" : "s"}`;
+
+/** One paper above a folder: a link opens its site; a command or a note opens the folder. */
+function Paper({ item, href, fresh }: { item: ResourceItem; href: string; fresh: boolean }) {
+  const inner = <><b>{item.title}</b>{fresh ? <em>New</em> : null}</>;
+  return item.url ? (
+    <a href={item.url} target="_blank" rel="noreferrer">{inner}<ArrowUpRight aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span></a>
+  ) : <Link href={href}>{inner}</Link>;
+}
+
+/** The folder Gmail fills: one sheet per email day, the date beside it. */
+function Days({ items, calendar, all, onShowAll, edit }: { items: ResourceItem[]; calendar: Calendar; all: boolean; onShowAll: () => void; edit: (item: ResourceItem) => () => void }) {
+  const days = new Map<string, ResourceItem[]>();
+  for (const item of items) {
+    const date = resourceDate(item);
+    const key = date ? calendar.day(date) : "";
+    days.set(key, [...(days.get(key) ?? []), item]);
+  }
+  const shown = [...days].slice(0, all ? undefined : DAYS);
+  const hidden = items.length - shown.reduce((sum, [, list]) => sum + list.length, 0);
   return (
-    <li className={cn("relative grid grid-cols-[minmax(0,1fr)_2.75rem] items-center gap-3 border-b border-[var(--c-tk-rule)] px-3 py-3.5 transition-colors duration-150 md:grid-cols-[minmax(0,1fr)_4.5rem_6rem_2.75rem]", picked ? "xl:rounded-xl xl:bg-primary-subtle" : "hover:bg-surface/60")}>
-      <div className="flex min-w-0 items-center gap-3">
-        <span aria-hidden="true" className={cn("rt-tile size-10", typeTone(group.type))}>
-          <TypeIcon type={group.type} className="size-5" />
-        </span>
-        <div className="min-w-0">
-          <span className="flex min-w-0 items-center gap-2">
-            <Link href={href} className="truncate text-lg font-semibold text-text after:absolute after:inset-0 hover:underline xl:relative xl:z-[5] xl:after:hidden">{label}</Link>
-            {group.fresh ? <span className="rt-fresh">{group.fresh} new</span> : null}
-          </span>
-          <button type="button" onClick={onPick} aria-pressed={picked} className="absolute inset-0 hidden cursor-pointer xl:block" aria-label={`Preview ${label}`} />
-          <p className="truncate text-sm text-text-muted">
-            {group.items.slice(0, 3).map((item) => item.title).join(", ")}
-            <span className="md:hidden"> · {group.items.length}</span>
-          </p>
-        </div>
-      </div>
-      <span className="hidden text-base text-text tabular-nums md:block">{group.items.length}</span>
-      <span className="hidden text-sm text-text-muted md:block">
-        {latestDate ? <ResourceDate date={latestDate} /> : "—"}
-      </span>
-      <ChevronRight className="size-4 justify-self-end text-text-subtle" aria-hidden="true" />
-    </li>
+    <>
+      {shown.map(([key, list]) => {
+        const date = resourceDate(list[0]);
+        return (
+          <section key={key} className="rf-day">
+            <h3>
+              {date ? <><b>{calendar.part(date, { day: "numeric" })}</b><span>{calendar.part(date, { month: "short" })} <i>{calendar.part(date, { weekday: "long" })}</i></span></> : <span>No date</span>}
+            </h3>
+            <ul className="rf-rows">{list.map((item) => <FolderRow key={item.id} resource={item} onEdit={edit(item)} />)}</ul>
+          </section>
+        );
+      })}
+      {hidden > 0 ? <button type="button" onClick={onShowAll} className="rf-btn" data-tone="white">Show {hidden} older</button> : null}
+    </>
   );
 }
 
-/**
- * The picked type (≥ xl): tone band, the Gmail line when Gmail fills it, its
- * newest items — each opens or copies in one tap — then Add and Open.
- */
-function TypePreview({ group, href, gmail, onAdd }: { group: TypeGroup; href: string; /** undefined = Gmail doesn't fill this type. */ gmail: LatestGmailImport | undefined; onAdd: () => void }) {
-  const label = typeMeta(group.type).plural;
-  const count = `${group.items.length} ${group.items.length === 1 ? "item" : "items"}`;
-  const isCode = CODE_TYPES.has(resourceTypeKey(group.type));
-  const latestDate = resourceDate(group.items[0]);
+type Calendar = ReturnType<typeof useCalendar>;
 
-  return (
-    <aside aria-label={`Preview: ${label}`} className="sticky top-[calc(var(--dock-clearance)+1.5rem)] hidden overflow-hidden rounded-[var(--radius-2xl)] border border-border bg-surface shadow-card xl:block">
-      <div className={cn("relative overflow-hidden px-6 py-6", typeTone(group.type))}>
-        <span aria-hidden="true" className="pointer-events-none absolute -right-6 -bottom-8 rotate-[-12deg] opacity-[0.18]">
-          <TypeIcon type={group.type} className="size-36" />
-        </span>
-        <p className="relative text-2xs font-semibold tracking-[0.12em] uppercase opacity-80">Resource type</p>
-        <h2 className="relative mt-1.5 text-3xl leading-tight font-bold tracking-[-0.03em] [overflow-wrap:anywhere]" style={{ fontFamily: "var(--font-heading)" }}>{label}</h2>
-        <p className="relative mt-1.5 text-base opacity-90">{gmail !== undefined ? "Filled from your Gmail import, plus anything you add." : count}</p>
-      </div>
-      {gmail ? (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-surface-2 px-6 py-2.5 text-sm text-text-muted">
-          <Mail className="size-4 text-accent-text" aria-hidden="true" />
-          <span>From Gmail · last email added {gmail.added}</span>
-          <GmailUndoButton messageId={gmail.messageId} added={gmail.added} />
-        </div>
-      ) : null}
-      <ol className="flex max-h-96 flex-col overflow-y-auto py-1">
-        {group.items.slice(0, PREVIEW_ITEMS).map((item, index) => (
-          <li key={item.id} className="rp-item">
-            <span className="font-mono text-sm text-text-subtle tabular-nums">{String(index + 1).padStart(2, "0")}</span>
-            <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-1.5 text-base text-text">
-                {item.url ? (
-                  <a href={item.url} target="_blank" rel="noreferrer" className="truncate font-medium hover:underline">{item.title}<span className="sr-only"> (opens in a new tab)</span></a>
-                ) : <span className="truncate font-medium">{item.title}</span>}
-                {isNewImport(item) ? <span className="rs-new"><Mail className="size-3.5" aria-hidden="true" />New</span> : null}
-              </span>
-              <span className="block truncate font-mono text-xs text-text-muted">{isCode && item.content ? `$ ${item.content}` : item.url ? safeHost(item.url) : ""}</span>
-            </span>
-            <ResourceQuickActions resource={item} />
-          </li>
-        ))}
-      </ol>
-      <div className="flex items-center gap-2 border-t border-border px-6 py-4">
-        <span className="min-w-0 flex-1 text-sm text-text-muted">
-          {count}{latestDate ? <> · <ResourceDate date={latestDate} /></> : null}
-        </span>
-        <button type="button" onClick={onAdd} className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full border border-border-strong bg-surface px-4 text-sm font-semibold text-text transition-colors duration-150 hover:bg-surface-2">
-          <Plus className="size-4" aria-hidden="true" />Add
-        </button>
-        <Link href={href} className={primaryPill}>Open</Link>
-      </div>
-    </aside>
-  );
+/** The server renders UTC dates; once hydrated, use the browser's calendar as Gmail does. `now` is 0 until then. */
+function useCalendar() {
+  const now = useSyncExternalStore(noSubscribe, clientNow, () => 0);
+  return useMemo(() => {
+    const timeZone = now ? undefined : "UTC";
+    const part = (date: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { ...options, timeZone }).format(new Date(date));
+    return {
+      now,
+      part,
+      day: (date: string) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(date)),
+      short: (date: string) => part(date, { day: "numeric", month: "short" }),
+    };
+  }, [now]);
 }
+
+/** Read once per visit: a snapshot has to be stable between renders. */
+let openedAt = 0;
+const clientNow = () => (openedAt ||= Date.now());
 
 const noSubscribe = () => () => {};
 function readMergeHidden() {
@@ -285,7 +276,7 @@ function readMergeHidden() {
  * in use, offer to fold them into Links (with Undo); "Keep separate" hides the
  * note on this browser.
  */
-function MergeNote({ groups }: { groups: TypeGroup[] }) {
+function MergeNote({ groups }: { groups: Folder[] }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [hiddenNow, setHidden] = useState(false);
@@ -318,12 +309,12 @@ function MergeNote({ groups }: { groups: TypeGroup[] }) {
   }
 
   return (
-    <div role="note" className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-primary/25 bg-primary-subtle px-4 py-3">
+    <div role="note" className="rf-note">
       <p className="min-w-56 flex-1 text-sm text-text">
         <b className="font-semibold">{names.join(", ")}</b> hold {items} {items === 1 ? "link" : "links"} between them and look alike. Merge them into <b className="font-semibold">{typeMeta(into).plural}</b> so there&apos;s one place to look?
       </p>
-      <button type="button" disabled={pending} onClick={merge} className={primaryPill}>Merge into {typeMeta(into).plural}</button>
-      <button type="button" onClick={keep} className="inline-flex h-10 cursor-pointer items-center rounded-full border border-border-strong bg-surface px-4 text-sm font-semibold text-text hover:bg-surface-2">Keep separate</button>
+      <button type="button" disabled={pending} onClick={merge} className="rf-btn">Merge into {typeMeta(into).plural}</button>
+      <button type="button" onClick={keep} className="rf-btn" data-tone="white">Keep separate</button>
     </div>
   );
 }

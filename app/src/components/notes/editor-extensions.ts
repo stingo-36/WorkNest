@@ -105,9 +105,7 @@ export type NoteExtensionOptions = {
 };
 
 /**
- * Builds the note schema. `NOTE_EXTENSIONS` below is the canonical instance —
- * anything that renders saved JSON (`generateHTML(json, NOTE_EXTENSIONS)`) must
- * use it so the editor and the read-only viewer agree on the schema.
+ * Builds the note schema. Anything that renders saved JSON must use it too, so the editor and the read-only viewer agree on the schema.
  */
 export function buildNoteExtensions({
   placeholder,
@@ -192,33 +190,3 @@ export function buildNoteExtensions({
       : []),
   ];
 }
-
-/**
- * The shared schema. Use this — and nothing hand-rolled — when turning saved
- * note JSON into rendered HTML, so the editor and the viewer never disagree.
- *
- * Note that `generateHTML` serialises through `DOMSerializer` and therefore
- * needs a real `document`: calling it in a server component throws
- * "window is not defined" (verified against @tiptap/core 3.31). So the
- * read-only viewer has to be a client component, and has two options:
- *
- * ```tsx
- * // 1. after mount, from the shared schema
- * const html = useMemo(
- *   () => (mounted ? generateHTML(json as JSONContent, NOTE_EXTENSIONS) : ""),
- *   [json, mounted],
- * );
- * // render into <div className="note-prose" dangerouslySetInnerHTML={{ __html: html }} />
- *
- * // 2. preferred — a non-editable editor, which also gets the code block's
- * //    language label and copy button, and works with SSR:
- * const editor = useEditor({
- *   extensions: buildNoteExtensions({ codeBlockNodeView }),
- *   content: json as JSONContent,
- *   editable: false,
- *   immediatelyRender: false,
- *   editorProps: { attributes: { class: "note-prose" } },
- * });
- * ```
- */
-export const NOTE_EXTENSIONS: Extensions = buildNoteExtensions();

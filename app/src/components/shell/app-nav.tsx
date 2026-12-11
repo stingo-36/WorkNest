@@ -1,6 +1,6 @@
 "use client";
 
-import { Award, ChevronRight, ChevronsUpDown, FileText, LibraryBig, ListChecks, LogOut, NotebookPen, Plus, ShieldCheck, Sparkles, Star, Ticket, UserRound, Zap } from "lucide-react";
+import { Award, ChevronRight, ChevronsUpDown, FileText, FolderGit2, LayoutDashboard, LibraryBig, ListChecks, LogOut, NotebookPen, Plus, ShieldCheck, Sparkles, Star, Ticket, UserRound, Zap } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -8,7 +8,7 @@ import { logout } from "@/actions/auth";
 import { cn } from "@/components/cn";
 import { openAsk } from "@/components/ask/ask-widget";
 import { InstallAppMenuItem } from "@/components/pwa/install-app";
-import { useQuickLog, type QuickLogOpen } from "@/components/quick-log/quick-log";
+import { useQuickLog } from "@/components/quick-log/quick-log";
 import { Menu, MenuSeparator, menuItemClass } from "@/components/shell/menu";
 import { isActivePath, navFor, type NavItem } from "@/components/shell/nav-items";
 
@@ -33,15 +33,21 @@ const ADMIN_NAV: NavItem = { href: "/admin", label: "Admin", icon: ShieldCheck }
 /**
  * Pages drawn in Graphite and ice (2026-12-10): a dark sidebar and no desktop top
  * bar, so Ask moves into the sidebar. Set from the path, not by the page, so the
- * look changes with the click and covers the loading screen. The day's own pages
- * (`/work-logs/[id]`) keep Ocean.
+ * look changes with the click and covers the loading screen.
  */
-const isGraphite = (pathname: string) => pathname === "/work-logs";
+const isNotes = (pathname: string) => pathname === "/notes" || pathname.startsWith("/notes/");
+const isResources = (pathname: string) => pathname === "/resources" || pathname.startsWith("/resources/");
+const isContributions = (pathname: string) => pathname === "/contributions" || pathname.startsWith("/contributions/");
+const isReports = (pathname: string) => pathname === "/reports";
+/** The page's own tokens in globals.css; Work Logs and Tickets need none. The Dashboard uses the Tracker's. */
+const areaOf = (pathname: string) =>
+  isNotes(pathname) ? "notes" : isResources(pathname) ? "resources" : isContributions(pathname) ? "contributions" : isReports(pathname) ? "reports" : pathname === "/profile" ? "profile" : pathname === "/achievements" ? "achievements" : pathname === "/tracker" || pathname === "/dashboard" ? "tracker" : pathname === "/favourites" ? "favourites" : pathname === "/repositories" ? "repositories" : pathname.startsWith("/work-logs/") ? "log" : undefined;
+const isGraphite = (pathname: string) => pathname === "/work-logs" || pathname === "/tickets" || areaOf(pathname) !== undefined;
 
 /**
  * The authenticated navigation (Ocean shell, 2026-11-01).
  *
- *   < 1024  a slim top header (brand, account menu — which also lists Tickets,
+ *   < 1024  a slim top header (brand, account menu — which also lists Dashboard, Tickets,
  *           Resources, Favourites and the account pages) + a bottom tab bar:
  *           Tracker · Work Logs · Quick log (raised) · Notes · Ask
  *   ≥ 1024  a sticky left sidebar (brand, Quick log, Workspace, You, account)
@@ -55,8 +61,8 @@ export function AppNav({ user }: { user: ShellUser }) {
 
   return (
     <>
-      <aside id="app-dock" aria-label="Sidebar" data-look={graphite ? "graphite" : undefined} className="app-side max-lg:hidden">
-        <Link href="/tracker" className="app-brand px-2">
+      <aside id="app-dock" aria-label="Sidebar" data-look={graphite ? "graphite" : undefined} data-area={areaOf(pathname)} className="app-side max-lg:hidden">
+        <Link href="/dashboard" className="app-brand px-2">
           <span className="app-mark" aria-hidden="true">W</span>
           WorkNest
         </Link>
@@ -79,7 +85,7 @@ export function AppNav({ user }: { user: ShellUser }) {
       </aside>
 
       <header className="app-topbar lg:hidden">
-        <Link href="/tracker" className="app-brand">
+        <Link href="/dashboard" className="app-brand">
           <span className="app-mark" aria-hidden="true">W</span>
           <span className="max-xs:sr-only">WorkNest</span>
         </Link>
@@ -128,23 +134,11 @@ function TabLink({ item, pathname }: { item: NavItem; pathname: string }) {
   );
 }
 
-/**
- * Quick log opens on what fits the page you're on (2026-11-20): the Tracker's
- * Follow-ups tab → Follow-ups, the rest of the Tracker → To-dos, anywhere else →
- * a work log for today. Read at click time, so no search-params hook is needed.
- */
-function quickLogFor(pathname: string): QuickLogOpen | undefined {
-  if (!pathname.startsWith("/tracker")) return undefined;
-  const view = new URLSearchParams(window.location.search).get("view");
-  return { kind: view === "followups" ? "followup" : "todo" };
-}
-
 /** The raised + in the middle of the phone tab bar. */
 function QuickLogTab() {
   const { open } = useQuickLog();
-  const pathname = usePathname();
   return (
-    <button type="button" onClick={() => open(quickLogFor(pathname))} aria-label="Quick log" title="Quick log — paste your notes" className="app-tab app-tab-raise w-full">
+    <button type="button" onClick={() => open()} aria-label="Quick log" title="Quick log — write anything down" className="app-tab app-tab-raise w-full">
       <span className="app-tab-plus"><Plus aria-hidden="true" /></span>
     </button>
   );
@@ -157,6 +151,7 @@ const PAGE_LABELS: Array<[RegExp, string]> = [
   [/^\/notes\/new$/, "New notebook"],
   [/^\/notes\/[^/]+\/edit$/, "Edit notebook"],
   [/^\/notes\/[^/]+$/, "Notebook"],
+  [/^\/contributions\/[^/]+$/, "Contribution"],
 ];
 
 /** The desktop top bar (≥ 1024): where you are on the left, Ask on the right. */
@@ -177,8 +172,6 @@ export function AppDeskBar({ user }: { user: ShellUser }) {
           </>
         ) : null}
       </nav>
-      {/* Pages portal a search here (Tracker, 2026-11-14). Empty elsewhere. */}
-      <div id="app-deskbar-slot" className="flex min-w-0 flex-[0_1_28rem] justify-end empty:hidden" />
       <button type="button" onClick={openAsk} className="app-desk-ask">
         <Sparkles aria-hidden="true" />
         Ask
@@ -210,9 +203,8 @@ function SideGroup({ label, items, pathname }: { label: string; items: NavItem[]
 
 function QuickLogSideButton() {
   const { open } = useQuickLog();
-  const pathname = usePathname();
   return (
-    <button type="button" onClick={() => open(quickLogFor(pathname))} className="app-quicklog" title="Quick log — paste your notes">
+    <button type="button" onClick={() => open()} className="app-quicklog" title="Quick log — write anything down">
       <Zap aria-hidden="true" />
       Quick log
     </button>
@@ -258,6 +250,10 @@ function AccountMenu({ user, side, variant }: { user: ShellUser; side: "top" | "
             Admin dashboard
           </Link>
         ) : null}
+        <Link href="/dashboard" role="menuitem" className={menuItemClass}>
+          <LayoutDashboard aria-hidden="true" />
+          Dashboard
+        </Link>
         <Link href="/profile" role="menuitem" className={menuItemClass}>
           <UserRound aria-hidden="true" />
           Profile &amp; settings
@@ -275,6 +271,10 @@ function AccountMenu({ user, side, variant }: { user: ShellUser; side: "top" | "
         <Link href="/resources" role="menuitem" className={menuItemClass}>
           <LibraryBig aria-hidden="true" />
           Resources
+        </Link>
+        <Link href="/repositories" role="menuitem" className={menuItemClass}>
+          <FolderGit2 aria-hidden="true" />
+          Repositories
         </Link>
         <Link href="/favourites" role="menuitem" className={menuItemClass}>
           <Star aria-hidden="true" />

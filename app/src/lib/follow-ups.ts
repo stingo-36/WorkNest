@@ -1,6 +1,7 @@
 import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
+import { tickChecklist } from "@/lib/checklist";
 import { prisma } from "@/lib/prisma";
 import { EntryKind, FollowUpStatus } from "@/generated/prisma/enums";
 import { withEffectiveDue } from "@/lib/tracker-rules";
@@ -361,6 +362,22 @@ export async function editPersonalTodo(userId: string, followUpId: string, subje
   });
   if (result.count === 0) return null;
   return getFollowUp(userId, followUpId);
+}
+
+/**
+ * Tick or untick one checklist item. Written only over the text it was read from, so two
+ * quick ticks (or a tick during an edit) can't undo each other. Null = not found or moved.
+ */
+export async function tickPersonalTodo(userId: string, followUpId: string, tick: { index: number; line: string; done: boolean }) {
+  const where = { id: followUpId, userId, kind: EntryKind.Task, personal: true };
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const entry = await prisma.followUp.findFirst({ where, select: { subject: true } });
+    const subject = entry && tickChecklist(entry.subject, tick.index, tick.line, tick.done);
+    if (!entry || !subject) return false;
+    const result = await prisma.followUp.updateMany({ where: { ...where, subject: entry.subject }, data: { subject } });
+    if (result.count) return true;
+  }
+  return false;
 }
 
 /**

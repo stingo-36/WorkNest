@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 
+import { aiFailureMessage } from "@/lib/ai-summary";
 import { getCurrentUser } from "@/lib/session";
 import { getUserSettings } from "@/lib/user-settings";
 import { refreshWorkLogAiSchema } from "@/lib/validation";
@@ -18,6 +19,9 @@ const SETTLE_MS = 2500;
  * response, regenerate the AI summary (and an auto title) — but only if the
  * text the AI reads changed since last time (see `saveWorkLogSummaryRow`).
  * A route handler, not a server action: a beacon can't call an action.
+ *
+ * With `wait` (the Work Logs page after a save) it does the same work before
+ * answering, so the page can show the new summary or why there isn't one.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ workLogId: string }> }) {
   const user = await getCurrentUser();
@@ -32,6 +36,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ wor
   }
   const parsed = refreshWorkLogAiSchema.safeParse({ ...(body as object), workLogId });
   if (!parsed.success) return Response.json({ error: "Invalid request" }, { status: 400 });
+
+  if (parsed.data.wait) {
+    const { ticketsEnabled } = await getUserSettings(user.id);
+    const result = await saveWorkLogSummaryRow(user.id, workLogId, ticketsEnabled, { mode: parsed.data.force ? "manual" : "background", tzOffset: parsed.data.tzOffset });
+    if (!result) return Response.json({ error: "Work log not found" }, { status: 404 });
+    if (!result.ok) {
+      return Response.json({ error: result.reason === "empty" ? "Nothing to summarise yet." : aiFailureMessage({ reason: result.reason, model: result.model }) }, { status: 422 });
+    }
+    revalidatePath("/work-logs");
+    revalidatePath(`/work-logs/${workLogId}`);
+    return Response.json({ ok: true });
+  }
 
   after(async () => {
     await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));

@@ -37,6 +37,12 @@ export const Bulb = (p: Props) => (
   </Svg>
 );
 
+export const Clip = (p: Props) => (
+  <Svg strokeWidth={2} viewBox="0 0 48 64" {...p}>
+    <path d="M34 18v28a11 11 0 01-22 0V14a7.5 7.5 0 0115 0v29a3.5 3.5 0 01-7 0V20" />
+  </Svg>
+);
+
 export const Pencil = (p: Props) => (
   <Svg strokeWidth={1.6} viewBox="0 0 64 64" {...p}>
     <path d="M10 54l4-14 34-34 10 10-34 34z" />

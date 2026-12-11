@@ -1,8 +1,7 @@
 "use client";
 
-import { Reorder, useReducedMotion } from "framer-motion";
-import { Loader2, Plus } from "lucide-react";
-import Link from "next/link";
+import { FileText, Loader2, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
 import {
   useActionState,
   useEffect,
@@ -10,23 +9,21 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
 } from "react";
 
 import type { NoteFormState } from "@/actions/notes";
-import { Field } from "@/components/notes/note-field";
-import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
-import { Input } from "@/components/ui/input";
+import { cn } from "@/components/cn";
 import { EMPTY_NOTE_DOC } from "@/components/notes/editor-extensions";
 import { NoteIconPicker } from "@/components/notes/NoteIconPicker";
-import type { PageDraft } from "@/components/notes/PageEditor";
-import { smoothScrollTo } from "@/components/notes/smooth-scroll";
-import {
-  SectionEditor,
-  type SectionDraft,
-} from "@/components/notes/SectionEditor";
+import { PageEditor, pageTitleId, type PageDraft, type SectionDraft } from "@/components/notes/PageEditor";
+import { SectionPanel } from "@/components/notes/SectionPanel";
+import { SectionTabs } from "@/components/notes/SectionTabs";
+import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
+import { toast } from "@/components/ui/toast";
+import { isLightColor, noteAccent, noteCover } from "@/lib/note-colors";
 import type { NoteIconRef } from "@/lib/note-icons";
 import { noteSchema, type NoteDetail, type NoteInput } from "@/lib/notes";
-import { cn } from "@/components/cn";
 
 const initialState: NoteFormState = {};
 
@@ -72,19 +69,31 @@ function fromDefaults(defaults: NoteFormDefaults): SectionDraft[] {
   }));
 }
 
+/** `sections.2.pages.0.title` → [2, 0]; the page is missing for a section's own error. */
+function errorPlace(key: string): { section: number; page?: number } | null {
+  const match = /^sections\.(\d+)(?:\.pages\.(\d+))?/.exec(key);
+  return match ? { section: Number(match[1]), page: match[2] === undefined ? undefined : Number(match[2]) } : null;
+}
+
+/**
+ * Writing a notebook (2026-12-10): the bar in its language's colour holds the icon,
+ * title and description; sections are tabs; one page is open at a time on the white
+ * sheet, with its section's pages beside it. Nothing is stored until Save, which
+ * posts the whole notebook.
+ */
 export function NoteForm({
   action,
   defaults,
   heading,
-  submitLabel,
 }: {
   action: (prev: NoteFormState, formData: FormData) => Promise<NoteFormState>;
   defaults?: NoteFormDefaults;
+  /** The page's name for screen readers; the title field is what you see. */
   heading: string;
-  submitLabel: string;
 }) {
   const [state, formAction, isPending] = useActionState(action, initialState);
   const base = useId();
+  const router = useRouter();
 
   const [title, setTitle] = useState(defaults?.title ?? "");
   const [description, setDescription] = useState(defaults?.description ?? "");
@@ -98,16 +107,20 @@ export function NoteForm({
       ? fromDefaults(defaults)
       : seedSections(base),
   );
-  // A saved note opens with every section and page folded (owner, 2026-11-25):
-  // you pick what to edit from the outline or a header. A new note's single
-  // empty section/page stays open — there is nothing to pick from yet.
-  const [collapsed, setCollapsed] = useState<string[]>(() =>
-    defaults?.sections.length ? defaults.sections.map((section) => section.id) : [],
-  );
-  /** Page ids whose editor is folded away (header still shows). */
-  const [collapsedPages, setCollapsedPages] = useState<string[]>(() =>
-    defaults?.sections.flatMap((section) => section.pages.map((page) => page.id)) ?? [],
-  );
+
+  // What is open. Looked up rather than trusted, so whatever a delete or an undo
+  // does, there is always a section and (when it has one) a page on screen.
+  const [openSection, setOpenSection] = useState<string | null>(null);
+  const [openPage, setOpenPage] = useState<string | null>(null);
+  const sectionIndex = Math.max(0, sections.findIndex((row) => row.id === openSection));
+  const section = sections[sectionIndex];
+  const page = section.pages.find((row) => row.id === openPage) ?? section.pages[0];
+
+  // Pages opened so far keep their editor, hidden, so going back to one finds its
+  // undo history and caret. The rest never mount: a notebook can hold 200 pages.
+  const [opened, setOpened] = useState<string[]>([]);
+  if (page && !opened.includes(page.id)) setOpened([...opened, page.id]);
+
   /**
    * Client validation runs the very same Zod schema as the action, so its
    * error keys already line up with `state.errors`. When it has an opinion it
@@ -149,22 +162,9 @@ export function NoteForm({
 
   const errors = clientErrors ?? state.errors;
   const message = clientErrors
-    ? "Please fix the highlighted fields."
+    ? "Not saved yet. Fix what is marked, then save again."
     : state.message;
-
-  /**
-   * Sections carrying an error, by index. A folded section would hide its own
-   * error message, so being flagged simply overrides the fold — derived here
-   * rather than by writing back into `collapsed`.
-   */
-  const flagged = useMemo(() => {
-    const found = new Set<number>();
-    for (const key of Object.keys(errors ?? {})) {
-      const match = /^sections\.(\d+)\./.exec(key);
-      if (match) found.add(Number(match[1]));
-    }
-    return found;
-  }, [errors]);
+  const places = Object.keys(errors ?? {}).flatMap((key) => errorPlace(key) ?? []);
 
   useEffect(() => {
     if (!dirty || isPending) return;
@@ -173,139 +173,133 @@ export function NoteForm({
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty, isPending]);
 
-  const pageCount = sections.reduce(
-    (total, section) => total + section.pages.length,
-    0,
-  );
-
-  const updateSection = (id: string, next: SectionDraft) =>
-    setSections((rows) => rows.map((row) => (row.id === id ? next : row)));
-
-  const reduceMotion = useReducedMotion() ?? false;
-  /** The sticky save bar — a revealed section/page lands just below it. */
-  const barRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const bookRef = useRef<HTMLDivElement>(null);
 
-  // Where the stuck save bar ends, for the editors' sticky toolbars to sit
-  // under. Its height changes as it wraps, and its `top` per breakpoint.
+  // ⌘S / Ctrl+S saves.
   useEffect(() => {
-    const bar = barRef.current;
-    const form = formRef.current;
-    if (!bar || !form) return;
-    const publish = () => {
-      const top = parseFloat(getComputedStyle(bar).top) || 0;
-      form.style.setProperty("--note-bar-bottom", `${Math.max(0, top + bar.offsetHeight)}px`);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "s" || !(event.metaKey || event.ctrlKey) || event.altKey) return;
+      event.preventDefault();
+      formRef.current?.requestSubmit();
     };
-    publish();
-    const observer = new ResizeObserver(publish);
-    observer.observe(bar);
-    window.addEventListener("resize", publish);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", publish);
-    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  /** Section or page waiting on "Delete?" — removal is never one click. */
-  const [pendingRemoval, setPendingRemoval] = useState<
-    | { kind: "section"; sectionId: string; title: string; pages: number }
-    | { kind: "page"; sectionId: string; pageId: string; title: string }
-    | null
-  >(null);
+  // Once the bar has scrolled away, the panel beside the page offers Save instead.
+  const barRef = useRef<HTMLElement>(null);
+  const [barGone, setBarGone] = useState(false);
+  useEffect(() => {
+    if (!barRef.current) return;
+    const observer = new IntersectionObserver(([entry]) => setBarGone(!entry.isIntersecting));
+    observer.observe(barRef.current);
+    return () => observer.disconnect();
+  }, []);
 
-  const confirmRemoval = () => {
-    if (!pendingRemoval) return;
-    if (pendingRemoval.kind === "section") {
-      setSections((rows) => rows.filter((row) => row.id !== pendingRemoval.sectionId));
-    } else {
-      setSections((rows) =>
-        rows.map((row) =>
-          row.id === pendingRemoval.sectionId
-            ? { ...row, pages: row.pages.filter((page) => page.id !== pendingRemoval.pageId) }
-            : row,
-        ),
-      );
-    }
-    setPendingRemoval(null);
+  const show = (sectionId: string, pageId?: string) => {
+    setOpenSection(sectionId);
+    setOpenPage(pageId ?? null);
+    // Deep in a long page, start the next one from its top.
+    const top = bookRef.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) window.scrollBy({ top });
   };
 
-  /** Scroll a section/page into view once React has rendered (and unfolded) it. */
-  const reveal = (elementId: string) =>
-    window.setTimeout(() => {
-      const target = document.getElementById(elementId);
-      if (!target) return;
-      const offset = (barRef.current?.getBoundingClientRect().bottom ?? 0) + 12;
-      smoothScrollTo(target, { offset, reduceMotion });
-    }, 80);
-
-  const addSection = () => {
-    const section: SectionDraft = {
-      id: newId(),
-      title: "",
-      pages: [emptyPage(newId())],
-    };
-    // Fold the sections already written so the new one has the stage.
-    setCollapsed(sections.map((row) => row.id));
-    setSections((rows) => [...rows, section]);
-    reveal(`note-section-${section.id}`);
-  };
-
-  const addPage = (section: SectionDraft) => {
-    const page = emptyPage(newId());
-    // Fold this section's other pages; keep the section itself open.
-    setCollapsedPages((open) => [...new Set([...open, ...section.pages.map((row) => row.id)])]);
-    setCollapsed((open) => open.filter((id) => id !== section.id));
-    updateSection(section.id, { ...section, pages: [...section.pages, page] });
-    reveal(`note-page-${page.id}`);
-  };
-
-  /** From the outline: open the section (and page) and bring it into view. */
-  const jumpTo = (sectionId: string, pageId?: string) => {
-    setCollapsed((open) => open.filter((id) => id !== sectionId));
-    if (pageId) setCollapsedPages((open) => open.filter((id) => id !== pageId));
-    reveal(pageId ? `note-page-${pageId}` : `note-section-${sectionId}`);
-  };
-
-  const duplicateSection = (index: number) => {
-    setSections((rows) => {
-      const source = rows[index];
-      const copy: SectionDraft = {
-        id: newId(),
-        title: source.title ? `${source.title} copy` : "",
-        pages: source.pages.map((page) => ({ ...page, id: newId() })),
-      };
-      const next = [...rows];
-      next.splice(index + 1, 0, copy);
-      return next;
+  // "Edit" on the reading page names the page that was on screen.
+  useEffect(() => {
+    const [, kind, id] = /^#(page|section)-(.+)$/.exec(window.location.hash) ?? [];
+    if (!id) return;
+    const frame = window.requestAnimationFrame(() => {
+      const home = defaults?.sections.find((row) => (kind === "section" ? row.id === id : row.pages.some((item) => item.id === id)));
+      if (!home) return;
+      setOpenSection(home.id);
+      setOpenPage(kind === "page" ? id : null);
     });
-  };
+    return () => window.cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  /** Lift a page out of one section and drop it at the end of another. */
-  const movePage = (pageId: string, targetSectionId: string) => {
+  const focusSoon = (elementId: string) => window.setTimeout(() => document.getElementById(elementId)?.focus(), 60);
+
+  const updateSection = (id: string, next: Partial<SectionDraft>) =>
+    setSections((rows) => rows.map((row) => (row.id === id ? { ...row, ...next } : row)));
+  const updatePage = (id: string, next: Partial<PageDraft>) =>
+    setSections((rows) => rows.map((row) => (row.pages.some((item) => item.id === id) ? { ...row, pages: row.pages.map((item) => (item.id === id ? { ...item, ...next } : item)) } : row)));
+
+  /** Puts a page at a place, taking it out of wherever it is now. `fallback` brings back a deleted one. */
+  const placePage = (pageId: string, sectionId: string, at: number, fallback?: PageDraft) => {
     setSections((rows) => {
-      const moved = rows
-        .flatMap((section) => section.pages)
-        .find((page) => page.id === pageId);
+      const moved = rows.flatMap((row) => row.pages).find((item) => item.id === pageId) ?? fallback;
       if (!moved) return rows;
-
-      return rows.map((section) => {
-        if (section.id === targetSectionId) {
-          return { ...section, pages: [...section.pages, moved] };
-        }
-        if (!section.pages.some((page) => page.id === pageId)) return section;
-        return {
-          ...section,
-          pages: section.pages.filter((page) => page.id !== pageId),
-        };
+      const target = rows.some((row) => row.id === sectionId) ? sectionId : rows[0].id;
+      return rows.map((row) => {
+        const pages = row.pages.filter((item) => item.id !== pageId);
+        if (row.id === target) pages.splice(at, 0, moved);
+        return pages.length === row.pages.length && row.id !== target ? row : { ...row, pages };
       });
     });
-    setCollapsed((open) => open.filter((id) => id !== targetSectionId));
+    show(sectionId, pageId);
   };
 
-  const sectionOptions = useMemo(
-    () => sections.map((section) => ({ id: section.id, title: section.title })),
-    [sections],
-  );
+  const addSection = () => {
+    const added: SectionDraft = { id: newId(), title: "", pages: [emptyPage(newId())] };
+    setSections((rows) => [...rows, added]);
+    show(added.id);
+    focusSoon("note-section-name");
+  };
+
+  const addPage = () => {
+    const added = emptyPage(newId());
+    updateSection(section.id, { pages: [...section.pages, added] });
+    show(section.id, added.id);
+    focusSoon(pageTitleId(added.id));
+  };
+
+  const duplicatePage = (source: PageDraft) => {
+    const copy = { ...source, id: newId(), title: source.title ? `${source.title} copy` : "" };
+    updateSection(section.id, { pages: section.pages.toSpliced(section.pages.indexOf(source) + 1, 0, copy) });
+    show(section.id, copy.id);
+    toast.success("Page duplicated");
+  };
+
+  const removePage = (gone: PageDraft) => {
+    const at = section.pages.indexOf(gone);
+    const left = section.pages.filter((item) => item !== gone);
+    updateSection(section.id, { pages: left });
+    show(section.id, left[Math.max(0, at - 1)]?.id);
+    toast(`${gone.title.trim() || "Page"} deleted`, {
+      description: "It is gone for good once you save.",
+      action: { label: "Undo", onClick: () => placePage(gone.id, section.id, at, gone) },
+    });
+  };
+
+  const movePage = (moved: PageDraft, target: string) => {
+    const at = section.pages.indexOf(moved);
+    const to = sections.find((row) => row.id === target);
+    if (!to || to === section) return;
+    placePage(moved.id, target, to.pages.length);
+    toast(`Moved to ${to.title.trim() || "Untitled section"}`, { action: { label: "Undo", onClick: () => placePage(moved.id, section.id, at) } });
+  };
+
+  const duplicateSection = () => {
+    const copy: SectionDraft = {
+      id: newId(),
+      title: section.title ? `${section.title} copy` : "",
+      pages: section.pages.map((item) => ({ ...item, id: newId() })),
+    };
+    setSections(sections.toSpliced(sectionIndex + 1, 0, copy));
+    show(copy.id);
+  };
+
+  const moveSection = (by: -1 | 1) => {
+    // Pinned by id first: with nothing picked yet, "open" means the first tab.
+    setOpenSection(section.id);
+    setSections(sections.toSpliced(sectionIndex, 1).toSpliced(sectionIndex + by, 0, section));
+  };
+
+  const [asking, setAsking] = useState<"section" | "leave" | null>(null);
+  const back = defaults?.id ? `/notes/${defaults.id}${page ? `#page-${page.id}` : ""}` : "/notes";
+  const leave = () => router.push(back);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     const parsed = noteSchema.safeParse(payload);
@@ -321,11 +315,36 @@ export function NoteForm({
       found[key] = [...(found[key] ?? []), issue.message];
     }
     setClientErrors(found);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+
+    // Go to the first thing to fix: the notebook's own fields, then section by section.
+    const own = found.title ? "note-title" : found.description ? "note-description" : null;
+    const first = Object.keys(found).map(errorPlace).find(Boolean);
+    if (!own && first) {
+      const home = sections[first.section];
+      const bad = first.page === undefined ? undefined : home.pages[first.page];
+      show(home.id, bad?.id);
+      focusSoon(bad ? pageTitleId(bad.id) : "note-section-name");
+    } else if (own) {
+      focusSoon(own);
+    }
   };
 
+  const accent = noteAccent(icon?.name, defaults?.id ?? "");
+  const saveLabel = isPending ? <><Loader2 aria-hidden="true" className="animate-spin" /> Saving</> : "Save";
+  const status = dirty ? "Not saved yet" : defaults ? "All changes saved" : "";
+
   return (
-    <form ref={formRef} action={formAction} onSubmit={handleSubmit}>
+    <form
+      ref={formRef}
+      action={formAction}
+      onSubmit={handleSubmit}
+      // Enter in a title must not save the whole notebook.
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
+      }}
+      data-note-edit=""
+      className="min-w-0 [--note-bar-bottom:var(--dock-clearance)]"
+    >
       <input type="hidden" name="notes" value={serialised} />
       {defaults?.id ? (
         <>
@@ -333,242 +352,135 @@ export function NoteForm({
           <input type="hidden" name="openedAt" value={defaults.openedAt} />
         </>
       ) : null}
+      <h1 className="sr-only">{heading}</h1>
 
-      <div ref={barRef} className="sticky -top-6 z-30 -mx-4 -mt-6 mb-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border bg-bg/95 px-4 pb-3 pt-6 backdrop-blur-[12px] md:mb-6 md:pb-3.5 md:-top-8 md:-mx-5 md:-mt-8 md:px-5 md:pt-8 lg:-mx-8 lg:px-8">
+      <header ref={barRef} style={noteCover(accent) as CSSProperties} className="nt-cover relative z-30 flex items-center gap-3 rounded-2xl p-3.5 md:gap-4 md:px-5 md:py-4">
+        <div style={{ color: isLightColor(accent) ? `color-mix(in srgb, ${accent} 65%, var(--c-text))` : accent }}>
+          <NoteIconPicker
+            value={icon}
+            onChange={setIcon}
+            label="Notebook icon"
+            align="start"
+            placeholder={<FileText aria-hidden="true" className="size-7" />}
+            triggerClassName="size-11 cursor-pointer rounded-lg border-0 text-inherit hover:bg-primary-subtle hover:text-inherit md:size-14 md:rounded-xl"
+            iconClassName="size-7 text-inherit"
+          />
+        </div>
         <div className="min-w-0 flex-1">
-          {/* The page title above already says "Edit note" — the bar names the note. */}
-          <p className="truncate text-md font-semibold tracking-[-0.03em] text-text">
-            {title.trim() || `Untitled · ${heading}`}
-          </p>
-          <p className="text-xs text-text-muted md:text-sm">
-            {sections.length} section{sections.length === 1 ? "" : "s"} ·{" "}
-            {pageCount} page{pageCount === 1 ? "" : "s"}
-            <span aria-live="polite" className="text-text-subtle">
-              {" · "}
-              {dirty ? "Unsaved changes" : "All changes saved"}
-            </span>
-          </p>
+          <label htmlFor="note-title" className="sr-only">Notebook title</label>
+          <input id="note-title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Notebook title" autoComplete="off" aria-invalid={errors?.title ? true : undefined} aria-describedby={errors?.title ? "note-title-error" : undefined} className="nt-field nt-title min-h-11 font-bold tracking-[-0.015em] md:min-h-9" />
+          {errors?.title ? <p id="note-title-error" role="alert" className="px-2 text-sm font-semibold">{errors.title[0]}</p> : null}
+          <label htmlFor="note-description" className="sr-only">Description</label>
+          <input id="note-description" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Add a description" autoComplete="off" aria-invalid={errors?.description ? true : undefined} aria-describedby={errors?.description ? "note-description-error" : undefined} className="nt-field min-h-11 md:min-h-7" />
+          {errors?.description ? <p id="note-description-error" role="alert" className="px-2 text-sm font-semibold">{errors.description[0]}</p> : null}
         </div>
-
-        <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
-          <Link
-            href={
-              defaults?.id ? `/notes/${defaults.id}` : "/notes"
-            }
-            className="inline-flex h-[44px] items-center justify-center rounded-full px-3 text-sm font-medium text-text-muted transition-colors hover:text-text md:h-[40px] md:px-4"
-          >
-            Cancel
-          </Link>
-          <button
-            type="submit"
-            disabled={isPending}
-            className="inline-flex h-[44px] items-center justify-center gap-2 rounded-full bg-sidebar px-4 text-sm font-medium text-sidebar-fg transition-colors hover:bg-sidebar-2 disabled:pointer-events-none disabled:opacity-70 md:h-[40px] md:px-5 md:text-base"
-          >
-            {isPending ? (
-              <>
-                <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-                Saving
-              </>
-            ) : (
-              submitLabel
-            )}
-          </button>
+        <div className="hidden shrink-0 items-center gap-2 md:flex">
+          <span role="status" className="mr-2 hidden text-sm lg:block">{status}</span>
+          <button type="button" onClick={() => (dirty ? setAsking("leave") : leave())} className="nt-btn" data-tone="tint">Cancel</button>
+          <button type="submit" disabled={isPending} className="nt-btn" data-tone="white">{saveLabel}</button>
         </div>
-      </div>
+      </header>
 
       {message ? (
-        <p
-          role="alert"
-          className="mb-6 rounded-[10px] bg-danger-subtle px-4 py-3 text-sm text-danger"
-        >
-          {message}
-        </p>
+        <p role="alert" className="mt-4 rounded-lg bg-danger-subtle px-4 py-3 text-base text-danger">{message}</p>
       ) : null}
 
-      {/*
-        One flowing document: the note's own details, a rule, then the sections.
-        Deliberately not a stack of cards — the hierarchy is carried by
-        headings, indentation and hairlines.
-      */}
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-start">
-      <div className="w-full min-w-0">
-        <section aria-labelledby="note-details-heading" className="wl-card min-w-0 p-5 md:p-6">
-          <h2 id="note-details-heading" className="mb-4 text-lg font-semibold tracking-[-0.015em] text-text">Details</h2>
-          {/* Title, description and icon on one row, all the same height. */}
-          <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] md:items-end md:gap-4">
-            <Field label="Title" htmlFor="note-title" errors={errors?.title}>
-              <Input
-                id="note-title"
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                placeholder="Java Fundamentals"
-              />
-            </Field>
+      <SectionTabs
+        sections={sections.map((row, at) => ({ id: row.id, title: row.title, pages: row.pages.length, flagged: places.some((place) => place.section === at) }))}
+        currentId={section.id}
+        onPick={(id) => show(id)}
+        onAdd={addSection}
+      />
 
-            <Field
-              label="Description"
-              htmlFor="note-description"
-              optional
-              errors={errors?.description}
-            >
-              <Input
-                id="note-description"
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-              />
-            </Field>
-
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium text-text">Icon</span>
-              <NoteIconPicker value={icon} onChange={setIcon} label="Note icon" />
+      <div ref={bookRef} className="nt-book scroll-mt-4">
+        <section aria-label="Page editor" className="min-w-0 max-md:order-last">
+          {opened.map((id) => {
+            const home = sections.findIndex((row) => row.pages.some((item) => item.id === id));
+            if (home < 0) return null;
+            const at = sections[home].pages.findIndex((item) => item.id === id);
+            const draft = sections[home].pages[at];
+            return (
+              <div key={id} hidden={id !== page?.id}>
+                <PageEditor
+                  page={draft}
+                  sectionId={sections[home].id}
+                  sections={sections}
+                  removable={sections[home].pages.length > 1}
+                  titleErrors={errors?.[`sections.${home}.pages.${at}.title`]}
+                  contentErrors={errors?.[`sections.${home}.pages.${at}.content`]}
+                  onChange={(next) => updatePage(id, next)}
+                  onDuplicate={() => duplicatePage(draft)}
+                  onRemove={() => removePage(draft)}
+                  onMoveToSection={(target) => movePage(draft, target)}
+                />
+              </div>
+            );
+          })}
+          {page ? null : (
+            <div className="nt-sheet">
+              <p className="mb-4 text-base text-text-muted">No pages in this section yet.</p>
+              <button type="button" onClick={addPage} className="nt-btn"><Plus aria-hidden="true" /> Add page</button>
             </div>
-          </div>
+          )}
         </section>
 
-        <div className="mt-8 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h2 className="flex items-baseline gap-2 text-lg font-semibold tracking-[-0.015em] text-text">
-            Sections
-            <span className="text-sm font-medium text-text-subtle tabular-nums">{sections.length}</span>
-          </h2>
-          <p className="text-xs text-text-muted md:text-sm">
-            Drag a section or page by its handle to reorder it.
-          </p>
-        </div>
-
-        <div className="mt-4 min-w-0">
-          <Reorder.Group
-            as="div"
-            axis="y"
-            values={sections}
-            onReorder={setSections}
-            className="min-w-0"
-          >
-            {sections.map((section, index) => (
-              <SectionEditor
-                key={section.id}
-                section={section}
-                index={index}
-                removable={sections.length > 1}
-                sections={sectionOptions}
-                collapsed={
-                  collapsed.includes(section.id) && !flagged.has(index)
-                }
-                errors={errors}
-                onToggleCollapse={() =>
-                  setCollapsed((open) =>
-                    open.includes(section.id)
-                      ? open.filter((id) => id !== section.id)
-                      : [...open, section.id],
-                  )
-                }
-                onChange={(next) => updateSection(section.id, next)}
-                onDuplicate={() => duplicateSection(index)}
-                onRemove={() =>
-                  setPendingRemoval({
-                    kind: "section",
-                    sectionId: section.id,
-                    title: section.title.trim() || `Section ${index + 1}`,
-                    pages: section.pages.length,
-                  })
-                }
-                onRemovePage={(page, pageIndex) =>
-                  setPendingRemoval({
-                    kind: "page",
-                    sectionId: section.id,
-                    pageId: page.id,
-                    title: page.title.trim() || `Page ${pageIndex + 1}`,
-                  })
-                }
-                onAddPage={() => addPage(section)}
-                onMovePage={movePage}
-                collapsedPages={collapsedPages}
-                onTogglePage={(pageId) =>
-                  setCollapsedPages((open) =>
-                    open.includes(pageId) ? open.filter((id) => id !== pageId) : [...open, pageId],
-                  )
-                }
-              />
-            ))}
-          </Reorder.Group>
-        </div>
-
-        <button
-          type="button"
-          onClick={addSection}
-          className={cn(
-            // Tinted, not blank white (owner, 2026-10-15): reads as an action, fills on hover.
-            "mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary/40 bg-primary-subtle px-4 py-3",
-            "text-sm font-semibold text-accent-text transition-colors",
-            "hover:border-primary hover:bg-primary hover:text-primary-fg",
-            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-          )}
-        >
-          <Plus aria-hidden="true" className="size-[15px]" />
-          Add section
-        </button>
+        <aside aria-label="Pages in this section" className="nt-rail">
+          <div>
+            <SectionPanel
+              section={section}
+              index={sectionIndex}
+              total={sections.length}
+              currentPageId={page?.id}
+              titleErrors={errors?.[`sections.${sectionIndex}.title`]}
+              flaggedPages={new Set(places.filter((place) => place.section === sectionIndex && place.page !== undefined).map((place) => place.page as number))}
+              onRename={(name) => updateSection(section.id, { title: name })}
+              onMove={moveSection}
+              onDuplicate={duplicateSection}
+              onRemove={() => setAsking("section")}
+              onPick={(id) => show(section.id, id)}
+              onReorder={(pages) => {
+                setOpenPage(page?.id ?? null);
+                updateSection(section.id, { pages });
+              }}
+              onAddPage={addPage}
+            />
+            <button type="submit" disabled={isPending} className={cn("nt-btn mt-3 w-full max-md:hidden", !(barGone && dirty) && "hidden")}>{saveLabel}</button>
+          </div>
+        </aside>
       </div>
 
-      <NoteOutline sections={sections} collapsed={collapsed} onJump={jumpTo} />
+      {/* Phones: Save stays under the thumb, where the tab bar usually is. */}
+      <div className="sticky bottom-0 z-30 -mx-4 mt-4 flex items-center gap-2 bg-[var(--c-sidebar)] px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] text-sidebar-fg md:hidden">
+        <span className="mr-auto text-sm text-sidebar-muted">{status}</span>
+        <button type="button" onClick={() => (dirty ? setAsking("leave") : leave())} className="nt-btn" data-tone="bar">Cancel</button>
+        <button type="submit" disabled={isPending} className="nt-btn">{saveLabel}</button>
       </div>
 
       <ConfirmationDialog
-        open={pendingRemoval !== null}
-        title={pendingRemoval ? `Delete “${pendingRemoval.title}”?` : "Delete?"}
-        description={
-          pendingRemoval?.kind === "section"
-            ? `This removes the section and its ${pendingRemoval.pages} page${pendingRemoval.pages === 1 ? "" : "s"} from the note when you save.`
-            : "This removes the page from the note when you save."
-        }
+        open={asking === "section"}
+        title={`Delete “${section.title.trim() || "Untitled section"}”?`}
+        description={`This removes the section and its ${section.pages.length} ${section.pages.length === 1 ? "page" : "pages"} from the notebook when you save.`}
         confirmLabel="Delete"
         destructive
-        onCancel={() => setPendingRemoval(null)}
-        onConfirm={confirmRemoval}
+        onCancel={() => setAsking(null)}
+        onConfirm={() => {
+          setAsking(null);
+          const left = sections.filter((row) => row !== section);
+          setSections(left);
+          show(left[Math.max(0, sectionIndex - 1)].id);
+        }}
+      />
+      <ConfirmationDialog
+        open={asking === "leave"}
+        title="Leave without saving?"
+        description="What you changed since opening this notebook will be lost."
+        confirmLabel="Leave"
+        cancelLabel="Keep editing"
+        destructive
+        onCancel={() => setAsking(null)}
+        onConfirm={leave}
       />
     </form>
-  );
-}
-
-/**
- * "At a glance": every section and its pages, sticky beside the editor.
- * Clicking opens that section/page and scrolls to it.
- */
-function NoteOutline({ sections, collapsed, onJump }: { sections: SectionDraft[]; collapsed: string[]; onJump: (sectionId: string, pageId?: string) => void }) {
-  return (
-    // Capped to the viewport and scrolled on its own: a long notebook's outline
-    // is taller than the screen, and a sticky box can't be scrolled past.
-    <aside aria-label="At a glance" className="wl-card hidden border-border-strong lg:sticky lg:top-44 lg:flex lg:max-h-[calc(100dvh-12rem)] lg:flex-col">
-      <p className="px-4 pt-4 pb-3 text-xs font-semibold uppercase tracking-[0.1em] text-text-subtle">At a glance</p>
-      <ol className="wl-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4">
-        {sections.map((section, index) => (
-          <li key={section.id}>
-            <button
-              type="button"
-              onClick={() => onJump(section.id)}
-              className="flex w-full cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-surface-2"
-            >
-              <span className="grid size-5 shrink-0 place-items-center rounded bg-sidebar text-2xs font-bold text-sidebar-fg">{index + 1}</span>
-              <span className={cn("min-w-0 flex-1 truncate text-sm font-semibold", section.title.trim() ? "text-text" : "text-text-subtle")}>
-                {section.title.trim() || "Untitled section"}
-              </span>
-              {collapsed.includes(section.id) ? <span className="text-2xs text-text-subtle">folded</span> : null}
-            </button>
-            <ol className="ml-4 mt-1 flex flex-col border-l border-border pl-2">
-              {section.pages.map((page) => (
-                <li key={page.id}>
-                  <button
-                    type="button"
-                    onClick={() => onJump(section.id, page.id)}
-                    className={cn("flex w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-sm transition-colors hover:bg-surface-2", page.title.trim() ? "text-text-muted hover:text-text" : "text-text-subtle")}
-                  >
-                    <span className="truncate">{page.title.trim() || "Untitled page"}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </li>
-        ))}
-      </ol>
-    </aside>
   );
 }
 

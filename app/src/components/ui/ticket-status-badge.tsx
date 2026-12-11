@@ -45,16 +45,6 @@ const BADGE_CLASS: Record<WorkflowStatus, string> = {
   Done: "bg-status-completed-bg text-status-completed-fg ring-1 ring-inset ring-status-completed/50",
 };
 
-/** The bare accent token — dots, a card's 3px left rule, timeline markers. */
-export const TICKET_STATUS_DOT: Record<WorkflowStatus, string> = {
-  InProgress: "bg-status-progress",
-  Blocked: "bg-danger",
-  SentToQA: "bg-status-testing",
-  ReadyForProduction: "bg-status-waiting",
-  Released: "bg-status-closed",
-  Done: "bg-status-completed",
-};
-
 export function TicketStatusBadge({
   status,
   className,
@@ -73,4 +63,3 @@ export function TicketStatusBadge({
     </span>
   );
 }
-

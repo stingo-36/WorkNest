@@ -1,114 +1,97 @@
 /*
- * Login / register — Ocean (2026-11-01; replaced the "Next Level" character
- * panels). Same palette, fonts and sky→aqua page as the workspace. Login is a
- * centred form over soft waves; register is a two-step form beside "What you
- * get". The forms are Tailwind + `--c-*` tokens, re-pointed here.
+ * Login / register: Graphite and ice (2026-12-10), the workspace's colours with the
+ * homepage's fonts. The forms are Tailwind + `--c-*` tokens, re-pointed here. From 1024px a
+ * coloured block with the owner's character sits beside the form.
  */
 .auth-shell {
   color-scheme: light;
-  --a-amber: #f59e0b;
-  --c-ocean-sky: #0ea5e9;
-  --c-ocean-aqua: #14b8a6;
-  --c-bg: #f4f9ff;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-dm-serif), Georgia, "Times New Roman", serif;
+  --c-bg: #f6f8fa;
   --c-surface: #ffffff;
-  --c-surface-2: #eef5fb;
-  --c-text: #0f172a;
-  --c-text-muted: #475569;
-  --c-text-subtle: #556274;
-  --c-border: #cfe0ee;
-  --c-border-strong: #6b7f96;
-  --c-primary: #0369a1;
-  --c-primary-strong: #0369a1;
-  --c-primary-hover: #075985;
-  --c-primary-active: #0c4a6e;
+  --c-surface-2: #e2e9f0;
+  --c-surface-3: #c9d3dd;
+  --c-text: #20262e;
+  --c-text-muted: #545e6b;
+  --c-text-subtle: #545e6b;
+  --c-border: #c9d3dd;
+  --c-border-strong: #7c8794;
+  --c-primary: #1b63d6;
+  --c-primary-strong: #174fa8;
+  --c-primary-hover: #174fa8;
+  --c-primary-active: #174fa8;
   --c-primary-fg: #ffffff;
-  --c-primary-subtle: #e0f2fe;
-  --c-accent-text: #075985;
-  --c-ring: #0369a1;
-  --c-ring-offset: #f4f9ff;
-  position: relative;
-  display: flex;
+  --c-primary-subtle: #dce9fd;
+  --c-accent-text: #174fa8;
+  --c-ring: #1b63d6;
+  --c-ring-offset: #f6f8fa;
+  --a-dark: #252b33;
+  --a-dark-hover: #39424d;
+  display: grid;
   min-height: 100dvh;
-  flex-direction: column;
-  overflow: hidden;
-  background:
-    radial-gradient(52rem 34rem at 12% -6%, rgba(14, 165, 233, 0.18), transparent 62%),
-    radial-gradient(46rem 32rem at 100% 0%, rgba(20, 184, 166, 0.16), transparent 60%),
-    linear-gradient(180deg, #f4f9ff 0%, #eaf6ff 100%);
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--c-bg);
   color: var(--c-text);
-  font-family: var(--font-ui), "Inter", system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
-.auth-shell ::selection { background: #bae6fd; color: var(--c-text); }
+.auth-shell ::selection { background: #b9d3fb; color: var(--c-text); }
 .auth-shell :focus-visible { outline: 2px solid var(--c-ring); outline-offset: 3px; }
 
 /* ------------------------------------------------------------- frame */
-.auth-waves { position: absolute; inset: auto 0 0; width: 100%; height: 18rem; pointer-events: none; }
-.auth-waves path:first-child { fill: rgba(14, 165, 233, 0.18); }
-.auth-waves path:last-child { fill: rgba(20, 184, 166, 0.18); }
-.auth-header { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 20px clamp(16px, 4vw, 40px); }
-.auth-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--c-text); font-family: var(--font-display), sans-serif; font-size: 1.125rem; font-weight: 700; letter-spacing: -0.03em; text-decoration: none; }
-.auth-mark { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 11px; background: linear-gradient(135deg, var(--c-ocean-sky), var(--c-ocean-aqua)); color: #ffffff; font-weight: 800; box-shadow: 0 6px 14px -6px rgba(14, 165, 233, 0.8); }
-.auth-other { margin: 0; color: var(--c-text-muted); font-size: 0.875rem; }
-.auth-other a { color: var(--c-accent-text); font-weight: 600; text-underline-offset: 3px; }
-.auth-other a:hover { text-decoration: underline; }
-.auth-layout { position: relative; z-index: 1; display: flex; flex: 1; justify-content: center; padding: 24px 16px 64px; }
-.auth-form { width: min(100%, 400px); margin: auto 0; animation: auth-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.auth-side { display: flex; min-width: 0; flex-direction: column; }
+.auth-header { padding: 1rem clamp(1rem, 3vw, 2.5rem); }
+.auth-brand { display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.625rem; font-family: var(--font-heading); font-size: 1.5rem; font-weight: 400; }
+.auth-mark { display: grid; width: 2.25rem; height: 2.25rem; place-items: center; border-radius: 0.75rem; background: var(--c-primary); color: #ffffff; font-size: 1.25rem; }
+.auth-layout { display: flex; flex: 1; justify-content: center; padding: 1.5rem 1rem 4rem; }
+.auth-form { width: min(100%, 26rem); margin: auto 0; }
+.auth-block { display: none; }
+@media (min-width: 64rem) {
+  .auth-shell { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .auth-block { position: sticky; top: 1rem; display: flex; height: calc(100dvh - 2rem); min-height: 32rem; flex-direction: column; margin: 1rem 1rem 1rem 0; padding: clamp(1.5rem, 3vw, 3rem) clamp(1.5rem, 3vw, 3rem) 0; overflow: hidden; border-radius: 2rem; background: #f9bcd3; color: #6b1a3d; }
+  .auth-shell-register .auth-block { background: #b9d3fb; color: #153a75; }
+}
+.auth-block-title { max-width: 9em; margin: 0; font-family: var(--font-heading); font-size: clamp(2.5rem, min(4.6vw, 9vh), 4.75rem); font-weight: 400; letter-spacing: -0.015em; line-height: 1.05; }
+.auth-perks { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1.5rem 0 0; padding: 0; list-style: none; }
+.auth-perks li { padding: 0.5rem 0.875rem; border-radius: 999px; background: #ffffff; font-size: 0.9375rem; font-weight: 600; }
+.auth-note { margin: 1rem 0 0; font-size: 0.9375rem; }
+.auth-block img { width: 100%; min-height: 0; flex: 1; margin-top: 1.5rem; object-fit: contain; object-position: center bottom; }
+.auth-shell-login .auth-block img { margin-bottom: 1.5rem; }
 
 /* ------------------------------------------------------------- form skin */
-.auth-form h1 { color: var(--c-text); font-family: var(--font-display), sans-serif; font-weight: 700; letter-spacing: -0.05em; line-height: 1; }
-.auth-shell-login .auth-form h1 { font-size: clamp(2.5rem, 5vw, 4rem); text-align: center; }
-.auth-shell-login .auth-form form > div:first-child { align-items: center; text-align: center; }
-.auth-form form > div:first-child p { color: var(--c-text-muted); font-size: 1.0625rem; line-height: 1.5; }
-.auth-form label { font-size: 0.875rem; }
-.auth-form input { min-height: 54px; border-radius: 16px; background: #ffffff; }
-.auth-form button[type="submit"] { min-height: 54px; border-radius: 16px; background: linear-gradient(135deg, #0369a1, #0e7490); color: #ffffff; font-size: 1rem; font-weight: 600; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12), 0 8px 18px -10px rgba(3, 105, 161, 0.7); }
-.auth-form button[type="submit"]:hover:not(:disabled) { filter: brightness(1.08); }
-.auth-form a { color: var(--c-accent-text); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
-.auth-form a:hover { text-decoration: underline; }
+.auth-form h1 { font-family: var(--font-heading); font-size: clamp(2.75rem, 5vw, 4rem); font-weight: 400; letter-spacing: -0.015em; line-height: 1.05; }
+.auth-form form > div:first-child p { font-size: 1.0625rem; line-height: 1.5; }
+.auth-form form > .gap-2:not(:first-child) { gap: 1rem; }
+.auth-form label { font-size: 0.9375rem; }
+.auth-form input { min-height: 3.5rem; border-radius: 1rem; background: var(--c-surface); }
+.auth-form button[type="submit"] { min-height: 3.5rem; border-radius: 1rem; background: var(--a-dark); color: #ffffff; font-size: 1.0625rem; font-weight: 600; box-shadow: none; }
+.auth-form button[type="submit"]:hover:not(:disabled) { background: var(--a-dark-hover); }
+.auth-form a { color: var(--c-accent-text); text-underline-offset: 4px; }
 /* Error slots under each field reserve height only when there's something in them */
 .auth-form .min-h-5:empty { display: none; }
-.auth-ocean { background: linear-gradient(90deg, #0284c7, #0d9488); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
-/* ------------------------------------------------------------- register */
-/* One centred form column (stepper on top), "What you get" beside it from 1024px;
-   both centred in the space under the header (layout fix, 2026-11-01). */
-.auth-shell-register .auth-layout { display: grid; width: 100%; max-width: 64rem; margin: 0 auto; padding: 24px clamp(16px, 4vw, 40px) 56px; grid-template-columns: minmax(0, 1fr); gap: 40px; align-content: center; justify-items: center; }
-.auth-shell-register .auth-form { width: min(100%, 460px); margin: 0; }
-.auth-shell-register .auth-form h1 { font-size: clamp(2.25rem, 4vw, 3rem); }
-.auth-reg { display: flex; flex-direction: column; gap: 28px; }
-.auth-steps { display: flex; align-items: center; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.auth-step { display: flex; flex: none; align-items: center; gap: 10px; color: var(--c-text-muted); font-size: 0.875rem; }
-.auth-step b { color: var(--c-text); font-size: 0.9375rem; font-weight: 600; }
-.auth-step-num { display: grid; width: 32px; height: 32px; flex: none; place-items: center; border: 2px solid #cbd5e1; border-radius: 999px; background: #ffffff; color: var(--c-text-muted); font-weight: 700; transition: background-color 300ms ease, border-color 300ms ease, color 300ms ease; }
-.auth-step[data-state="done"] .auth-step-num { border-color: transparent; background: #ccfbf1; color: #115e59; }
-.auth-step[aria-current="step"] .auth-step-num { border-color: transparent; background: linear-gradient(135deg, #0369a1, #0e7490); color: #ffffff; box-shadow: 0 6px 14px -8px rgba(3, 105, 161, 0.8); }
-.auth-step-line { position: relative; height: 3px; flex: 1; min-width: 32px; overflow: hidden; border-radius: 999px; background: var(--c-border); }
-.auth-step-line span { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--c-ocean-sky), var(--c-ocean-aqua)); transition: width 450ms cubic-bezier(0.16, 1, 0.3, 1); }
-.auth-eyebrow { margin: 0; color: var(--c-text-muted); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; }
-.auth-perks { display: none; }
-.auth-perks ul { margin: 14px 0; padding: 0; list-style: none; border-top: 1px solid var(--c-border); }
-.auth-perks li { display: flex; align-items: center; gap: 12px; padding: 13px 4px; border-bottom: 1px solid var(--c-border); font-size: 0.9375rem; }
-.auth-dot { width: 8px; height: 8px; flex: none; border-radius: 999px; }
-.auth-note { margin: 0; color: var(--c-text-muted); font-size: 0.8125rem; }
-@media (min-width: 64rem) {
-  .auth-shell-register .auth-layout { grid-template-columns: minmax(0, 460px) minmax(0, 17rem); justify-content: center; align-items: center; gap: 80px; }
-  .auth-perks { display: block; padding: 24px; border: 1px solid #ffffff; border-radius: 20px; background: rgba(255, 255, 255, 0.55); }
-}
+/* ------------------------------------------------------------- register steps */
+.auth-reg { display: flex; flex-direction: column; gap: 1.75rem; }
+.auth-steps { display: flex; align-items: center; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+.auth-step { display: flex; flex: none; align-items: center; gap: 0.625rem; color: var(--c-text-muted); font-size: 0.9375rem; }
+.auth-step b { font-weight: 600; }
+.auth-step[aria-current="step"] b { color: var(--c-text); }
+.auth-step-num { display: grid; width: 2rem; height: 2rem; flex: none; place-items: center; border-radius: 0.75rem; background: var(--c-surface-2); font-weight: 700; transition: background-color 300ms, color 300ms; }
+.auth-step[data-state="done"] .auth-step-num { background: #a3e0bf; color: #0f4630; }
+.auth-step[aria-current="step"] .auth-step-num { background: var(--c-primary); color: #ffffff; }
+.auth-step-line { position: relative; height: 0.25rem; min-width: 2rem; flex: 1; overflow: hidden; border-radius: 999px; background: var(--c-surface-2); }
+.auth-step-line span { position: absolute; inset: 0; background: var(--c-primary); transform-origin: left; transition: transform 450ms cubic-bezier(0.16, 1, 0.3, 1); }
 
-/* ------------------------------------------------------------- motion (used by the forms) */
-@keyframes auth-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-@keyframes auth-error-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
-.auth-rise { opacity: 1; }
-.auth-reveal { animation: auth-error-in 200ms ease-out both; }
-.auth-cta { transition: filter 180ms ease, box-shadow 180ms ease, transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1); }
-.auth-cta:hover:not(:disabled) { transform: translateY(-2px); }
-.auth-cta:active:not(:disabled) { transform: translateY(0) scale(0.98); }
-
-@media (max-width: 47.99rem) {
-  .auth-shell-login .auth-form h1 { font-size: 2.5rem; }
-  .auth-waves { height: 10rem; }
+/* ------------------------------------------------------------- motion */
+@keyframes auth-in { from { opacity: 0; transform: translateY(1rem); } to { opacity: 1; transform: none; } }
+@keyframes auth-error-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes auth-nod { 0%, 100% { transform: none; } 50% { transform: translateY(1.5%) rotate(-0.8deg); } }
+.auth-cta { transition: background-color 180ms, transform 180ms; }
+.auth-cta:active:not(:disabled) { transform: scale(0.98); }
+@media (prefers-reduced-motion: no-preference) {
+  .auth-form { animation: auth-in 700ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .auth-reveal { animation: auth-error-in 200ms ease-out both; }
+  .auth-block img { transform-origin: bottom; animation: auth-nod 6s ease-in-out infinite; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .auth-shell *, .auth-shell *::before, .auth-shell *::after { animation: none !important; transition-duration: 0.01ms !important; }
-  .auth-cta:hover:not(:disabled) { transform: none; }
+  .auth-shell *, .auth-shell *::before, .auth-shell *::after { transition-duration: 0.01ms !important; }
 }

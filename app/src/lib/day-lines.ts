@@ -11,6 +11,8 @@ import type { WorkflowStatus } from "@/lib/workflow-status";
  *
  *   ASU-1234 fixed the export     a ticket (a key you already have, or a new one)
  *   Daily standup: no blockers    a meeting
+ *   T-26057 fixed the export      a ticket for sure, known or new
+ *   M-Design chat: agreed colours a meeting for sure, whatever it's called
  *   https://example.com/pr/12     a link
  *   Holiday / Leave               the day's type
  *   anything else                 other work
@@ -82,6 +84,9 @@ function readLine(line: string, ctx: LineContext, byKey: Map<string, KnownTicket
   const other = /^other:\s*(.*)$/i.exec(line);
   if (other) return { kind: "other", text: other[1] };
 
+  const marked = readMarked(line, ctx, byKey);
+  if (marked) return marked;
+
   // Meetings before tickets: "ASU Sync-up: agreed ASU-1234" is the meeting.
   const known = ctx.meetings.find((name) => {
     if (line.slice(0, name.length).toLowerCase() !== name.toLowerCase()) return false;
@@ -111,6 +116,36 @@ function readLine(line: string, ctx: LineContext, byKey: Map<string, KnownTicket
     }
   }
   return { kind: "other", text: line };
+}
+
+/**
+ * "T-…" and "M-…" say outright what a line is, for a ticket number or a meeting
+ * name the other rules can't recognise. The mark itself isn't stored.
+ */
+function readMarked(line: string, ctx: LineContext, byKey: Map<string, KnownTicket>): Line | null {
+  // Just the mark, nothing after it yet: an empty line.
+  if (/^[TM]-$/.test(line)) return { kind: "other", text: "" };
+
+  const ticket = ctx.ticketsEnabled ? /^T-\s*([A-Za-z0-9][A-Za-z0-9_-]*)(?=$|[\s:,.])(.*)$/i.exec(line) : null;
+  // A real key that starts with "T-" is left to the ordinary rule.
+  if (ticket && !byKey.has(`T-${ticket[1].toUpperCase()}`)) {
+    const key = ticket[1].toUpperCase();
+    if (byKey.has(key) || /^(?:\d{3,10}|[A-Z][A-Z0-9]{0,9}-\d{1,6})$/.test(key)) {
+      return { kind: "ticket", key, text: ticket[2].replace(/^\s*(?:[:,.]|[–—-](?=\s))?\s*/, "") };
+    }
+  }
+
+  const meeting = /^M-\s*(\S.*)$/.exec(line)?.[1];
+  // "M-12" may be a ticket the user really has.
+  if (!meeting || byKey.has(/^\S+?(?=$|[\s:,.])/.exec(line)?.[0].toUpperCase() ?? "")) return null;
+  const named = /^([^:]{1,80}?)\s*:(?:\s+(.*))?$/.exec(meeting);
+  if (named) return { kind: "meeting", name: meetingName(named[1], ctx.meetings), text: named[2] ?? "" };
+  const known = ctx.meetings.find((name) => meeting.slice(0, name.length).toLowerCase() === name.toLowerCase() && /^(?:\s|$)/.test(meeting.slice(name.length)));
+  if (known) return { kind: "meeting", name: known, text: meeting.slice(known.length).trim() };
+  const started = MEETING_START.exec(meeting);
+  if (started) return { kind: "meeting", name: meetingName(started[1], ctx.meetings), text: started[2] };
+  // No name given: the words are the notes, so nothing typed is lost.
+  return { kind: "meeting", name: "Meeting", text: meeting };
 }
 
 /** A key we haven't seen: one of the user's prefixes, or clearly a key ("OPS-204", not "step-1"). */
@@ -163,6 +198,32 @@ export function parseDay(text: string, ctx: LineContext): DayLines {
   return day;
 }
 
+/**
+ * Where the day already writes about the ticket or meeting `start` would begin,
+ * so a button adds to that item instead of starting it twice. `end` is the
+ * offset after its last line; `bare` means it has no words yet.
+ */
+export function findItem(text: string, start: string, ctx: LineContext): { end: number; bare: boolean } | null {
+  const byKey = new Map(ctx.tickets.map((ticket) => [ticket.key.toUpperCase(), ticket]));
+  const want = readLine(start.trim(), ctx, byKey);
+  if (want.kind !== "ticket" && want.kind !== "meeting") return null;
+  let found: { end: number; bare: boolean } | null = null;
+  let inside = false;
+  let at = 0;
+  for (const raw of text.split("\n")) {
+    const line = raw.trimEnd();
+    if (line && inside && /^(?: {2}|\t)/.test(line)) found = { end: at + line.length, bare: false };
+    else if (line) {
+      if (found) return found;
+      const read = readLine(line.trim(), ctx, byKey);
+      inside = (read.kind === "ticket" && want.kind === "ticket" && read.key === want.key) || (read.kind === "meeting" && want.kind === "meeting" && loose(read.name) === loose(want.name));
+      if (inside && (read.kind === "ticket" || read.kind === "meeting")) found = { end: at + line.length, bare: !read.text };
+    }
+    at += raw.length + 1;
+  }
+  return found;
+}
+
 /** `head` plus a body: the first line beside it, the rest indented under it. */
 function block(head: string, body: string): string {
   const lines = body.replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "").replace(/^\s*\n/, "").trimEnd().split("\n");
@@ -182,7 +243,8 @@ export function serializeDay(day: StoredDay, ctx: LineContext): string {
     ...splitOther(day.learningNotes).map((item) => {
       const [head, ...rest] = item.split("\n");
       // "Other:" only when the line would otherwise be read as something else.
-      const plain = head.trim() === head && readLine(head, ctx, byKey).kind === "other" && !/^other:/i.test(head);
+      const read = readLine(head, ctx, byKey);
+      const plain = read.kind === "other" && read.text === head && head.trim() === head;
       return [plain ? head : `Other: ${head.trim()}`, ...rest.map((line) => (line ? INDENT + line : ""))].join("\n");
     }),
     ...day.links,
@@ -260,6 +322,10 @@ export type WriteDay = {
   meetings: string[];
   tickets: Record<string, SavedTicket>;
   /** File attachments have no line; the page only lists them. */
-  files: string[];
+  files: Array<{ id: string; name: string }>;
+  /** The AI summary, if one was written. */
+  summary: string | null;
+  /** The log was edited after the summary was written. */
+  summaryStale: boolean;
   updatedAt: string | null;
 };

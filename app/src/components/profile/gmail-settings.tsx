@@ -5,7 +5,6 @@ import { Inbox, RefreshCw } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 
 import { disconnectGmail, saveGmailRule, syncGmailNow } from "@/actions/gmail";
-import { ListCard } from "@/components/profile/list-editors";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -31,13 +30,12 @@ const RESULT_TOASTS: Record<string, { ok: boolean; text: string }> = {
 
 /**
  * Profile → Gmail import. Connecting goes through Google (read-only access);
- * after that WorkNest checks the label on its own — when Resources is opened and
- * at most every six hours — and each module in a new email becomes a resource.
+ * after that WorkNest checks the label on its own — with the Mac check and
+ * when Resources is opened, at most every six hours — and each module in a new email becomes a resource.
  */
-export function GmailSettingsCard({ initial, resourceTypes }: { initial: GmailStatusView; resourceTypes: string[] }) {
-  const [status, setStatus] = useState(initial);
-  const [label, setLabel] = useState(initial.label);
-  const [resourceType, setResourceType] = useState(initial.resourceType);
+export function GmailSettingsPanel({ status, onChange: setStatus, resourceTypes }: { status: GmailStatusView; onChange: (next: GmailStatusView) => void; resourceTypes: string[] }) {
+  const [label, setLabel] = useState(status.label);
+  const [resourceType, setResourceType] = useState(status.resourceType);
   const [ruleError, setRuleError] = useState<string>();
   const [pending, startTransition] = useTransition();
 
@@ -84,13 +82,10 @@ export function GmailSettingsCard({ initial, resourceTypes }: { initial: GmailSt
   }
 
   return (
-    <ListCard
-      title="Gmail import"
-      icon={<Inbox className="size-5" />}
-      description="Read one Gmail label and turn each module in its emails into a resource. Read-only: WorkNest can't send, change or delete mail."
-    >
+    <>
+      <p className="max-w-[70ch] text-md">WorkNest reads one Gmail label and turns each module in its emails into a resource. It can&apos;t send, change or delete mail.</p>
       {!status.configured ? (
-        <p className="rounded-xl border border-border-strong bg-surface-2 p-4 text-sm text-text-muted">
+        <p className="pb-status">
           Not set up on this server: add <code className="font-mono">GOOGLE_CLIENT_ID</code> and <code className="font-mono">GOOGLE_CLIENT_SECRET</code> to the environment (see <code className="font-mono">.env.example</code>).
         </p>
       ) : !connected ? (
@@ -104,12 +99,12 @@ export function GmailSettingsCard({ initial, resourceTypes }: { initial: GmailSt
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-start gap-3 rounded-xl border border-border-strong bg-surface-2 p-4">
+          <div className="pb-status flex-wrap">
             <Inbox className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-text" role="status">Connected as {status.email}</p>
               <p className="mt-0.5 text-sm text-text-muted">
-                {status.lastSyncAt ? `Last checked ${formatDistanceToNow(new Date(status.lastSyncAt), { addSuffix: true })}.` : "Not checked yet."} Checks again when you open Resources, at most every six hours.
+                {status.lastSyncAt ? `Last checked ${formatDistanceToNow(new Date(status.lastSyncAt), { addSuffix: true })}.` : "Not checked yet."} Checks by itself every six hours while your Mac is connected in Contributions, and when you open Resources.
               </p>
               {status.lastSyncError ? <p className="mt-1 text-sm text-danger">Last check failed: {status.lastSyncError}</p> : null}
             </div>
@@ -132,6 +127,6 @@ export function GmailSettingsCard({ initial, resourceTypes }: { initial: GmailSt
           </form>
         </>
       )}
-    </ListCard>
+    </>
   );
 }

@@ -4,7 +4,7 @@
 > delete a module, route, model or script, update the relevant section in the same
 > change.
 >
-> Last synced with the codebase: **2026-12-10**
+> Last synced with the codebase: **2026-12-11**
 
 ---
 
@@ -17,7 +17,7 @@
 | Styling | **Tailwind CSS 4** (CSS-first, no `tailwind.config`) | All tokens in `src/app/globals.css` via `@theme inline`. |
 | Form fields | **MUI 9** (`@mui/material`, `@mui/material-nextjs`) + Emotion | In `@layer mui` so Tailwind wins. |
 | Rich text | **TipTap 3** (+ lowlight) | Notes pages (JSON) and work-log Markdown fields. |
-| Motion | `motion` / `framer-motion` (app); plain CSS + IntersectionObserver on the homepage | |
+| Motion | `framer-motion` (app); plain CSS + IntersectionObserver on the homepage | |
 | Icons | `lucide-react` (app), `react-icons` (note icons) | |
 | Data | **PostgreSQL 16** + **Prisma 7.10** with `@prisma/adapter-pg` | Client generated to `src/generated/prisma` (gitignored). URL lives in `prisma.config.ts`, not the schema. |
 | Auth | **Auth.js / NextAuth v5 beta** — Credentials provider, **JWT** sessions (30 days), `@auth/prisma-adapter`, `bcryptjs` (cost 12) | |
@@ -46,7 +46,7 @@
     ├── components.json        shadcn config (utils alias → @/components/cn)
     ├── prisma/
     │   ├── schema.prisma      the data model (§5)
-    │   ├── migrations/        migrations from init 2026-09-11 → claude_connection 2026-12-09
+    │   ├── migrations/        migrations from init 2026-09-11 → GitHub connection 2026-12-11
     │   └── seed*.ts           seed scripts (§8)
     ├── scripts/
     │   ├── hosted-db.mjs      migrate (+ optional seed) the hosted DB
@@ -72,27 +72,31 @@ authenticated shell.
 
 | Path | File | Kind |
 |---|---|---|
-| `/` | `(marketing)/page.tsx` → `HomePage` (`components/home/*`: `home-page`, `feature-showcase`, `doodles`, `recap-avatar` (user's 3D character cut-out `public/home/recap-avatar.webp`; hidden while missing); `screen-motion` (replays each snapped screen's `[data-anim]` entrance on every arrival, direction-aware); styles `(marketing)/home.css` + `app/brand-art.css`) | public |
+| `/` | `(marketing)/page.tsx` → `HomePage` (`components/home/*`: `home-page`, `feature-showcase`, `doodles`, `recap-avatar`, `screen-motion`); styles `(marketing)/hero.css` (first screen), `(marketing)/home.css`, `app/brand-art.css` | public |
 | `/login`, `/register` | `(auth)/*/page.tsx` | public; direct sign-in redirects by persisted role (`Admin` → `/admin`, `User` → `/tracker`); an explicit safe callback still wins |
 | `/work-logs` | `(app)/work-logs/page.tsx` | `DayWriter` (`components/work-log/day-writer.tsx`): the day as typed lines, saved by the `saveDay` action; `?day=` picks the day and its sprint, ‹ › step between past sprints; logs loaded for that sprint's range only; Tracker entries per day via `listTrackerForRange` (actions/lib `follow-ups.ts`) |
-| `/work-logs/[workLogId]` | `.../page.tsx` | read-only detail + Copy as text; side rail begins with that day's Tracker to-dos |
+| `/work-logs/[workLogId]` | `.../page.tsx` | read-only detail + Copy as text, beside the AI summary and that day's Tracker to-dos; styles for it and the editor in `log.css` beside it |
 | `/work-logs/[workLogId]/edit` | `.../edit/page.tsx` | `WorkLogEditor` — the day page: numbered steps (`StepHeading` in `section-heading.tsx`), Finish day → `/work-logs/[id]?finished=1` |
-| `/tickets` | `(app)/tickets/page.tsx` | `TicketBoard` (`PageHead`, direct New ticket form, underline status tabs, list + open ticket with editable number/title/project, compact journey and latest update); redirects to `/work-logs` if tickets disabled; `?ticket=<id>` selects that ticket (status filter → All) |
-| `/tracker` | `(app)/tracker/page.tsx` | `TrackerBoard` (`components/tracker/`, split 2026-11-27: `tracker-board.tsx` frame + tab switch, `tabs/{todo,personal,follow-ups,notes,archived}.tsx` one file per tab, `entry-dialog.tsx` the opened entry, `rows.tsx` to-do / follow-up rows, `kit.tsx` shared types, row parts, add pill, `useRun`; state rules come from `lib/tracker-rules.ts`) — two-column queue per tab (To-do: Today | Upcoming; Follow-ups: Needs you | Waiting; Notes: composer | notes), latest update inline, finished entries in a collapsed group; entry dialog body is single-column for Personal to-dos and Notes, with inline title and details editing for Personal to-dos via `editPersonalTodo` and their timeline below the task text; work to-dos and follow-ups use the split layout; rich editor + read-only renderer in `components/tracker/update-editor.tsx` (Notes TipTap schema + upload-only images), legacy plain-text rendering in `note-text.tsx`; default landing after login; `?view=todo\|followups\|personal\|notes\|archived` picks the tab; `?open=<id>` opens that entry (Ask's source links; dropped from the URL once opened) |
-| `/notes`, `/notes/new`, `/notes/[noteId]`, `/notes/[noteId]/edit` | `(app)/notes/**` | notebooks; the list is `NoteLibrary` (layout "F": header, summary column, bookshelf) |
-| `/resources` | `(app)/resources/page.tsx` | `ResourceLibrary`; queues a stale Gmail check with `after()` |
-| `/resources/[type]` | `(app)/resources/[type]/page.tsx` | `ResourceTypeView`; slug = `resourceTypeKey(type)` (404 for an unknown type). Drupal renders `ResourceRow` with email dates for Gmail imports, added dates for manual resources, and Open actions |
+| `/tickets` | `(app)/tickets/page.tsx` | `TicketBoard`: a column per status with draggable cards, Done strip, and `TicketPanel` (history, add update, status pills, new/edit form) beside it, over it under 1280px; redirects to `/work-logs` if tickets disabled; `?ticket=<id>` opens that ticket |
+| `/tracker` | `(app)/tracker/page.tsx` | `TrackerBoard` (`components/tracker/`, split 2026-11-27: `tracker-board.tsx` frame + tab switch, `tabs/{todo,personal,follow-ups,minutes,archived}.tsx` one file per tab, `add-todo.tsx` the add bar, styles in `(app)/tracker/tracker.css`, `entry-dialog.tsx` the opened entry, `rows.tsx` dashboard and finished rows, `kit.tsx` shared types, row parts, add pill, `useRun`; state rules come from `lib/tracker-rules.ts`) — Dashboard: Today / Coming up, waiting on, completed per week, personal, latest notes; Follow-ups: three columns; finished entries in a collapsed group; entry dialog body is single-column for Personal to-dos and Notes, with inline title and details editing for Personal to-dos via `editPersonalTodo` and their timeline below the task text; work to-dos and follow-ups use the split layout; rich editor + read-only renderer in `components/tracker/update-editor.tsx` (Notes TipTap schema + upload-only images), legacy plain-text rendering in `note-text.tsx`; default landing after login; `?view=todo\|followups\|personal\|notes\|archived` picks the tab; `?open=<id>` opens that entry (Ask's source links; dropped from the URL once opened) |
+| `/notes`, `/notes/new`, `/notes/[noteId]`, `/notes/[noteId]/edit` | `(app)/notes/**` | notebooks; list `NoteLibrary`, reading `NoteReader`, writing (new and edit) `NoteForm`. The reader stores the page last read in the `wn_last_note_page` cookie (two ids, path `/notes`) for the list's *Continue reading* |
+| `/resources` | `(app)/resources/page.tsx` | `ResourceLibrary` with no folder open. `(app)/resources/load.ts` loads the library for both pages and queues a stale Gmail check with `after()` |
+| `/resources/[type]` | `(app)/resources/[type]/page.tsx` | `ResourceLibrary` with one folder open; slug = `resourceTypeKey(type)`, or `starred` (404 for an unknown type) |
 | `/favourites` | `(app)/favourites/page.tsx` | reads Prisma directly; `?show=important\|notes\|resources` picks the tab |
 | `/profile` | `(app)/profile/page.tsx` | `ProfileForm`; Gmail Check now reports the number of emails in the label and modules added |
-| `/achievements` | `(app)/achievements/page.tsx` | `AchievementsBoard` (account menu) |
+| `/achievements` | `(app)/achievements/page.tsx` | `AchievementsBoard`: years by month |
+| `/contributions` | `(app)/contributions/page.tsx` | `ContributionsBoard` |
+| `/contributions/[contributionId]` | `(app)/contributions/[contributionId]/page.tsx` | `ContributionDetails` |
+| `/repositories` | `(app)/repositories/page.tsx` | the saved lists (`getGithub`) → `RepositoriesBoard`, which starts a check itself when they are old. The page never calls GitHub, so prefetching it doesn't either; styles `repositories.css` |
 | `/reports` | `(app)/reports/page.tsx` | `ReportView` (account menu); `?sprint=YYYY-MM-DD` |
 | `/admin` | `(app)/admin/page.tsx` → `components/admin/admin-dashboard.tsx` | Admin-only operations console: totals, searchable account master/detail, password reset, record erasure and account deletion; every action server-guarded by `requireAdmin()` |
-| `/dashboard` | `(app)/dashboard/page.tsx` | `redirect("/tracker")` (retired) |
+| `/dashboard` | `(app)/dashboard/page.tsx` | landing page (2026-12-11): reads Tracker, logs, tickets, contributions and notes on the server → `DashboardBoard` (`components/dashboard/dashboard-board.tsx`); styles `dashboard.css` + the Tracker's |
 | `/manifest.webmanifest` | `app/manifest.ts` | public install metadata; starts at `/tracker` |
 | `/sw.js`, `/offline.html`, `/icons/*` | `public/*` | public PWA runtime and branded install assets |
+| `/mac-check.mjs` | `public/mac-check.mjs` | public: the script **Connect your Mac** downloads with `curl`. No user data in it. Plain Node, no packages |
 | `/api/version` | `app/api/version/route.ts` | public, uncached deploy id (`NEXT_PUBLIC_APP_VERSION`, set in `next.config.ts`) — the installed app compares it with its bundle to refresh itself |
 | any unknown URL | `app/not-found.tsx` | branded 404 → Tracker / homepage |
-| `/tasks`, `/links`, `/settings` | `(app)/*/page.tsx` | `ComingSoonPage` |
+| `/settings` | `(app)/settings/page.tsx` | `ComingSoonPage` |
 | `GET/POST /api/auth/[...nextauth]` | route handler | NextAuth |
 | `POST /api/work-logs/[workLogId]/attachments` | route handler | multipart upload (field `files`) |
 | `POST /api/tracker-files` | route handler | editor uploads for every rich field — Tracker updates, Work Log / Ticket Markdown fields, Resource and Achievement descriptions (field `files`, ≤5 × 4 MB) → `{ files: [{ id, name, mimeType, size, url }] }` |
@@ -101,7 +105,8 @@ authenticated shell.
 | `GET /api/note-artifacts/[artifactId]` | route handler | owner-only; the one route that serves user HTML **as a page**, so it always sends `Content-Security-Policy: sandbox …` without `allow-same-origin`, so its scripts run but can't act as WorkNest |
 | `/api/mcp` | route handler | where Claude Code connects (MCP over HTTP, stateless, `@modelcontextprotocol/server`). Public to the proxy; every request needs the bearer token from Profile → Claude, else 401. Tools: `list_notebooks`, `save_artifact` |
 | `POST /api/mcp/upload` | route handler | the artifact file as raw bytes (≤4 MB), with a 15-minute upload pass from `save_artifact` as the bearer → plain text with the page's link |
-| `POST /api/work-logs/[workLogId]/ai-refresh` | route handler | leave-the-editor beacon: 202 now, then `after()` regenerates the AI summary/title if the content changed (not sent after Finish day: the read page's `?finished=1` refreshes a stale summary instead) |
+| `POST /api/contributions/check` | route handler | the Mac check's report (JSON, ≤512 KB, `macCheckSchema`) → `{ added, checked }`. Public to the proxy; needs the bearer token from Contributions → Connect your Mac, else 401. Then runs `checkDrupal` with `after()` |
+| `POST /api/work-logs/[workLogId]/ai-refresh` | route handler | with `wait` (Work Logs page after a save; `force` = rewrite anyway) it generates before answering; otherwise the leave-the-editor beacon: 202 now, then `after()` regenerates the AI summary/title if the content changed (not sent after Finish day: the read page's `?finished=1` refreshes a stale summary instead) |
 | `GET /api/attachments/[attachmentId]` | route handler | owner-only download |
 | `POST /api/achievements/[achievementId]/files` | route handler | certificate upload (field `files`) |
 | `GET /api/achievement-files/[fileId]` | route handler | owner-only certificate download |
@@ -189,6 +194,7 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `lib/day-write.ts` | `saveDay`: re-reads the stored day, refuses when it no longer matches the text the client started from, then writes only the items whose lines changed (adds first, removals last). Tickets go through `addTicketWorkUpdate` / `detachTicketFromWorkLog`, so history stays append-only; `getLineContext`, `toWriteDay` |
 | `lib/day-tracker.ts` | `trackerOnDay` — sorts `listTrackerForRange` entries into one day (to-dos done/due/overdue/created, follow-ups, notes); shared by the Work Logs page and the AI input |
 | `lib/ai-summary.ts` | `openRouterComplete` → `AiResult` (text/model, or an `AiFailure`: not_configured/auth/credits/rate_limited/unavailable/cut_off/bad_reply/too_long, with the model when one answered); **token budgets** (2026-11-21): `fitToBudget` sizes every request (prompt + `max_tokens`) to `REQUEST_TOKENS[provider]` — reply room first (floor 35% of the budget), then `trimMiddle` on the longest non-system message; tool schemas count too; 413 / "context too long" / Groq "request too large" map to `too_long`; optional `accept` to tidy/reject; `checkReasoning: false` for JSON replies (skips the reasoning-leak regex, `accept` validates instead); one automatic retry on cut_off/bad_reply; `aiFailureMessage`; `summarizeWithOpenRouter`, `titleWithOpenRouter`; `openRouterChat` (messages + tools, `require_parameters`, reads tool calls incl. ones written as text by some free models, `noTools` when no model can call tools). Both go to **Groq** (`withGroqBackup`, same request) when OpenRouter fails or has no key — its models in turn while each is rate-limited (8k tokens/min per model on the free tier), then one wait-and-retry if the `retry-after` is ≤ 15 s; once OpenRouter is down (`auth`/`credits`/`rate_limited`/`unavailable`) the config's `skipOpenRouter` keeps the rest of that request on Groq, and `openRouterOutUntil` (per key, in memory) sends later requests straight to Groq until OpenRouter's `x-ratelimit-reset` (its free daily limit) or a cooldown (10 min rate limit, 1 h credits/auth, 2 min unreachable). With a Groq key, OpenRouter's timeout is 40 s instead of 90 s. **AI only — no non-AI fallback** |
+| `lib/ticket-days.ts` | day arithmetic shared by the ticket query and the board: `stampDay` (a work-log update counts on its log's day), `newestFirst`, `countWorkingDays`, `ticketAge` (quiet after 5 working days). Pure, no `server-only` |
 | `lib/tickets.ts` | **the critical piece** — ticket lookup/upsert, `addTicketWorkUpdate` (upsert on `(ticketId, workLogId)`), detach, standalone history, project names, `findTicketsByKeyHint` (Quick log: exact key or bare number → `*-1233`) |
 | `lib/ask.ts` | Ask your workspace — a tool-using agent. Starts with CONTEXT (keyword matches via `searchTerms`/`findCandidates`/`rank`, every open Tracker entry via `openTracker` with exact counts and due wording, the work-log date span), then up to 4 tool rounds via `openRouterChat`: `search_workspace`, `get_work_logs` (≤ 62 days), `list_tracker` (open/done, done-in-range), `create_tracker_item`, `change_tracker_item` (done/reopen/reschedule/add_update by record number → id mapped server-side by `Records`). Last round goes without tools (`flatten`). Proposals are returned, never applied. Uses `ASK_MODELS` (tool-capable free models) while the user is on the default model list; falls back to one plain completion with an `<items>` block (`askWithoutTools`/`parseItems`) when no model supports tools. Cites `[n]`; if none, lists what the tools looked up. Notebook tools: `create_notebook`, `change_notebook`, `save_document` (a pasted document — found by `splitMessage`, or sent again by the chat as `document` — is described to the AI as an outline via `documentOutline`; the server turns its text into pages). A new notebook whose name already exists, a missing title, or an empty notebook while a document is in the chat come back to the AI as errors so it asks the user. Notebook proposals carry `before` and a page plan for the card. `draft_work_log` (date ≤ today + the user's notes; a long pasted message goes over as written) returns `workLogs: [{ date, text }]`, which the chat opens in Quick log (`useQuickLog().open`) — Ask never writes a log |
 | `lib/quick-log.ts` | Quick log: `draftQuickLog` (AI → JSON read leniently with Zod, then matched to the user's tickets / meeting cards / people / channels; to-dos fall back to one per line without AI) `workLogTemplate` (headings: the day's meetings, an empty Tickets heading, Work done — no pre-listed tickets since 2026-11-20), and `applyQuickLog` (writes via `worklogs`/`tickets`/`follow-ups` lib functions; same-day re-apply appends) |
@@ -196,14 +202,15 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `lib/meeting-minutes.ts` | minutes of meeting (MoM): `listMinutesCandidates` (the user's Tracker Notes, `mom`-tagged first), `linkMeetingMinutes` / `unlinkMeetingMinutes` (both ends checked against `userId`; unlink never deletes the note), `createMeetingMinutes` (a new Note tagged `mom` via `createFollowUp`, then linked) |
 | `lib/tracker-rules.ts` | Every Tracker state rule in one pure module, shared by client and server (2026-11-27; replaced `lib/follow-up-reminder.ts`). `readEntry(entry, today)` → open, follow state (Your turn / Time to ping / Waiting on them / Closed), who spoke last, Needs you, needed-since day, effective Reminder, archived, tab. Also `spokeLast`, `isArchived`, `neededSince`, `tabOf`, `reminderOf`, `nextReminder` (+2 working days) and the read-time reminder `effectiveDueDate` / `withEffectiveDue` (on/before your last message → 2 working days after it; stored date untouched; idempotent). Used by `components/tracker/tracker-board.tsx`, `lib/follow-ups.ts` (list/get), `lib/mobile-api.ts`, `lib/ask.ts` |
 | `lib/follow-ups.ts` | `OPEN_ON_LISTS` (the one definition of open and not archived, spread into every "what's open" query: Tracker, Work Logs, sprint report, Ask, Kaizen, Favourites; 2026-11-27), `pingFollowUp` ("I pinged them": one message + Reminder cleared in one transaction), `createFollowUp` takes `pinned`. Tracker entries + append-only updates (text editable via `editFollowUpUpdate`, old text kept as revisions — `listUpdateRevisions`), pin, status, reschedule, tags, `editPersonalTodo` (rewrites a personal to-do's text only), `listTodosAroundDay` (work-log to-dos card) |
+| `lib/checklist.ts` | a personal to-do's checklist inside its text (`[ ] ` / `[x] ` lines), shared by client and server: `parseChecklist`, `formatChecklist`, `tickChecklist`, plus the title and length limits |
 | `lib/note-store.ts`, `lib/notes.ts`, `lib/note-icons.ts`, `lib/note-colors.ts` | notebooks, trash/restore, icon search, accent colours |
 | `lib/note-artifacts.ts`, `lib/note-artifact-store.ts` | artifacts in Notes. Shared: the sandbox rules, title from `<title>`, size limit, `prepareArtifact` (adds the topic-link and storage helper and the light theme when served; the stored HTML is never changed). Server: add, read, and delete the ones no page points at after 7 days (checked on each upload) |
 | `lib/claude-connection.ts` | Claude's token: `createClaudeToken` (SHA-256 stored, shown once, replaces the old one), `verifyClaudeToken`, `removeClaudeConnection`, and upload passes (`createUploadPass` / `verifyUploadPass`: one destination, 15 minutes, HMAC off `AUTH_SECRET`, dead once the connection is) |
 | `lib/claude-tools.ts`, `lib/claude-artifacts.ts` | everything Claude can do: the MCP server with its two tools, and saving (`planArtifactSave` finds the notebook, section and page by title or id and explains what to ask when it can't; `saveArtifactPage` adds a page, or swaps the artifact and keeps the notes) |
 | `lib/note-import.ts` | a pasted document → notebook pages (`marked` lexer → TipTap JSON); the AI in `lib/ask.ts` decides where it goes. `splitMessage` (instruction vs document), `parseDocument` (`#` = the document's own title, `##` = a page, `###`+ headings inside the page), `documentOutline` (what the AI sees), `planDocumentSave` (pages new/changed/removed, `reshaped`) and `saveDocument` (new notebook with one section, or reshape notebook `noteId` to match: pages matched by title anywhere, ignoring case and a leading number; pages and sections not in the document are deleted by `updateNote`). Saved via `importNotebook` in `actions/notes.ts`; title/description/icon-only changes via `saveNotebookDetails` (`updateNoteDetails` in `lib/note-store.ts`); icons found by `findIcon` in `lib/note-icons.ts` |
 | `components/notes/smooth-scroll.ts`, `components/notes/doc-height.ts` | client: frame-by-frame smooth jump that follows a moving target and pauses lazy page mounting while in flight (`isJumping`, `NOTE_SCROLL_END`); estimated height for an unmounted page body. Used by the reader and the editor |
-| `lib/content.ts` | tasks, links, resources (+ favourite, `findResourceByUrl` duplicate check, `mergeResourceTypes` / `restoreResourceTypes`) |
-| `components/shell/page-head.tsx` | the shared page header (`PageHead`), `SearchPill`, `UnderlineTabs`, `primaryPill` / `outlinePill` — every list page except Work Logs |
+| `lib/content.ts` | resources (+ favourite, `findResourceByUrl` duplicate check, `mergeResourceTypes` / `restoreResourceTypes`) |
+| `components/shell/page-head.tsx` | the shared page header (`PageHead`), `SearchPill`, `primaryPill` / `outlinePill` — every list page except Work Logs |
 | `components/shell/page-motion.tsx` | Pathname-keyed wrapper for authenticated pages; the entrance itself is CSS (`.app-page-motion`, no JS writes to the markup — hydration-safe with streaming); reduced-motion safe |
 | `lib/sprint.ts` | **the only** sprint arithmetic (`getSprint`) — local calendar days |
 | `lib/rich-text.ts` | shared (client + server): `docToText` (TipTap JSON → plain text with "- " lists), `docFileIds`, `markdownPreview` (Markdown → one plain line), `TRACKER_FILE_PATH`, `MAX_TRACKER_FILE_BYTES` |
@@ -213,14 +220,20 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `lib/user-lists.ts` | Profile-editable lists: `DEFAULT_LISTS`, ordered lists, project options/suggestions, tag usage + rename/delete (raw SQL, user-scoped) |
 | `lib/reports.ts` | sprint list, report data per sprint, AI-only "5-15 Report" (`generateSprintReport` → ok or failure reason; `normalizeReportBody` tolerates bold/other-level section headings and `*`/`•` bullets), staleness; `editSprintReport` (owner edit → `editedAt`; regenerate clears it); model-less (old code-built) reports ignored |
 | `lib/achievements.ts` | achievements + certificate files (bytes only read by the download route) |
+| `lib/contributions.ts` | contributions: list, details, writes, and `applyMacCheck` (adds rows and ticks only; respects `heldSteps` and `removedAt`) |
+| `lib/contribution-steps.ts` | shared (client + server): the six steps, `nextStep` (whose turn it is), `localWork` |
+| `lib/mac-check.ts` | the Mac's token, same pattern as `lib/claude-connection.ts` but its own table and `wnm_` prefix: it reaches `/api/contributions/check` only |
+| `lib/drupal-check.ts` | `checkDrupal`: reads the user's public merge requests (GitLab API on git.drupalcode.org) and comments (drupal.org api-d7, and GitLab events for issues that moved), no login, then `applyDrupalCheck` in `lib/contributions.ts`. Then, per followed fix, who replied and the issue's status (GitLab GraphQL, since its REST notes need a login, plus api-d7) → `applyActivity`. `findUsername` works out the account from the Mac's branches. Throws when drupal.org can't be reached; comments failing alone is fine |
 | `lib/user-settings.ts` | profile settings (name, sprint config, `ticketsEnabled`), request-memoised |
 | `lib/admin.ts` | persisted-role admin guard, cross-account statistics, password reset, whole-workspace erasure and account deletion; destructive calls verify the target email |
 | `lib/account-security.ts` | self-service password change: verifies the current bcrypt hash, writes a new cost-12 hash and increments `authVersion` |
 | `lib/ai-settings.ts` | per-user OpenRouter key/model and Groq key: `getAiSettings` (client-safe view, never a key; `aiOn`, `keySource`, `groqSource`), `getOpenRouterConfig` (user keys → env fallbacks, for OpenRouter and the Groq backup; null only when neither exists), `checkOpenRouterKey` / `checkGroqKey`, save/clear for each |
 | `lib/secret-box.ts` | AES-256-GCM `seal`/`open` for stored secrets, keyed off `AUTH_SECRET` |
 | `lib/gmail.ts` | Gmail import: OAuth URL / code exchange (plain fetch), `getGmailStatus`, `saveGmailRule`, `disconnectGmail` (revokes), `syncGmail` (paginates by label ID, skips processed receipts and known URLs, backfills legacy dates; `onlyIfStale` = 6 h), `latestGmailImport`, `undoGmailImport` |
+| `lib/github.ts` | MCP **client** (`@modelcontextprotocol/client`) for GitHub's server, `https://api.githubcopilot.com/mcp/`, with `X-MCP-Readonly` and only the tools `get_me` and `search_repositories`. `connectGithub` (reads the list before saving the token), `checkGithub` (a failure keeps the old list and stores `problem`), `getGithub` (never the token), `disconnectGithub`. Pages of 100, up to GitHub's 1,000. Never logs errors: a request carries the token |
+| `lib/github-problems.ts` | client-safe: `GithubProblem` and its text, `needsNewToken` |
 | `lib/drupal-digest.ts` | pure: Drupal Module Watch and legacy Drupal digest HTML → `{ title, url, description, moduleOfTheDay }[]` |
-| `lib/resource-types.ts` | type labels/keys plus the shared Resources helpers: `typeSlug`, `typeTone`, `matchesSearch`, `orderTypes` (client + server) |
+| `lib/resource-types.ts` | type labels/keys plus the shared Resources helpers: `typeSlug`, `folderTones`, `STARRED_KEY`, `matchesSearch`, `orderTypes` (client + server) |
 | `lib/mobile-api.ts` | Kaizen phone link: stateless HMAC token (`wn1.<userId>.<authVersion>.<sig>`, keyed off `AUTH_SECRET`) `createMobileToken` / `verifyMobileToken`, CORS `mobileJson` / `preflight`, `listMobileTracker` (the phone's list shape) |
 | `lib/validation.ts` | all Zod schemas |
 | `lib/prisma.ts` | Prisma client singleton with the pg adapter |
@@ -233,16 +246,18 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `actions/tickets.ts` | create standalone, find, upsert-for-work-log, save work update, detach, get, list, projects, active, update, append/delete history entry, delete ticket |
 | `actions/follow-ups.ts` | create (with optional `pinned`), `pingFollowUp`, add update, `editFollowUpUpdate` (text only), `listUpdateRevisions`, pin, status, reschedule, `setFollowUpAdded` (re-date `createdAt`), `setFollowUpTags`, `renameFollowUp` (the title of anything but a personal to-do), `setNotePerson` (a note's "With"), `editPersonalTodo`, `listTodosForDay`, delete, list, people |
 | `actions/notes.ts` | create, update, delete (trash), restore, toggle favourite, `saveNotePage` (one page's body, from the artifact study view; a `live` autosave skips revalidation) |
-| `actions/content.ts` | tasks, links, resources CRUD (create refuses a link already saved) + `toggleResourceFavorite`, `mergeResourceTypes` / `undoMergeResourceTypes` (retype + Profile type list) |
+| `actions/content.ts` | resources CRUD (create refuses a link already saved) + `toggleResourceFavorite`, `mergeResourceTypes` / `undoMergeResourceTypes` (retype + Profile type list) |
 | `actions/gmail.ts` | `syncGmailNow`, `saveGmailRule`, `disconnectGmail`, `undoGmailImport` |
+| `actions/github.ts` | `connectGithub`, `disconnectGithub`, `checkGithub`; each returns the connections without tokens |
 | `actions/claude.ts` | `createClaudeToken` (returned once), `disconnectClaude` |
 | `actions/profile.ts` | `updateProfile`, self-service `changePassword`, `saveAiKey`, `removeAiKey`, `saveAiModel` |
 | `actions/user-lists.ts` | Profile lists: set/reset ordered list, resource-type icon, add/remove project, add/rename/delete/delete-all tags |
 | `actions/reports.ts` | `generateReport`, `editReport` (save the owner's edit of a saved report) |
 | `actions/ask.ts` | `askWorkspace` ({ question, history, today } → { answer, sources, proposals }; no writes — the chat applies a confirmed proposal via `createFollowUp` / `setFollowUpStatus` / `rescheduleFollowUp` / `addFollowUpUpdate`; AI failure → `AI_UNAVAILABLE`) |
 | `actions/quick-log.ts` | `getWorkLogTemplate`, `draftQuickLog` (no writes; AI failure → `AI_UNAVAILABLE`), `applyQuickLog` (re-validated draft; revalidates work logs, tickets, tracker) |
-| `components/reports/report-format.ts` | client-safe: parse report Markdown → title/sections/groups; `reportToHtml` (doc-styled clipboard HTML), `reportToText` |
+| `components/reports/report-format.ts` | client-safe: parse report Markdown → title/sections/groups; `reportToHtml` (doc-styled clipboard HTML), `reportToText`, `reportOutline` (lines for the small pages) |
 | `actions/achievements.ts` | create, update, delete achievement; delete achievement file |
+| `actions/contributions.ts` | create, get (for the Edit popup), update (the whole popup; `steps` carries only the changed ones, so a step the Mac check turned on meanwhile stays), remove; `createMacToken` (returned once), `disconnectMac`; `checkDrupal`, `saveDrupalAccount` |
 
 Client-safe shared modules outside `lib/`: `components/work-log/day-type.ts`,
 `components/quick-log/types.ts` (Quick log draft shapes), `components/cn.ts`.
@@ -286,11 +301,15 @@ User ─┬─ WorkLog ─┬─ Meeting ── MeetingMinutesLink ──► Fol
 | `NoteArtifact` | `userId`, `title`, `size`, `html`. No FK to a page: the `artifact` node in `NotePage.content` holds its id, so pages can be moved, duplicated or restored freely. Never edited (replacing a file adds a row); a row no page points at is deleted after 7 days. **`html` never selected in lists.** Added 2026-12-09 |
 | `Resource` | `type` (free text from the user's list; was an enum), `url?`, `content`, `tags[]`, `favorite`, `source?` ("gmail"), `sourceMessageId?` (Undo key), `sourceEmailDate?` (Gmail message timestamp, with Date header fallback) |
 | `GmailConnection` | one per user (`userId` PK): `email`, sealed `refreshToken`, `label` (default "Drupal Daily"), `resourceType` (default "Drupal"), `lastSyncAt?`, `lastSyncError?` |
+| `GithubConnection` | one per user and `owner` (unique): `login` (who made the token), sealed `token`, `repos Json` (the last list), `partial`, `checkedAt?`, `problem?` |
 | `ClaudeConnection` | one per user (`userId` PK): `tokenHash` (unique, SHA-256; the token itself is never stored), `authVersion` (the account's when it was made, so a password change or reset ends it), `createdAt`, `lastUsedAt?`. Added 2026-12-09 |
 | `GmailImport` | `(userId, messageId)` PK — emails checked, `added`, `undone`, `checkedVersion`. The first check after migration fetches metadata for legacy successful receipts and retries legacy zero-result receipts once. Undone receipts remain excluded |
 | `SprintReport` | one per `(userId, sprintStart)` (`@db.Date`, UTC midnight like `WorkLog.date`); `content` (Markdown), `model?` (null = built), `generatedAt`, `editedAt?` (owner edited the text; cleared on regenerate) |
 | `Achievement` | `title`, `type` (free text), `status` (`AchievementStatus` InProgress/Completed), `assignedBy?`, `startDate?`/`endDate?` `@db.Date`, `description` |
 | `AchievementFile` | `name`, `mimeType`, `size`, `data Bytes` (≤10 MB); `userId` denormalised for owner-only download. **`data` never selected in lists.** |
+| `Contribution` | `module`, `project?` (drupal.org machine name), `title`, `issueNumber?` (unique per user; how the Mac check finds its row), `issueUrl?`, `mergeRequest?`, the texts, `folder?`, `branch?`; the steps as dates (`fixedAt`, `pushedAt`, `openedAt`, `commentedAt`, `mergedAt`), `closedAt?`, `heldSteps[]` (unticked by the user), `uncommitted` / `unpushed` (last check), `macSeenAt?`, `removedAt?` (kept as an empty marker so the check doesn't add it back) |
+| `MacConnection` | one per user (`userId` PK): `tokenHash` (unique, SHA-256), `authVersion`, `createdAt`, `lastCheckedAt?` |
+| `DrupalAccount` | one per user (`userId` is the id): `username` on drupal.org, `checkedAt`. Nothing secret |
 | `Task`, `Link` | exist with actions; no UI yet |
 | `UserList` | PK `(userId, kind)`; `values[]` (ordered options, or saved-ahead names for Project/FollowUpPerson/NoteTag/ResourceTag), `hidden[]` (Project/FollowUpPerson: in-use names no longer suggested), `icons Json` (ResourceType: value → `"library:Name"`). No row = built-in defaults; a row whose values equal the defaults isn't "customised" (it may exist only for icons). |
 
@@ -308,7 +327,7 @@ writes), `TaskPriority`, `TaskStatus`, `FollowUpStatus`, `EntryKind`,
    must call `requireAdmin()` first, never trust a client-supplied role, and require the
    exact target email for destructive operations. The `/api/mobile/*` handlers take the
    `userId` from a verified bearer token (`verifyMobileToken`) instead of the session, and `/api/mcp*` does the same with
-   `verifyClaudeToken` / `verifyUploadPass`.
+   `verifyClaudeToken` / `verifyUploadPass`, and `/api/contributions/check` with `verifyMacToken`.
 2. **Append-only ticket history.** All work-update writes go through
    `prisma.ticketWorkUpdate.upsert` keyed on `(ticketId, workLogId)`:
    same log → in-place (autosave-safe), different log → new row. No code path may

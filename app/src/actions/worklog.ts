@@ -211,7 +211,7 @@ export async function createMeetingMinutes(input: unknown) {
   return ok(note);
 }
 
-/** Drops the link only; the minutes stay in Tracker → Notes. Input: { meetingId, followUpId } */
+/** Drops the link only; the minutes stay in Tracker → Minutes. Input: { meetingId, followUpId } */
 export async function unlinkMeetingMinutes(input: unknown) {
   const userId = await requireUserId();
   const parsed = parseOrFail(meetingMinutesLinkSchema, input);

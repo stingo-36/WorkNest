@@ -1,7 +1,6 @@
 "use client";
 
 import { Search } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
 
 import { cn } from "@/components/cn";
@@ -104,48 +103,5 @@ export function SearchPill({ id, label, value, placeholder, onChange, shortcut =
       />
       {shortcut ? <kbd aria-hidden="true" className="shrink-0 rounded-lg bg-surface-2 px-2 py-0.5 font-sans text-sm font-semibold text-text-muted max-md:hidden">⌘K</kbd> : null}
     </label>
-  );
-}
-
-export type UnderlineTab = { key: string; label: string; count?: number; href?: string; dim?: boolean };
-
-/**
- * Underline tabs (Resources, Favourites, Tickets): the current one bold with an
- * ink underline, the strip ruled below; scrolls sideways when it doesn't fit.
- * Links when an item has `href`, else buttons calling `onSelect`.
- */
-export function UnderlineTabs({ label, items, current, onSelect, end }: {
-  label: string;
-  items: UnderlineTab[];
-  current: string | null;
-  onSelect?: (key: string) => void;
-  /** Right-hand extra, e.g. an "All types" menu. */
-  end?: ReactNode;
-}) {
-  return (
-    <div className="flex min-w-0 items-end gap-6 border-b border-[var(--c-tk-rule)]">
-      <nav aria-label={label} className="flex min-w-0 flex-1 gap-5 overflow-x-auto [scrollbar-width:none] md:gap-10">
-        {items.map((item) => {
-          const on = item.key === current;
-          const className = cn(
-            "relative flex min-h-11 shrink-0 cursor-pointer items-end gap-1.5 pb-3 text-base whitespace-nowrap transition-colors duration-150 md:text-xl",
-            on ? "font-bold text-text after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-text" : "font-medium text-text-muted hover:text-text",
-            item.dim && "opacity-50",
-          );
-          const inner = (
-            <>
-              {item.label}
-              {item.count !== undefined ? <span className="pb-0.5 text-sm font-semibold text-text-muted tabular-nums">{item.count}</span> : null}
-            </>
-          );
-          return item.href ? (
-            <Link key={item.key} href={item.href} scroll={false} aria-current={on ? "page" : undefined} className={className}>{inner}</Link>
-          ) : (
-            <button key={item.key} type="button" aria-current={on ? "page" : undefined} onClick={() => onSelect?.(item.key)} className={className}>{inner}</button>
-          );
-        })}
-      </nav>
-      {end}
-    </div>
   );
 }

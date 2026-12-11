@@ -47,11 +47,28 @@ export function compareResourceDates(a: DatedResource, b: DatedResource) {
 /** `/resources/<slug>`: the type's key, so "Website" and a custom "Websites" share one page. */
 export const typeSlug = (type: string) => encodeURIComponent(resourceTypeKey(type));
 
-/** Eight Ocean tones (globals.css `.rt-tone-*`), one per type, kept stable by hashing the name. */
-export function typeTone(type: string) {
-  let hash = 0;
-  for (const char of resourceTypeKey(type)) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return `rt-tone-${hash % 8}`;
+/** The "Starred" tab's address, `/resources/starred`. */
+export const STARRED_KEY = "starred";
+
+/** Folder colours (globals.css `[data-folder]`). Each has a type that always gets it first. */
+const FOLDER_TONES = [
+  ["green", "Drupal"], ["yellow", "Link"], ["pink", "Vibe Coding"], ["orange", "Tool"],
+  ["purple", "Documentation"], ["lime", "Command"], ["coral", "Learning"], ["aqua", "Snippet"],
+].map(([tone, type]) => ({ tone, key: resourceTypeKey(type) }));
+
+/** One colour per folder: its own when it has one, else the next unused. Colours repeat only past eight folders. */
+export function folderTones(types: string[]) {
+  const keys = types.map(resourceTypeKey);
+  const tones = new Map<string, string>();
+  for (const { tone, key } of FOLDER_TONES) if (keys.includes(key)) tones.set(key, tone);
+  const free = FOLDER_TONES.filter(({ key }) => !keys.includes(key));
+  let next = 0;
+  for (const key of keys) {
+    if (tones.has(key)) continue;
+    tones.set(key, (free[next] ?? FOLDER_TONES[next % FOLDER_TONES.length]).tone);
+    next += 1;
+  }
+  return tones;
 }
 
 /** Every word must appear somewhere; "#" is ignored and dashes/spaces count as one. */

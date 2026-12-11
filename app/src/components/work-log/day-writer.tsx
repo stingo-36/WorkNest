@@ -1,17 +1,22 @@
 "use client";
 
-import { Check, Link2, Paperclip } from "lucide-react";
+import { ArrowRight, Check, Link2, Paperclip, Pencil, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 
-import { deleteWorkLog, saveDay } from "@/actions/worklog";
+import { deleteWorkLog, deleteWorkLogAttachment, openWorkLogForDate, saveDay } from "@/actions/worklog";
 import { setDayDraft, useDayDrafts } from "@/components/work-log/day-drafts";
+import { DaySummary, plain, useDaySummaries } from "@/components/work-log/day-summary";
 import { DayTrackerLists } from "@/components/work-log/day-tracker-lists";
 import { DAY_LABEL, type DayType } from "@/components/work-log/day-type";
+import { LineStarts } from "@/components/work-log/line-starts";
 import { SprintStrip, tileLabel, type StripTile } from "@/components/work-log/sprint-strip";
+import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { TICKET_STATUS_LABELS, TICKET_STATUS_ORDER } from "@/components/ui/ticket-status-badge";
 import { toast } from "@/components/ui/toast";
-import { parseDay, ticketStatusFor, type LineContext, type WriteDay } from "@/lib/day-lines";
+import { findItem, parseDay, ticketStatusFor, type LineContext, type WriteDay } from "@/lib/day-lines";
 import type { DayTracker } from "@/lib/day-tracker";
 import type { WorkflowStatus } from "@/lib/workflow-status";
 
@@ -30,10 +35,9 @@ export type SprintDay = {
   tracker: DayTracker;
 };
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
-/** Markdown typed in the full editor, as plain words: the panel is a preview, not the reader. */
-const plain = (text: string) => text.replace(/\*\*|__|`/g, "").replace(/^(\s*)[-*] /gm, "$1• ").replace(/^#+ /gm, "").replace(/\n{2,}/g, "\n");
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 /** The box as the panel shows it: what each line became, and what saving would take off. */
 function readDay(text: string, saved: WriteDay, context: LineContext, picked: Record<string, WorkflowStatus>) {
@@ -63,13 +67,16 @@ function readDay(text: string, saved: WriteDay, context: LineContext, picked: Re
  * Work Logs, "write it in one go" (2026-12-10): the open day is one text box,
  * a line per thing done, read live into tickets, meetings, other work and links
  * beside it (`lib/day-lines.ts`, no AI). One Save writes the lot. The sprint's
- * days sit underneath. Files, minutes and formatting stay in the full editor.
+ * days sit on top (owner, 2026-12-10). A saved day is locked until it is double-clicked (or Edit
+ * is pressed), so a stray key changes nothing. Minutes and formatting stay in the
+ * full editor.
  */
 export function DayWriter({
   userId,
   days,
   initialDay,
   context,
+  aiOn,
   shortcuts,
   sprint,
 }: {
@@ -77,6 +84,8 @@ export function DayWriter({
   days: SprintDay[];
   initialDay: string | null;
   context: LineContext;
+  /** An AI key is set up (Profile or server). */
+  aiOn: boolean;
   /** Line starts offered under the box: recent tickets and the default meetings. */
   shortcuts: Array<{ insert: string; label: string; hint: string | null }>;
   sprint: { title: string; range: string; prevHref: string; nextHref: string | null };
@@ -88,7 +97,12 @@ export function DayWriter({
   const [fresh, setFresh] = useState<Record<string, WriteDay | undefined>>({});
   const [saving, startSaving] = useTransition();
   const drafts = useDayDrafts(userId);
-  const markSaved = useSummaryRefresh();
+  const summaries = useDaySummaries(aiOn);
+  const router = useRouter();
+  // The saved day being changed; the others stay locked.
+  const [editing, setEditing] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
 
   const stored = (day: SprintDay): WriteDay | null => {
     const newer = fresh[day.key];
@@ -107,6 +121,8 @@ export function DayWriter({
 
   const statusChanged = reading?.tickets.some((ticket) => saved?.tickets[ticket.key] && saved.tickets[ticket.key].status !== ticket.status) ?? false;
   const dirty = saved !== null && (text !== saved.text || statusChanged);
+  // Unsaved words from an earlier visit stay open; a day with nothing written has nothing to protect.
+  const locked = Boolean(saved?.workLogId && saved.text) && editing !== saved?.date && !draft;
   const anyUnsaved = days.some((day) => isUnsaved(day));
 
   function isUnsaved(day: SprintDay) {
@@ -133,10 +149,8 @@ export function DayWriter({
 
   function select(key: string) {
     setSelected(key);
+    setEditing(null);
     window.history.replaceState(null, "", `/work-logs?day=${key}`);
-    // The tiles sit under the day, so bring its title back into view.
-    const heading = document.getElementById("dw-title");
-    if (heading && heading.getBoundingClientRect().top < 0) heading.scrollIntoView({ block: "start" });
   }
 
   /** Save `body` as the open day. Nothing is cleared until the server has it. */
@@ -157,7 +171,8 @@ export function DayWriter({
       setFresh((current) => ({ ...current, [day.date]: day }));
       if (!result.data.saved) return; // The notice over the box explains, with both ways out.
       setDayDraft(userId, day.date, null);
-      if (day.workLogId) markSaved(day.workLogId);
+      setEditing(null);
+      if (day.workLogId && day.text && parseDayType(day.text) === "Work") void summaries.update(day.workLogId);
       const { created } = result.data;
       toast.success(`${name} ${message}`, undo ? { action: { label: "Undo", onClick: () => undo({ created, day }) } } : undefined);
     });
@@ -178,17 +193,139 @@ export function DayWriter({
   }
 
   /** Type into the box the way the keyboard would, so ⌘Z still works. */
-  function insert(value: string, atEnd = false) {
+  function insert(value: string) {
+    boxRef.current?.focus();
+    document.execCommand("insertText", false, value);
+  }
+
+  /**
+   * A button under the box. A ticket or meeting the day already has is carried on
+   * where it is, never started twice; anything else gets a new last line. A line
+   * holding only "T-" or "M-" is taken over.
+   */
+  function startLine(value: string) {
+    const box = boxRef.current;
+    if (!box || !saved) return;
+    box.focus();
+    const unfinished = /(?:^|\n)[TM]-[ \t]*$/.exec(box.value);
+    if (unfinished) {
+      box.setSelectionRange(unfinished.index, box.value.length);
+      document.execCommand("delete");
+    }
+    const item = findItem(box.value, value, { ...context, meetings: [...new Set([...saved.meetings, ...context.meetings])] });
+    const at = item?.end ?? box.value.length;
+    box.setSelectionRange(at, at);
+    if (item) insert(item.bare ? " " : "\n  ");
+    else insert(`${at && box.value[at - 1] !== "\n" ? "\n" : ""}${value}`);
+  }
+
+  function addLink(url: string) {
     const box = boxRef.current;
     if (!box) return;
+    if (box.value.split("\n").some((line) => line.trim() === url)) {
+      toast.success("That link is already in this day");
+      return;
+    }
+    startLine(url);
+  }
+
+  /** Files are stored straight away: they have no line to wait for Save with. */
+  async function attach(files: File[]) {
+    if (!saved || uploading) return;
+    const tooBig = files.find((file) => file.size > MAX_FILE_BYTES);
+    if (tooBig) {
+      toast.error(`“${tooBig.name}” is larger than 10 MB`);
+      return;
+    }
+    setUploading(true);
+    try {
+      let workLogId = saved.workLogId;
+      if (!workLogId) {
+        const opened = await openWorkLogForDate({ date: saved.date });
+        if (!opened.ok) {
+          toast.error(opened.error.message);
+          return;
+        }
+        workLogId = opened.data.id;
+      }
+      const form = new FormData();
+      for (const file of files) form.append("files", file);
+      const response = await fetch(`/api/work-logs/${workLogId}/attachments`, { method: "POST", body: form });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as { error?: string };
+        toast.error(body.error ?? "Couldn’t attach the file. Try again.");
+        return;
+      }
+      toast.success(files.length === 1 ? `${files[0].name} attached` : `${files.length} files attached`);
+    } catch {
+      toast.error("Couldn’t attach the file. Check your connection.");
+    } finally {
+      setUploading(false);
+      router.refresh();
+    }
+  }
+
+  async function removeFile(id: string) {
+    const result = await deleteWorkLogAttachment({ attachmentId: id }).catch(() => null);
+    setRemoving(null);
+    if (!result?.ok) toast.error(result ? result.error.message : "Couldn’t remove the file. Try again.");
+    else router.refresh();
+  }
+
+  /** Open the day for changes with the cursor at `at` (the end of a line). */
+  function edit(at?: number) {
+    const box = boxRef.current;
+    if (!box || !saved || saving) return;
+    // Rendered at once: Safari shows no cursor in a box that was read-only when it got focus.
+    if (locked) flushSync(() => setEditing(saved.date));
+    if (at !== undefined) box.setSelectionRange(at, at);
     box.focus();
-    if (atEnd) box.setSelectionRange(box.value.length, box.value.length);
-    document.execCommand("insertText", false, value);
+  }
+
+  /** Double-click anything in the day: the cursor goes to the line it came from. */
+  function onDoubleClick(event: MouseEvent<HTMLElement>) {
+    const target = event.target as Element;
+    const box = boxRef.current;
+    if (!box || !saved || target.closest("a, button, summary, .dw-note")) return;
+    if (target === box) {
+      // Without the word the browser selected, so the next key can't replace it.
+      if (locked) edit(box.selectionEnd);
+      return;
+    }
+    if (target.closest(".dw-sheet, select:not(:disabled)") && !locked) return;
+    const item = target.closest<HTMLElement>("[data-line]");
+    edit(item?.dataset.line ? endOfItem(item.dataset.line) : box.value.length);
+  }
+
+  /** Where the item that starts with `line` ends in the box. */
+  function endOfItem(line: string) {
+    const item = saved ? findItem(text, line, { ...context, meetings: [...new Set([...saved.meetings, ...context.meetings])] }) : null;
+    if (item) return item.end;
+    let at = 0;
+    for (const row of text.split("\n")) {
+      at += row.length;
+      if (row.trim() === line.trim()) return at;
+      at += 1;
+    }
+    return text.length;
+  }
+
+  /** Back to the saved day; the toast brings the words back. */
+  function cancel() {
+    if (!saved) return;
+    const dropped = draft;
+    const { date } = saved;
+    setDayDraft(userId, date, null);
+    setEditing(null);
+    if (dropped && dirty) toast.success("Changes dropped", { action: { label: "Undo", onClick: () => setDayDraft(userId, date, dropped) } });
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-    if (event.metaKey || event.ctrlKey) {
+    if (locked) {
+      event.preventDefault();
+      edit();
+    } else if (event.metaKey || event.ctrlKey) {
       event.preventDefault();
       if (dirty) save(text, "saved");
     } else if (event.shiftKey) {
@@ -252,6 +389,7 @@ export function DayWriter({
 
   return (
     <div className="dw">
+      {strip}
       <header className="dw-head">
         <div className="min-w-0">
           <h1 id="dw-title" className="dw-title">{open.name}</h1>
@@ -278,39 +416,29 @@ export function DayWriter({
         </div>
       ) : null}
 
-      <div className="dw-card">
+      <div className="dw-card" data-locked={locked || undefined} onDoubleClick={onDoubleClick}>
         <section className="dw-sheet" aria-label="Write the day">
-          <label htmlFor={fieldId} className="text-sm text-text-muted">Write it like a message, one thing per line. Paste a link to attach it.</label>
+          <label htmlFor={fieldId} className="text-sm text-text-muted">{locked ? "Saved. Double-click to edit." : "Write it like a message, one thing per line. Paste a link to attach it."}</label>
           <textarea
             ref={boxRef}
             id={fieldId}
             className="dw-box"
             value={text}
             maxLength={60_000}
-            readOnly={saving}
+            readOnly={saving || locked}
             placeholder={context.ticketsEnabled && shortcuts[0] ? `${shortcuts[0].insert.trim()} what you did` : "What did you do?"}
             aria-describedby={`${fieldId}-help`}
             onChange={(event) => write({ text: event.target.value })}
             onKeyDown={onKeyDown}
           />
-          {shortcuts.length ? (
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Start a line with">
-              {shortcuts.map((item) => (
-                <button
-                  key={item.insert}
-                  type="button"
-                  className="dw-chip"
-                  title={item.hint ?? undefined}
-                  aria-label={`Start a line with ${item.label}${item.hint ? `, ${item.hint}` : ""}`}
-                  disabled={saving}
-                  onClick={() => insert(`${text.trim() && !text.endsWith("\n") ? "\n" : ""}${item.insert}`, true)}
-                >
-                  {item.label}
-                </button>
-              ))}
+          {locked ? (
+            <div>
+              <button type="button" className="dw-btn" data-tone="soft" onClick={() => edit(text.length)}><Pencil className="size-4" aria-hidden="true" /> Edit</button>
             </div>
-          ) : null}
-          <p id={`${fieldId}-help`} className="text-xs text-text-muted max-md:hidden">Shift + Enter carries on the same item. ⌘ or Ctrl + Enter saves.</p>
+          ) : (
+            <LineStarts shortcuts={shortcuts} ticketsEnabled={context.ticketsEnabled} disabled={saving} uploading={uploading} onStart={startLine} onLink={addLink} onFiles={(files) => void attach(files)} />
+          )}
+          <p id={`${fieldId}-help`} className={locked ? "sr-only" : "text-xs text-text-muted max-md:hidden"}>{locked ? "Press Enter to edit." : "Shift + Enter carries on the same item. ⌘ or Ctrl + Enter saves."}</p>
         </section>
 
         <section className="dw-out" aria-labelledby={`${fieldId}-out`}>
@@ -319,53 +447,67 @@ export function DayWriter({
             <p className="text-sm text-sidebar-muted">{counts || "Empty"}</p>
           </div>
 
+          {saved.workLogId && !dayOff && (saved.text || saved.summary) ? (
+            <DaySummary summary={saved.summary} stale={saved.summaryStale} aiOn={aiOn} job={summaries.jobs[saved.workLogId]} onUpdate={() => void summaries.update(saved.workLogId!, true)} />
+          ) : null}
           {dayOff ? <p className="dw-blank">{now.dayType === "Holiday" ? "A holiday." : "A day of leave."} Delete that line to make it a work day.</p> : null}
           {empty ? <p className="dw-blank">{saved.workLogId && !dirty ? "Nothing written for this day yet." : "Start typing and your log appears here."}</p> : null}
 
-          {tickets.length ? (
-            <Group title="Tickets">
-              {tickets.map((ticket) => (
-                <li key={ticket.key}>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <span className="dw-key">{ticket.key}</span>
-                    {ticket.title !== ticket.key ? <b className="min-w-0 flex-1 basis-32 [overflow-wrap:anywhere]">{ticket.title ?? "New ticket"}</b> : null}
-                    <select
-                      className="dw-status"
-                      data-status={ticket.status}
-                      aria-label={`Status of ${ticket.key}`}
-                      value={ticket.status}
-                      disabled={saving}
-                      onChange={(event) => write({ statuses: { ...picked, [ticket.key]: event.target.value as WorkflowStatus } })}
-                    >
-                      {TICKET_STATUS_ORDER.map((status) => <option key={status} value={status}>{TICKET_STATUS_LABELS[status]}</option>)}
-                    </select>
-                  </div>
-                  <p>{ticket.text ? plain(ticket.text) : "Add a few words after the key."}</p>
-                </li>
-              ))}
-            </Group>
-          ) : null}
-          {now.meetings.length ? (
-            <Group title="Meetings">
-              {now.meetings.map((meeting) => <li key={meeting.name}><b>{meeting.name}</b>{meeting.text ? <p>{plain(meeting.text)}</p> : null}</li>)}
-            </Group>
-          ) : null}
-          {now.other.length ? <Group title="Other work">{now.other.map((item, index) => <li key={index}><p>{plain(item)}</p></li>)}</Group> : null}
-          {now.links.length ? (
-            <Group title="Links">
-              {now.links.map((link) => (
-                <li key={link} className="flex gap-2.5">
-                  <Link2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                  <a href={link} target="_blank" rel="noreferrer" className="min-w-0 underline-offset-4 [overflow-wrap:anywhere] hover:underline">{link.replace(/^https?:\/\//i, "")}</a>
-                </li>
-              ))}
-            </Group>
-          ) : null}
-          {saved.files.length ? (
-            <Group title="Files">
-              {saved.files.map((file, index) => <li key={index} className="flex gap-2.5"><Paperclip className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 [overflow-wrap:anywhere]">{file}</span></li>)}
-            </Group>
-          ) : null}
+          <div className="dw-tiles">
+            {tickets.map((ticket) => (
+              <div key={ticket.key} className="dw-tile" data-wide data-line={`${ticket.key} `}>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <h3 className="dw-key"><span className="sr-only">Ticket </span>{ticket.key}</h3>
+                  {ticket.title !== ticket.key ? <b className="min-w-0 flex-1 basis-32 [overflow-wrap:anywhere]">{ticket.title ?? "New ticket"}</b> : null}
+                  <select
+                    className="dw-status"
+                    data-status={ticket.status}
+                    aria-label={`Status of ${ticket.key}`}
+                    value={ticket.status}
+                    disabled={saving || locked}
+                    onChange={(event) => write({ statuses: { ...picked, [ticket.key]: event.target.value as WorkflowStatus } })}
+                  >
+                    {TICKET_STATUS_ORDER.map((status) => <option key={status} value={status}>{TICKET_STATUS_LABELS[status]}</option>)}
+                  </select>
+                </div>
+                <p>{ticket.text ? plain(ticket.text) : "Add a few words after the key."}</p>
+              </div>
+            ))}
+            {now.meetings.map((meeting) => (
+              <div key={meeting.name} className="dw-tile" data-line={`${meeting.name}: `}>
+                <h3>Meeting</h3>
+                <b>{meeting.name}</b>
+                {meeting.text ? <p>{plain(meeting.text)}</p> : null}
+              </div>
+            ))}
+            {now.other.length ? (
+              <div className="dw-tile">
+                <h3>Other work</h3>
+                <ul className="dw-bullets">{now.other.map((item, index) => <li key={index} data-line={item.split("\n", 1)[0]}>{plain(item)}</li>)}</ul>
+              </div>
+            ) : null}
+            {now.links.length || saved.files.length ? (
+              <div className="dw-tile">
+                <h3>Attached</h3>
+                <ul>
+                  {now.links.map((link) => (
+                    <li key={link} data-line={link} className="flex gap-2 py-1">
+                      <Link2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                      <a href={link} target="_blank" rel="noreferrer" className="min-w-0 underline-offset-4 [overflow-wrap:anywhere] hover:underline">{link.replace(/^https?:\/\//i, "")}</a>
+                    </li>
+                  ))}
+                  {saved.files.map((file) => (
+                    <li key={file.id} className="flex items-center gap-2 py-1">
+                      <Paperclip className="size-4 shrink-0" aria-hidden="true" />
+                      <a href={`/api/attachments/${file.id}`} target="_blank" rel="noreferrer" className="min-w-0 flex-1 underline-offset-4 [overflow-wrap:anywhere] hover:underline">{file.name}</a>
+                      {locked ? null : <button type="button" className="dw-x" aria-label={`Remove ${file.name}`} onClick={() => setRemoving(file)}><X className="size-4" aria-hidden="true" /></button>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {open.tracker.notes.length ? <DayNotes notes={open.tracker.notes} /> : null}
+          </div>
           {removed.length ? <p className="dw-removed"><b>Saving takes off:</b> {removed.join(", ")}</p> : null}
 
           <div className="dw-save">
@@ -373,57 +515,75 @@ export function DayWriter({
               <Check className="size-4" aria-hidden="true" />
               {saving ? "Saving…" : saved.workLogId && !dirty ? "Saved" : open.isToday ? "Save today’s log" : "Save this log"}
             </button>
+            {editing === saved.date || (draft && saved.workLogId && saved.text) ? <button type="button" className="dw-btn" data-tone="dark" disabled={saving} onClick={cancel}>Cancel</button> : null}
             {empty && !removed.length ? (
               <>
                 <button type="button" className="dw-btn" data-tone="dark" disabled={saving} onClick={() => markOff("Holiday")}>Holiday</button>
                 <button type="button" className="dw-btn" data-tone="dark" disabled={saving} onClick={() => markOff("Leave")}>Leave</button>
               </>
             ) : null}
-            <p>{empty ? "Or mark it as a day off." : !dirty ? "Change any line to edit it." : context.ticketsEnabled && tickets.length ? "“Merged”, “sent to QA” and “blocked” set the status." : ""}</p>
+            <p>{empty ? "Or mark it as a day off." : locked ? "Double-click to edit." : !dirty ? "Change any line, then save." : context.ticketsEnabled && tickets.length ? "“Merged”, “sent to QA” and “blocked” set the status." : ""}</p>
           </div>
         </section>
       </div>
 
-      {strip}
+      <ConfirmationDialog
+        open={removing !== null}
+        title="Remove this file?"
+        description={removing ? `“${removing.name}” will be deleted from this day. This can’t be undone.` : undefined}
+        confirmLabel="Remove file"
+        destructive
+        onConfirm={() => (removing ? removeFile(removing.id) : undefined)}
+        onCancel={() => setRemoving(null)}
+      />
+
       <DayTrackerLists tracker={open.tracker} />
     </div>
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
+/** Minutes written in the Tracker that day. Read here, edited there. */
+function DayNotes({ notes }: { notes: DayTracker["notes"] }) {
   return (
-    <>
-      <h3>{title}</h3>
-      <ul>{children}</ul>
-    </>
+    <div className="dw-tile dw-tile-notes">
+      <div className="dw-group-head">
+        <h3>Minutes</h3>
+        <Link href="/tracker?view=notes">Open minutes <ArrowRight className="size-3.5" aria-hidden="true" /></Link>
+      </div>
+      <ul>
+        {notes.map((note) => {
+          const body = noteBody(note.subject, note.note);
+          const tags = note.tags.map((tag) => `#${tag}`).join(" ");
+          return (
+            <li key={note.id} className="dw-note">
+              {body ? (
+                <details>
+                  <summary>
+                    <b>{note.subject}</b>
+                    {tags ? <span className="dw-tags">{tags}</span> : null}
+                    <span className="dw-peek">{body.replace(/\s+/g, " ").slice(0, 300)}</span>
+                  </summary>
+                  <p>{body}</p>
+                </details>
+              ) : (
+                <><b>{note.subject}</b>{tags ? <span className="dw-tags">{tags}</span> : null}</>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
+}
+
+/** Pasted notes often open by repeating their own title. */
+function noteBody(subject: string, note: string | null) {
+  const [first, ...rest] = plain(note ?? "").trim().split("\n");
+  return (first && subject.trim().toLowerCase().startsWith(first.trim().toLowerCase()) ? rest : [first, ...rest]).join("\n").trim();
 }
 
 /** Only the day type is needed for a tile, and it is always the first line. */
 function parseDayType(text: string): DayType {
   const first = text.split("\n", 1)[0];
   return first === "Holiday" || first === "Leave" ? first : "Work";
-}
-
-/**
- * Same as leaving the full editor: once the user is done with the page, the AI
- * summary of each day they saved catches up in the background (the route skips
- * days whose text didn't change). Returns the function that marks a day.
- */
-function useSummaryRefresh() {
-  const saved = useRef(new Set<string>());
-  useEffect(() => {
-    const pending = saved.current;
-    function send() {
-      const body = JSON.stringify({ tzOffset: new Date().getTimezoneOffset() });
-      for (const id of pending) navigator.sendBeacon(`/api/work-logs/${id}/ai-refresh`, new Blob([body], { type: "application/json" }));
-      pending.clear();
-    }
-    window.addEventListener("pagehide", send);
-    return () => {
-      window.removeEventListener("pagehide", send);
-      send();
-    };
-  }, []);
-  return (workLogId: string) => void saved.current.add(workLogId);
 }

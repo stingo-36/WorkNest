@@ -2,6 +2,7 @@ import { addDays, format, isWeekend, startOfDay } from "date-fns";
 
 import { listTrackerForRange } from "@/actions/follow-ups";
 import { DayWriter, type SprintDay } from "@/components/work-log/day-writer";
+import { getAiSettings } from "@/lib/ai-settings";
 import { getLineContext, toWriteDay } from "@/lib/day-write";
 import { trackerOnDay } from "@/lib/day-tracker";
 import { requireUserId } from "@/lib/session";
@@ -35,10 +36,11 @@ export default async function WorkLogsPage({ searchParams }: { searchParams: Pro
 
   // The calendar days as UTC midnights, the form `WorkLog.date` is stored in.
   const stored = (date: Date) => new Date(`${dayKey(date)}T00:00:00.000Z`);
-  const [logs, context, trackerResult] = await Promise.all([
+  const [logs, context, trackerResult, ai] = await Promise.all([
     getWorkLogsBetween(userId, stored(sprint.start), stored(sprint.end)),
     getLineContext(userId),
     listTrackerForRange({ from: sprint.start, to: addDays(sprint.end, 1) }),
+    getAiSettings(userId),
   ]);
   const byDay = new Map(logs.map((log) => [formatDateKey(log.date), log]));
   const entries = trackerResult.ok ? trackerResult.data : [];
@@ -74,6 +76,7 @@ export default async function WorkLogsPage({ searchParams }: { searchParams: Pro
       days={days}
       initialDay={initialDay}
       context={context}
+      aiOn={ai.aiOn}
       shortcuts={[
         ...activeTickets.map((ticket) => ({ insert: `${ticket.key} `, label: ticket.key, hint: ticket.title === ticket.key ? null : ticket.title })),
         ...context.meetings.slice(0, 3).map((name) => ({ insert: `${name}: `, label: name, hint: null })),

@@ -1,10 +1,9 @@
 "use client";
 
-import { ExternalLink, KeyRound, Sparkles } from "lucide-react";
+import { ExternalLink, KeyRound } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import { removeAiGroqKey, removeAiKey, saveAiGroqKey, saveAiKey, saveAiModel } from "@/actions/profile";
-import { ListCard } from "@/components/profile/list-editors";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -24,17 +23,16 @@ export type AiSettingsView = {
 };
 
 /**
- * Profile → AI summaries. Saves on its own (not via the profile save bar): the key
+ * Profile → OpenRouter or Groq. Saves on its own (not via the profile save bar): the key
  * goes to the server once, is stored encrypted, and is never sent back — only its
  * last four characters are shown. Two keys: OpenRouter (the main AI) and Groq
  * (answers when OpenRouter fails or has no key).
  */
-export function AiSettingsCard({ initial }: { initial: AiSettingsView }) {
-  const [settings, setSettings] = useState(initial);
+export function AiSettingsPanel({ provider, settings, onChange: setSettings }: { provider: "openrouter" | "groq"; settings: AiSettingsView; onChange: (next: AiSettingsView) => void }) {
   const [apiKey, setApiKey] = useState("");
   const [groqKey, setGroqKey] = useState("");
   const [groqError, setGroqError] = useState<string>();
-  const [model, setModel] = useState(initial.model);
+  const [model, setModel] = useState(settings.model);
   const [keyError, setKeyError] = useState<string>();
   const [modelError, setModelError] = useState<string>();
   const [pending, startTransition] = useTransition();
@@ -101,12 +99,10 @@ export function AiSettingsCard({ initial }: { initial: AiSettingsView }) {
     : "Off — if OpenRouter fails or is busy, AI requests fail. Add a free Groq key as a backup.";
 
   return (
-    <ListCard title="AI summaries" icon={<Sparkles className="size-5" />} description="Work-log summaries, 5-15 reports and Ask are written by AI: OpenRouter first, Groq as the backup. Free keys work for both.">
-      {/* OpenRouter and Groq as two provider panels, side by side from xl. */}
-      <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-      <div className="pf-provider">
-      <h3 className="text-md font-semibold text-text">OpenRouter</h3>
-      <div className="flex items-start gap-3 rounded-xl border border-border-strong bg-surface-2 p-4">
+    <>
+      {provider === "openrouter" ? (
+      <>
+      <div className="pb-status">
         <KeyRound className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-text" role="status">{status}</p>
@@ -115,9 +111,10 @@ export function AiSettingsCard({ initial }: { initial: AiSettingsView }) {
         {settings.keySource === "user" ? <Button variant="secondary" size="sm" disabled={pending} onClick={removeKey}>Remove</Button> : null}
       </div>
 
+      <div className="grid gap-5 md:grid-cols-2">
       <form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); saveKey(); }}>
         <Field label={settings.keySource === "user" ? "Replace API key" : "OpenRouter API key"} htmlFor="ai-key" error={keyError} hint="Stored encrypted and never shown again. Checked with OpenRouter when you save.">
-          <div className="flex flex-col gap-2 md:flex-row xl:flex-col xl:items-end">
+          <div className="flex flex-col gap-2 md:flex-row">
             <Input
               id="ai-key"
               type="password"
@@ -127,7 +124,7 @@ export function AiSettingsCard({ initial }: { initial: AiSettingsView }) {
               value={apiKey}
               onChange={(event) => setApiKey(event.target.value)}
               aria-invalid={Boolean(keyError)}
-              className="md:flex-1 xl:w-full xl:flex-none"
+              className="md:flex-1"
             />
             <Button type="submit" loading={pending} disabled={!apiKey.trim()}>Save key</Button>
           </div>
@@ -139,7 +136,7 @@ export function AiSettingsCard({ initial }: { initial: AiSettingsView }) {
 
       <form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); saveModel(); }}>
         <Field label="OpenRouter model" htmlFor="ai-model" error={modelError} hint={`Leave empty for the recommended free default (${settings.defaultModel}) — Ask then uses free models that are good at its tools. Several ids, comma-separated, are tried in order.`}>
-          <div className="flex flex-col gap-2 md:flex-row xl:flex-col xl:items-end">
+          <div className="flex flex-col gap-2 md:flex-row">
             <Input
               id="ai-model"
               spellCheck={false}
@@ -147,18 +144,17 @@ export function AiSettingsCard({ initial }: { initial: AiSettingsView }) {
               value={model}
               onChange={(event) => setModel(event.target.value)}
               aria-invalid={Boolean(modelError)}
-              className="md:flex-1 xl:w-full xl:flex-none"
+              className="md:flex-1"
             />
             <Button type="submit" variant="secondary" disabled={pending || model.trim() === settings.model}>Save model</Button>
           </div>
         </Field>
       </form>
-
       </div>
-
-      <div className="pf-provider">
-      <h3 className="text-md font-semibold text-text">Groq (backup)</h3>
-      <div className="flex items-start gap-3 rounded-xl border border-border-strong bg-surface-2 p-4">
+      </>
+      ) : (
+      <>
+      <div className="pb-status">
         <KeyRound className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-text" role="status">{groqStatus}</p>
@@ -169,7 +165,7 @@ export function AiSettingsCard({ initial }: { initial: AiSettingsView }) {
 
       <form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); saveGroq(); }}>
         <Field label={settings.groqSource === "user" ? "Replace Groq key" : "Groq API key"} htmlFor="ai-groq-key" error={groqError} hint="Stored encrypted and never shown again. Checked with Groq when you save.">
-          <div className="flex flex-col gap-2 md:flex-row xl:flex-col xl:items-end">
+          <div className="flex flex-col gap-2 md:flex-row">
             <Input
               id="ai-groq-key"
               type="password"
@@ -179,7 +175,7 @@ export function AiSettingsCard({ initial }: { initial: AiSettingsView }) {
               value={groqKey}
               onChange={(event) => setGroqKey(event.target.value)}
               aria-invalid={Boolean(groqError)}
-              className="md:flex-1 xl:w-full xl:flex-none"
+              className="md:flex-1"
             />
             <Button type="submit" loading={pending} disabled={!groqKey.trim()}>Save key</Button>
           </div>
@@ -188,12 +184,12 @@ export function AiSettingsCard({ initial }: { initial: AiSettingsView }) {
           Get a free key at console.groq.com<ExternalLink className="size-3.5" aria-hidden="true" />
         </a>
       </form>
-      </div>
-      </div>
+      </>
+      )}
 
       <p className="text-sm text-text-muted">
         When AI is on, a log’s tickets, meeting notes and work done (and what you ask) are sent to OpenRouter or Groq and the model’s provider. Free models may log prompts.
       </p>
-    </ListCard>
+    </>
   );
 }

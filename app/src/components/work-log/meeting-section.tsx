@@ -40,29 +40,29 @@ function MeetingRow({
   });
 
   return (
-    <li className="wl-meeting">
-      <label htmlFor={`meeting-${meeting.id}`} className="wl-meeting-name">{meeting.name}</label>
+    <li className="lg-meeting">
+      <label htmlFor={`meeting-${meeting.id}`} className="lg-meeting-name">{meeting.name}</label>
       <MarkdownEditor
         id={`meeting-${meeting.id}`}
         compact
         value={meeting.notes}
         ariaLabel={`${meeting.name} notes`}
         placeholder="What was decided?"
-        minHeight="min-h-20"
+        minHeight="min-h-12"
         onChange={onChange}
         onBlur={() => flush()}
         className="min-w-0"
       />
-      <div className="wl-meeting-acts">
+      <div className="lg-meeting-acts">
         {!showMinutes ? (
-          <button type="button" onClick={() => setShowMinutes(true)} className="wl-link-btn" aria-label={`Add minutes for ${meeting.name}`}>
-            <FileText className="size-3.5" aria-hidden="true" />Minutes
+          <button type="button" onClick={() => setShowMinutes(true)} className="lg-link" aria-label={`Add minutes for ${meeting.name}`}>
+            <FileText className="size-4" aria-hidden="true" />Minutes
           </button>
         ) : null}
-        <button type="button" onClick={onSkip} disabled={busy} className="wl-link-btn" aria-label={`Skip ${meeting.name} today`}>Skip</button>
+        <button type="button" onClick={onSkip} disabled={busy} className="lg-link" aria-label={`Skip ${meeting.name} today`}>Skip</button>
       </div>
       {showMinutes ? (
-        <div className="wl-meeting-minutes">
+        <div className="lg-meeting-minutes">
           <MeetingMinutes meeting={meeting} dateKey={dateKey} onChange={onMinutesChange} />
         </div>
       ) : null}
@@ -134,10 +134,10 @@ export function MeetingSection({
   }
 
   return (
-    <section aria-labelledby="meetings-heading" className="wl-card">
-      <StepHeading id="meetings-heading" step={step} done={done && meetings.length > 0} title="Meetings" hint="What was decided? One line each, or Skip the ones that didn't happen." />
+    <section aria-labelledby="meetings-heading">
+      <StepHeading id="meetings-heading" step={step} done={done && meetings.length > 0} title="Meetings" hint="One line each on what was decided. Skip the ones that didn't happen." />
       {meetings.length > 0 ? (
-        <ul className="wl-meetings">
+        <ul className="lg-meetings">
           {meetings.map((meeting) => (
             <MeetingRow
               key={meeting.id}
@@ -151,10 +151,10 @@ export function MeetingSection({
           ))}
         </ul>
       ) : (
-        <p className="wl-step-body text-sm text-text-muted">No meetings today.</p>
+        <p className="lg-empty">No meetings today.</p>
       )}
 
-      <div className="wl-step-body">
+      <div className="lg-add">
         {adding ? (
           <form className="flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); addMeeting(); }}>
             <label htmlFor="new-meeting-name" className="sr-only">Meeting name</label>
@@ -168,12 +168,12 @@ export function MeetingSection({
               onChange={(event) => setNewName(event.target.value)}
               onBlur={() => { if (!newName.trim()) setAdding(false); }}
               onKeyDown={(event) => { if (event.key === "Escape") { setNewName(""); setAdding(false); } }}
-              className="h-10 w-56 max-w-full rounded-lg border border-border-strong bg-surface px-3 text-sm text-text focus:border-primary focus:outline-none"
+              className="lg-input w-56"
             />
             {busy ? <Loader2 className="size-4 animate-spin text-text-subtle" aria-hidden="true" /> : null}
           </form>
         ) : (
-          <button type="button" onClick={() => setAdding(true)} className="wl-link-btn">
+          <button type="button" onClick={() => setAdding(true)} className="lg-link">
             <Plus className="size-4" aria-hidden="true" />Add meeting
           </button>
         )}

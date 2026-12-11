@@ -20,6 +20,7 @@ export function Modal({
   footer,
   size = "md",
   sheetOnPhone = false,
+  className,
   children,
 }: {
   open: boolean;
@@ -31,6 +32,8 @@ export function Modal({
   size?: "md" | "lg" | "xl" | "full";
   /** Below md, fill the screen like a sheet (footer pinned to the bottom); a normal popup from md. */
   sheetOnPhone?: boolean;
+  /** A popup with its own look (Quick log's pad). */
+  className?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -116,6 +119,7 @@ export function Modal({
         size === "full" ? "modal-full h-dvh max-h-none w-full max-w-none rounded-none border-0" : "w-[calc(100%-2rem)] rounded-2xl border",
         size === "xl" ? "max-w-5xl" : size === "lg" ? "max-w-2xl" : size === "md" ? "max-w-xl" : null,
         sheetOnPhone && "max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none max-md:border-0",
+        className,
       )}
     >
       {open ? (

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { NoteIcon } from "@/components/notes/NoteIcon";
 import { NoteReader } from "@/components/notes/NoteReader";
-import { isLightColor, noteAccent } from "@/lib/note-colors";
+import { isLightColor, noteAccent, noteCover } from "@/lib/note-colors";
 import { getNote } from "@/lib/note-store";
 import { requireUserId } from "@/lib/session";
 
@@ -17,7 +17,7 @@ export default async function NotePage({ params }: { params: Promise<{ noteId: s
 
   const accent = noteAccent(note.iconName, note.id);
   // Pale brand colours (JS yellow) need darkening to read as an icon or label on white.
-  const iconColor = isLightColor(accent) ? "color-mix(in srgb, var(--note) 65%, var(--c-text))" : "var(--note)";
+  const iconColor = isLightColor(accent) ? `color-mix(in srgb, ${accent} 65%, var(--c-text))` : accent;
 
   return (
     <NoteReader
@@ -31,11 +31,11 @@ export default async function NotePage({ params }: { params: Promise<{ noteId: s
       icon={
         <NoteIcon
           icon={note.iconLibrary && note.iconName ? { library: note.iconLibrary, name: note.iconName } : null}
-          className="size-6"
-          fallback={<FileText className="size-6" />}
+          className="size-7"
+          fallback={<FileText className="size-7" />}
         />
       }
-      accent={accent}
+      cover={noteCover(accent)}
       iconColor={iconColor}
       sections={note.sections.map((section) => ({
         id: section.id,

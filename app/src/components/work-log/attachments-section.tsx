@@ -1,15 +1,13 @@
 "use client";
 
-import { ExternalLink, FileText, Link2, Loader2, Paperclip, Trash2, UploadCloud } from "lucide-react";
+import { ExternalLink, FileText, Link2, Loader2, Trash2, UploadCloud } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { addWorkLogLink, deleteWorkLogAttachment } from "@/actions/worklog";
-import { cn } from "@/components/cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { attachmentHref, formatBytes } from "@/components/work-log/attachment-utils";
-import { StepHeading } from "@/components/work-log/section-heading";
 import type { EditorAttachment } from "@/components/work-log/types";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -92,9 +90,11 @@ export function AttachmentsSection({ workLogId, initial, onCountChange }: { work
   }
 
   return (
-    <section aria-labelledby="attachments-heading" className="wl-card">
-      <StepHeading id="attachments-heading" icon={<Paperclip className="size-3.5" />} title="Files & links" hint="Screenshots, PRs, docs. Optional. Paste a screenshot anywhere on this page (outside a text box) and it lands here." aside={items.length > 0 ? <span className="rounded-full bg-surface-3 px-2 py-0.5 text-xs font-semibold text-accent-text tabular-nums">{items.length}</span> : null} />
-      <div className="wl-step-body flex flex-col gap-3">
+    <section aria-labelledby="attachments-heading" className="lg-panel lg-attach">
+      <div className="lg-head">
+        <h2 id="attachments-heading">Files and links</h2>
+        {items.length ? <p>{items.length}</p> : null}
+      </div>
 
       {/* The whole drop zone is the browse button too. */}
       <button
@@ -104,19 +104,17 @@ export function AttachmentsSection({ workLogId, initial, onCountChange }: { work
         onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
         onDragLeave={() => setDragging(false)}
         onDrop={(event) => { event.preventDefault(); setDragging(false); void upload(event.dataTransfer.files); }}
-        className={cn(
-          "flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed px-4 py-4 text-center transition-colors duration-150 disabled:cursor-wait",
-          dragging ? "border-primary bg-primary-subtle" : "border-border-strong/50 bg-surface hover:border-primary",
-        )}
+        className="lg-drop"
+        data-over={dragging || undefined}
       >
-        {uploading ? <Loader2 className="size-5 animate-spin text-accent-text" aria-hidden="true" /> : <UploadCloud className="size-5 text-accent-text" aria-hidden="true" />}
-        <span className="text-sm font-semibold text-text">{uploading ? "Uploading…" : "Drop files, paste a screenshot, or browse"}</span>
-        <span className="text-xs text-text-muted">Up to 10 MB each</span>
+        {uploading ? <Loader2 className="size-5 animate-spin" aria-hidden="true" /> : <UploadCloud className="size-5" aria-hidden="true" />}
+        <b>{uploading ? "Uploading…" : "Drop files or browse"}</b>
+        <small>Up to 10 MB each. A screenshot pasted on the page lands here too.</small>
       </button>
       <input ref={fileRef} type="file" multiple className="sr-only" id="attachment-files" tabIndex={-1} aria-hidden="true" onChange={(event) => event.target.files && void upload(event.target.files)} />
 
       <label htmlFor="attachment-url" className="sr-only">Link URL</label>
-      <Input id="attachment-url" type="url" inputMode="url" value={url} placeholder="Paste a link — PR, Jira, course" aria-invalid={linkError ? true : undefined} onChange={(event) => { setUrl(event.target.value); setLinkError(""); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addLink(); } }} />
+      <Input id="attachment-url" type="url" inputMode="url" value={url} placeholder="Paste a link" aria-invalid={linkError ? true : undefined} onChange={(event) => { setUrl(event.target.value); setLinkError(""); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addLink(); } }} />
       <div className="flex items-center gap-2">
         <label htmlFor="attachment-label" className="sr-only">Link label (optional)</label>
         <Input id="attachment-label" value={label} maxLength={160} placeholder="Label (optional)" className="min-w-0 flex-1" onChange={(event) => setLabel(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addLink(); } }} />
@@ -125,18 +123,14 @@ export function AttachmentsSection({ workLogId, initial, onCountChange }: { work
       {linkError ? <p className="text-xs font-medium text-danger" role="alert">{linkError}</p> : null}
 
       {items.length > 0 ? (
-        <ul className="-mx-1 mt-1 flex flex-col divide-y divide-border border-t border-border pt-1">
+        <ul className="lg-files">
           {items.map((item) => (
-            <li key={item.id} className="flex items-center gap-2.5 px-1 py-2">
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface text-accent-text" aria-hidden="true">
-                {item.kind === "Link" ? <Link2 className="size-4" /> : <FileText className="size-4" />}
-              </span>
-              <a href={attachmentHref(item)} target="_blank" rel="noopener noreferrer" className="group min-w-0 flex-1">
-                <span className="flex items-center gap-1 text-sm font-semibold text-text group-hover:text-accent-text">
-                  <span className="truncate">{item.name}</span>
-                  <ExternalLink className="size-3 shrink-0 opacity-60" aria-hidden="true" />
-                </span>
-                <span className="block truncate text-xs text-text-muted">{item.kind === "Link" ? item.url : formatBytes(item.size)}</span>
+            <li key={item.id}>
+              <a href={attachmentHref(item)} target="_blank" rel="noopener noreferrer" title={item.kind === "Link" ? item.url ?? undefined : undefined}>
+                {item.kind === "Link" ? <Link2 aria-hidden="true" /> : <FileText aria-hidden="true" />}
+                <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                {item.kind === "Link" ? <ExternalLink aria-hidden="true" /> : <small>{formatBytes(item.size)}</small>}
+                <span className="sr-only">(opens in a new tab)</span>
               </a>
               <Button variant="ghost" size="sm" iconOnly aria-label={`Remove ${item.name}`} title={`Remove ${item.name}`} disabled={removingId === item.id} onClick={() => void remove(item)}>
                 {removingId === item.id ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
@@ -145,7 +139,6 @@ export function AttachmentsSection({ workLogId, initial, onCountChange }: { work
           ))}
         </ul>
       ) : null}
-      </div>
     </section>
   );
 }

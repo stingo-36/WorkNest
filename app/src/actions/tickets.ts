@@ -9,7 +9,6 @@ import {
   addTicketWorkUpdate,
   appendTicketHistoryEntry as appendTicketHistoryEntryRow,
   createTicket as createTicketRow,
-  deleteTicket as deleteTicketRow,
   deleteTicketHistoryEntry as deleteTicketHistoryEntryRow,
   detachTicketFromWorkLog as detachTicketRow,
   findTicketByKeyWithHistory,
@@ -23,7 +22,6 @@ import {
   appendTicketHistoryEntrySchema,
   createTicketSchema,
   deleteTicketHistoryEntrySchema,
-  deleteTicketSchema,
   detachTicketFromWorkLogSchema,
   findTicketSchema,
   listTicketsSchema,
@@ -246,22 +244,5 @@ export async function deleteTicketHistoryEntry(input: unknown) {
   if (!removed) return notFound("Ticket update not found");
 
   revalidateTickets(parsed.data.ticketId);
-  return ok({ deleted: true });
-}
-
-/**
- * Destructive: removes the ticket AND its whole history.
- * This is NOT what removing a ticket from a work log does — use
- * `detachTicketFromWorkLog` for that.
- */
-export async function deleteTicket(input: unknown) {
-  const userId = await requireUserId();
-  const parsed = parseOrFail(deleteTicketSchema, input);
-  if (!parsed.ok) return parsed;
-
-  const removed = await deleteTicketRow(userId, parsed.data.ticketId);
-  if (!removed) return notFound("Ticket not found");
-
-  revalidateTickets();
   return ok({ deleted: true });
 }

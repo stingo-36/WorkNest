@@ -71,16 +71,19 @@ npm run dev                   # http://localhost:3000
 |---|---|
 | **Work Logs** | One log per day: meeting notes, ticket work, learning notes, attachments. Grouped by sprint. Holiday/leave days. Copy a day as plain text. |
 | **Tickets** | Find or create a ticket *inside* today's log. Work history is append-only — yesterday's update is never overwritten. Five-stage workflow. |
-| **Tracker** | The landing page: to-dos (Needs you / Coming up), follow-ups ("what did I tell whom, and when") with a People card, personal sticky notes and notes. Notes are edited in place and every earlier version is kept. |
+| **Dashboard** | The landing page: what needs you across every section, and where each one stands. |
+| **Tracker** | To-dos (Needs you / Coming up), follow-ups ("what did I tell whom, and when") with a People card, personal sticky notes and notes. Notes are edited in place and every earlier version is kept. |
 | **Notes** | Notebooks → sections → pages with a rich-text editor. |
 | **Resources** | Links, docs, tools, commands and snippets with searchable tags, one page per type. The Drupal type can fill itself from a Gmail label. |
 | **Favourites** | Everything you've starred, in one place. |
 | **Reports** | A "5-15" report per sprint, built from your work logs, ready to paste into a doc. |
-| **Achievements** | Certifications, courses and awards on a timeline, with the certificate attached. |
+| **Achievements** | Certifications, courses and awards laid out by year and month, with the certificate attached. |
+| **Contributions** | Open-source fixes and the steps each goes through, from fixed on your Mac to merged. They fill in by themselves, from your Mac and drupal.org. |
+| **Repositories** | All your GitHub repositories, public and private, with search. Read only, through GitHub's MCP server. |
 | **AI summaries** | Optional: a short summary of any day and the sprint report, written by AI (your own OpenRouter or Groq key, free models work). No key → no AI; nothing is invented. |
 | **Ask** | Chat about your own records, with links to the sources; it can propose Tracker changes you confirm with one click. |
 | **Quick log** | Paste rough text, get an AI draft, review it, then apply it as a work log, to-dos or follow-ups. |
-| **Profile** | Your name, sprint calendar, whether you track tickets, your AI keys and Gmail import. |
+| **Profile** | Your name, sprint calendar, whether you track tickets, your AI keys, Gmail import and GitHub connection. |
 | **Phone + install** | Install WorkNest as an app; the Kaizen phone app can read and add Tracker entries and Resources. |
 
 Full product spec: [PRD.md](PRD.md).
@@ -117,7 +120,7 @@ More scripts (extra seeds, hosted DB) are listed in [Architecture.md](Architectu
 | `AUTH_TRUST_HOST` | `true` |
 | `SEED_EMAIL` · `SEED_PASSWORD` | The demo account the seed creates |
 | `HOSTED_DATABASE_URL` | Only for deploying — see below |
-| `OPENROUTER_API_KEY` | Optional server-wide AI key. Each user can also add their own in **Profile → Account**. |
+| `OPENROUTER_API_KEY` | Optional server-wide AI key. Each user can also add their own in **Profile → Connections**. |
 | `OPENROUTER_MODEL` | Optional comma-separated model list (default: free models) |
 | `GROQ_API_KEY` · `GROQ_MODEL` | Optional backup AI, used when OpenRouter fails or has no key |
 | `GROQ_MAX_REQUEST_TOKENS` · `OPENROUTER_MAX_REQUEST_TOKENS` | Optional cap on one AI request; bigger inputs are trimmed to fit |

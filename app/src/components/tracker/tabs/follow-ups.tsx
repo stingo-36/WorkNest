@@ -7,13 +7,13 @@ import { Field } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { UpdateEditor, type EditorValue } from "@/components/tracker/update-editor";
 import { nextReminder } from "@/lib/tracker-rules";
-import { Avatar, ChannelSelect, DatePanel, DateTool, FinishedGroup, ListGroup, ListsContext, PILL, PILL_INK, PersonAutocomplete, PillPanel, StarTool, ToolButton, type TrackerEntry, byCompleted, byNeed, defaultChannel, followStateOf, important, matches, needsYou, useCreate, useFocusInPopup } from "@/components/tracker/kit";
-import { FollowUpRow } from "@/components/tracker/rows";
+import { ActionPill, Avatar, ChannelSelect, DatePanel, DateTool, DeleteEntry, FavouriteToggle, FinishedGroup, LatestLine, ListsContext, NudgePill, PILL, PILL_INK, PersonAutocomplete, PillPanel, StarTool, ToolButton, type TrackerEntry, ago, byCompleted, byNeed, dayLabel, defaultChannel, followStateOf, important, markDone, matches, needsYou, useCreate, useFocusInPopup } from "@/components/tracker/kit";
+import { FinishedRow } from "@/components/tracker/rows";
 
 /**
- * Simpler Tracker (2026-11-17): the list first — Your turn, Time to ping, Waiting on
- * them — and New follow-up opens the form in a popup, like New note (it used to sit
- * beside the list, and above it on phones). "Done" closes; "I pinged them" records a ping.
+ * Three columns (calm dashboard, 2026-12-11): Your turn, Time to ping, Waiting on
+ * them, each with its count, side by side from 1280px. New follow-up opens the form
+ * in a popup, like New note. "Done" closes; "I pinged them" records a ping.
  */
 export function FollowUpQueue({ entries, people, today, needle, onOpen }: { entries: TrackerEntry[]; people: string[]; today: string; needle: string; onOpen: (entry: TrackerEntry) => void }) {
   const [adding, setAdding] = useState(false);
@@ -35,31 +35,67 @@ export function FollowUpQueue({ entries, people, today, needle, onOpen }: { entr
     return next;
   }, [entries, today, needle]);
 
-  const row = (entry: TrackerEntry) => <FollowUpRow key={entry.id} entry={entry} today={today} inGroup onOpen={() => onOpen(entry)} />;
+  const lanes = [
+    { id: "turn", title: "Your turn", items: groups.replied, empty: "No replies waiting on you." },
+    { id: "ping", title: "Time to ping", items: groups.due, empty: "Nobody to chase today." },
+    { id: "wait", title: "Waiting on them", items: groups.waiting, empty: "Nothing out with anyone." },
+  ];
   const open = groups.replied.length + groups.due.length + groups.waiting.length;
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <div className="flex justify-end">
+    <div className="min-w-0">
+      <div className="tkd-bar-row">
+        <p>{open ? `${open} open` : "Nothing open"}</p>
         <button type="button" onClick={() => setAdding(true)} className={cn(PILL, PILL_INK, "gap-2")}>
           <Plus className="size-4.5" strokeWidth={2.4} aria-hidden="true" />
           New follow-up
         </button>
       </div>
-      {/* The same white list card as To-do (2026-11-17; was the older tinted lane). */}
-      <div className="tk-list">
-        {groups.replied.length ? <ListGroup title="Your turn" tone="today" count={groups.replied.length} hint="They replied — answer or press Done"><ol>{groups.replied.map(row)}</ol></ListGroup> : null}
-        {groups.due.length ? <ListGroup title="Time to ping" tone="needs" count={groups.due.length} hint="No reply by the reminder date"><ol>{groups.due.map(row)}</ol></ListGroup> : null}
-        {groups.waiting.length ? <ListGroup title="Waiting on them" tone="upcoming" count={groups.waiting.length}><ol>{groups.waiting.map(row)}</ol></ListGroup> : null}
-        {open === 0 ? <p className="tk-list-empty">{needle ? "Nothing matches." : "Nothing open. Press New follow-up to start one."}</p> : null}
-        {groups.closed.length ? <div className="tk-grp px-4 pb-3"><FinishedGroup verb="closed" entries={groups.closed} today={today} needle={needle} render={row} /></div> : null}
+      <div className="tkd-lanes">
+        {lanes.map((lane) => (
+          <section key={lane.id} aria-labelledby={`tkd-lane-${lane.id}`} className="tkd-panel tkd-lane">
+            <div className="tkd-lane-head"><h2 id={`tkd-lane-${lane.id}`}>{lane.title}</h2><b>{lane.items.length}</b></div>
+            {lane.items.length ? <ol>{lane.items.map((entry) => <Thread key={entry.id} entry={entry} today={today} onOpen={() => onOpen(entry)} />)}</ol> : <p className="tkd-empty">{needle ? "Nothing matches." : lane.empty}</p>}
+          </section>
+        ))}
       </div>
+      <FinishedGroup verb="closed" entries={groups.closed} today={today} needle={needle} render={(entry) => <FinishedRow key={entry.id} entry={entry} onOpen={() => onOpen(entry)} />} />
       {adding ? (
         <Modal open size="lg" onClose={() => setAdding(false)} title="New follow-up">
           <AddFollowUp people={people} today={today} onSaved={() => setAdding(false)} />
         </Modal>
       ) : null}
     </div>
+  );
+}
+
+/** The column says the state, so the card says when: "Replied 2d ago", "You wrote 3d ago via Slack · ping Tue 13 Oct". */
+function lastContact(entry: TrackerEntry, today: string) {
+  const last = entry.updates[0];
+  if (followStateOf(entry) === "replied") return `Replied ${ago(last!.occurredAt, today)}`;
+  const wrote = last ? `You wrote ${ago(last.occurredAt, today)}${last.channel ? ` via ${last.channel}` : ""}` : `Added ${ago(entry.createdAt, today)}`;
+  return entry.dueDate && entry.dueDate > today ? `${wrote} · ping ${dayLabel(entry.dueDate)}` : wrote;
+}
+
+/** One follow-up in its column: who, what it's about, the last message, then what to do about it. */
+function Thread({ entry, today, onOpen }: { entry: TrackerEntry; today: string; onOpen: () => void }) {
+  const person = entry.person ?? "Someone";
+  const replied = followStateOf(entry) === "replied";
+  return (
+    <li className="tkd-thread group">
+      <div className="flex items-center gap-3">
+        <span className="tkd-avatar" aria-hidden="true">{person.trim().charAt(0).toUpperCase()}</span>
+        <span className="min-w-0 flex-1 leading-snug"><b className="block truncate font-semibold">{person}</b><small className="text-sm text-text-muted" suppressHydrationWarning>{lastContact(entry, today)}</small></span>
+        <span className="-mr-2"><FavouriteToggle entry={entry} /></span>
+      </div>
+      <button type="button" onClick={onOpen} className="tkd-title tap-area">{entry.subject}</button>
+      <LatestLine entry={entry} />
+      <div className="flex w-full flex-wrap gap-2">
+        {replied ? <button type="button" onClick={onOpen} className="tkd-btn">Reply</button> : <NudgePill entry={entry} ink={needsYou(entry, today)} />}
+        <ActionPill label="Done" action={markDone(entry)} success="Closed" />
+        <span className="-mr-2 ml-auto"><DeleteEntry entry={entry} /></span>
+      </div>
+    </li>
   );
 }
 
