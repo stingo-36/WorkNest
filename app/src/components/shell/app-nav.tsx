@@ -41,7 +41,7 @@ const isContributions = (pathname: string) => pathname === "/contributions" || p
 const isReports = (pathname: string) => pathname === "/reports";
 /** The page's own tokens in globals.css; Work Logs and Tickets need none. The Dashboard uses the Tracker's. */
 const areaOf = (pathname: string) =>
-  isNotes(pathname) ? "notes" : isResources(pathname) ? "resources" : isContributions(pathname) ? "contributions" : isReports(pathname) ? "reports" : pathname === "/profile" ? "profile" : pathname === "/achievements" ? "achievements" : pathname === "/tracker" || pathname === "/dashboard" ? "tracker" : pathname === "/favourites" ? "favourites" : pathname === "/repositories" ? "repositories" : pathname.startsWith("/work-logs/") ? "log" : undefined;
+  isNotes(pathname) ? "notes" : isResources(pathname) ? "resources" : isContributions(pathname) ? "contributions" : isReports(pathname) ? "reports" : pathname === "/profile" ? "profile" : pathname === "/achievements" ? "achievements" : pathname === "/tracker" || pathname === "/dashboard" ? "tracker" : pathname === "/favourites" ? "favourites" : pathname === "/repositories" ? "repositories" : pathname.startsWith("/work-logs/") ? "log" : pathname === "/admin" ? "admin" : undefined;
 const isGraphite = (pathname: string) => pathname === "/work-logs" || pathname === "/tickets" || areaOf(pathname) !== undefined;
 
 /**

@@ -1,7 +1,7 @@
 "use client";
 
 import { Archive, ArchiveRestore, Pencil, Check, ChevronDown, ChevronRight, History, MessageSquareReply, Plus, RotateCcw, Send, Star, Trash2 } from "lucide-react";
-import { useContext, useRef, useState, useTransition } from "react";
+import { useContext, useEffect, useRef, useState, useTransition } from "react";
 import { format, parseISO } from "date-fns";
 import { addFollowUpUpdate, editFollowUpUpdate, editPersonalTodo, listUpdateRevisions, renameFollowUp, setNotePerson, deleteFollowUp, rescheduleFollowUp, setFollowUpAdded, setFollowUpArchived, setFollowUpPinned, setFollowUpStatus, setFollowUpTags } from "@/actions/follow-ups";
 import { cn } from "@/components/cn";
@@ -108,25 +108,34 @@ function EditableTitle({ entry, className }: { entry: TrackerEntry; className?: 
 }
 
 /** Facts, date, actions, add-an-update and the history — the opened entry's dialog. */
-export function EntryBody({ entry, tagSuggestions, onDeleted }: { entry: TrackerEntry; tagSuggestions: string[]; onDeleted: () => void }) {
-  if (entry.kind === "Note") return <NoteBody entry={entry} tagSuggestions={tagSuggestions} onDeleted={onDeleted} />;
-  return <TrackedEntryBody entry={entry} onDeleted={onDeleted} />;
+export function EntryBody({ entry, tagSuggestions, onClose }: { entry: TrackerEntry; tagSuggestions: string[]; onClose: () => void }) {
+  if (entry.kind === "Note") return <NoteBody entry={entry} tagSuggestions={tagSuggestions} onClose={onClose} />;
+  return <TrackedEntryBody entry={entry} onClose={onClose} />;
 }
 
 /** A to-do or follow-up, with an inline timeline for personal to-dos. */
-function TrackedEntryBody({ entry, onDeleted }: { entry: TrackerEntry; onDeleted: () => void }) {
+function TrackedEntryBody({ entry, onClose }: { entry: TrackerEntry; onClose: () => void }) {
   const { run, pending } = useRun();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [addingNote, setAddingNote] = useState(false);
   const [editingTodo, setEditingTodo] = useState(false);
   const editTodoButton = useRef<HTMLButtonElement>(null);
+  /** Something typed in the message box that isn't saved yet. */
+  const [draft, setDraft] = useState(false);
   const isDone = entry.status === "Done";
   const kind = entry.kind;
   const state = kind === "FollowUp" ? followStateOf(entry) : null;
 
   const doneLabel = kind === "Note" ? (isDone ? "Restore" : "Archive") : kind === "FollowUp" ? (isDone ? "Reopen" : "Done") : isDone ? "Reopen" : "Mark done";
   const doneToast = kind === "Note" ? (isDone ? "Restored" : "Archived") : isDone ? "Reopened" : kind === "FollowUp" ? "Closed" : "Done";
+
+  /** Done finishes the entry and closes the popup (2026-12-11), unless that would lose something typed. */
+  function toggleDone() {
+    const unsaved = draft || editingTodo;
+    const toastText = !isDone && unsaved ? `${doneToast}. Your text isn't saved yet.` : doneToast;
+    run(() => setFollowUpStatus({ followUpId: entry.id, status: isDone ? "Open" : "Done" }), toastText, isDone || unsaved ? undefined : onClose);
+  }
 
   // Notes archive through their main button (status); to-dos and follow-ups have their own.
   const canArchive = kind !== "Note";
@@ -199,7 +208,7 @@ function TrackedEntryBody({ entry, onDeleted }: { entry: TrackerEntry; onDeleted
           </Button>
         </>
       ) : null}
-      <Button size="sm" variant={isDone ? "secondary" : "primary"} onClick={() => run(() => setFollowUpStatus({ followUpId: entry.id, status: isDone ? "Open" : "Done" }), doneToast)}>
+      <Button size="sm" variant={isDone ? "secondary" : "primary"} disabled={pending} onClick={toggleDone}>
         {isDone ? <RotateCcw aria-hidden="true" /> : <Check aria-hidden="true" />}
         {doneLabel}
       </Button>
@@ -258,7 +267,7 @@ function TrackedEntryBody({ entry, onDeleted }: { entry: TrackerEntry; onDeleted
             </div>
             {!editingTodo && body ? <ChecklistBody entry={entry} /> : null}
             <div id={`todo-composer-${entry.id}`} hidden={!addingNote}>
-              {addingNote ? <AddUpdateForm key={entry.updates.length} entry={entry} autoFocus /> : null}
+              {addingNote ? <AddUpdateForm key={entry.updates.length} entry={entry} autoFocus onDraft={setDraft} /> : null}
             </div>
             <Timeline entry={entry} className={body || editingTodo || addingNote ? "border-t border-border pt-5" : undefined} />
           </div>
@@ -268,7 +277,7 @@ function TrackedEntryBody({ entry, onDeleted }: { entry: TrackerEntry; onDeleted
           <div className="flex min-w-0 flex-col gap-6">
             {details}
             {actions}
-            <AddUpdateForm key={entry.updates.length} entry={entry} />
+            <AddUpdateForm key={entry.updates.length} entry={entry} onDraft={setDraft} />
           </div>
           <Timeline entry={entry} className="border-t border-border pt-5 md:border-t-0 md:border-l md:pt-0 md:pl-8" />
         </div>
@@ -283,7 +292,7 @@ function TrackedEntryBody({ entry, onDeleted }: { entry: TrackerEntry; onDeleted
         onCancel={() => setConfirmDelete(false)}
         onConfirm={() => {
           setConfirmDelete(false);
-          onDeleted();
+          onClose();
           run(() => deleteFollowUp({ followUpId: entry.id }), "Deleted");
         }}
       />
@@ -357,7 +366,7 @@ function NoteTagsEditor({ entry, suggestions }: { entry: TrackerEntry; suggestio
  * Appends to the record. A follow-up picks who spoke — you, or them — so the
  * board knows whether it's still waiting. Earlier rows are edited in the Timeline.
  */
-function AddUpdateForm({ entry, autoFocus }: { entry: TrackerEntry; autoFocus?: boolean }) {
+function AddUpdateForm({ entry, autoFocus, onDraft }: { entry: TrackerEntry; autoFocus?: boolean; /** Whether the box holds unsaved text. */ onDraft: (unsaved: boolean) => void }) {
   const { run, pending } = useRun();
   const isFollowUp = entry.kind === "FollowUp";
   const [fromThem, setFromThem] = useState(isFollowUp && followStateOf(entry) === "waiting");
@@ -368,6 +377,11 @@ function AddUpdateForm({ entry, autoFocus }: { entry: TrackerEntry; autoFocus?: 
 
   const label = isFollowUp ? (fromThem ? `What did ${person} say?` : "What did you tell them?") : entry.kind === "Task" ? "Add a note" : "Add to this note";
   const canSave = fromThem || value.hasContent;
+
+  useEffect(() => {
+    onDraft(value.hasContent);
+    return () => onDraft(false);
+  }, [onDraft, value.hasContent]);
 
   function save() {
     if (!canSave) return;
@@ -380,7 +394,7 @@ function AddUpdateForm({ entry, autoFocus }: { entry: TrackerEntry; autoFocus?: 
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
       {isFollowUp ? (
-        <div role="radiogroup" aria-label="Who said it" className="flex w-fit gap-1 rounded-full border border-border bg-surface p-0.5">
+        <div role="radiogroup" aria-label="Who said it" className="flex w-fit max-w-full gap-1 rounded-3xl border border-border bg-surface p-0.5 max-xs:w-full max-xs:flex-col">
           {[
             { value: false, label: "I followed up", Icon: Send },
             { value: true, label: `${person} replied`, Icon: MessageSquareReply },
@@ -392,12 +406,12 @@ function AddUpdateForm({ entry, autoFocus }: { entry: TrackerEntry; autoFocus?: 
               aria-checked={fromThem === option.value}
               onClick={() => setFromThem(option.value)}
               className={cn(
-                "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-colors duration-150",
+                "inline-flex h-8 min-w-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm max-md:h-11 font-semibold transition-colors duration-150",
                 fromThem === option.value ? "bg-sidebar text-sidebar-fg" : "text-text-muted hover:text-text",
               )}
             >
-              <option.Icon className="size-3.5" aria-hidden="true" />
-              {option.label}
+              <option.Icon className="size-3.5 shrink-0 max-md:hidden" aria-hidden="true" />
+              <span className="truncate">{option.label}</span>
             </button>
           ))}
         </div>
@@ -433,7 +447,7 @@ function AddUpdateForm({ entry, autoFocus }: { entry: TrackerEntry; autoFocus?: 
  * A toolbar (summary · Details · Edit / Add · Archive · ★ · delete), an optional
  * Details panel (with, date, tags), then the text full width, edited in place.
  */
-function NoteBody({ entry, tagSuggestions, onDeleted }: { entry: TrackerEntry; tagSuggestions: string[]; onDeleted: () => void }) {
+function NoteBody({ entry, tagSuggestions, onClose }: { entry: TrackerEntry; tagSuggestions: string[]; onClose: () => void }) {
   const { run, pending } = useRun();
   const meeting = meetingOf(entry);
   const isDone = entry.status === "Done";
@@ -567,7 +581,7 @@ function NoteBody({ entry, tagSuggestions, onDeleted }: { entry: TrackerEntry; t
         onCancel={() => setConfirmDelete(false)}
         onConfirm={() => {
           setConfirmDelete(false);
-          onDeleted();
+          onClose();
           run(() => deleteFollowUp({ followUpId: entry.id }), "Deleted");
         }}
       />

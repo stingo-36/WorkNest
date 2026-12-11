@@ -180,7 +180,7 @@ function AddFollowUp({ people, today, onSaved }: { people: string[]; today: stri
             aria-checked={mode === key}
             onClick={() => { setMode(key); setDate(defaultFollowDate(key, today)); setError(undefined); }}
             className={cn(
-              "inline-flex h-9 cursor-pointer items-center rounded-full px-4 text-sm font-semibold transition-colors duration-150",
+              "inline-flex h-9 max-md:h-11 cursor-pointer items-center rounded-full px-4 text-sm font-semibold transition-colors duration-150",
               mode === key ? "bg-sidebar text-sidebar-fg" : "text-text-muted hover:text-text",
             )}
           >

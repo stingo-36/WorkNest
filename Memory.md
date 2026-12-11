@@ -25,6 +25,10 @@
 
 ## Decisions
 
+- **2026-12-11 — A notebook is shared by a secret link, and turning it off kills that link.** The owner asked for a public
+  link per notebook. The secret is 18 random bytes in `Note.shareToken`, kept as plain text so the owner can copy it again.
+  Make private or trash clears it, so sharing again makes a new link and old copies stay dead. The whole notebook is
+  shared, not single pages. `getSharedNote` selects nothing about the owner, and sharing leaves `updatedAt` alone.
 - **2026-12-11 — The Gmail import rides on the Mac check.** The owner wanted it without opening Resources. The Mac already
   calls WorkNest every 15 minutes, so there is no second timer; the six-hour limit stays in `syncGmail`.
 - **2026-12-11 — Contribution dates come from drupal.org, not from when a step was ticked.** Entries added in bulk all
@@ -1411,6 +1415,12 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-11 — Notes: Share button and public link, read only, with its own page for dead links — `components/notes/{ShareDialog,NoteReader,reader-props}.tsx`, `app/share/[token]/`, `api/shared-notes/`, `lib/note-store.ts`, migration `20261212080000_note_share_link`
+- 2026-12-11 — Responsive check of every page and popup at 320–1440px: ticket history in a log no longer squeezed (its rule also hit the update's bullets), Dashboard side lists fit phones, one page-title size, Geist behind `font-sans`/`font-mono` on graphite pages, 44px targets, Tracker To-do and Admin go to two columns later, Admin in Graphite and ice, `/settings` redirects to Profile (`ComingSoonPage`, `PageHeader` removed) — `app/globals.css`, `app/(app)/{dashboard,tracker,favourites,repositories,work-logs}/**/*.css`, `app/(marketing)/home.css`, `components/{admin,ask,notes,shell,tracker,work-log}/`
+- 2026-12-11 — Repositories: one list with the chosen one open beside it, sorting and Copy; dates use the last push. GitHub's MCP search only sends `pushed_at` with `minimal_output: false` — `components/repositories/repositories-board.tsx`, `lib/github.ts`, `repositories.css`
+- 2026-12-11 — Profile redesigned from the approved mockup: graphite band, connection tiles, one list at a time with Undo on remove — `components/profile/{profile-form,list-editors,gmail-settings}.tsx`, `globals.css` (`.pb-*`)
+- 2026-12-11 — Done / Mark done closes the Tracker entry dialog; it stays open when there is unsaved text — `components/tracker/entry-dialog.tsx`, `tracker-board.tsx`
+- 2026-12-11 — Profile: connection settings and Change password open in a popup instead of under the cards (owner asked); `Modal` gained `closeOnBackdrop` — `components/profile/{profile-form,password-settings,ai-settings,claude-settings}.tsx`, `components/ui/modal.tsx`, `app/globals.css`
 - 2026-12-11 — Removed the empty `/tasks` and `/links` pages (owner's choice; Tracker and Resources cover them). The tables stay.
 - 2026-12-11 — Unused code removed: Task/Link actions and their schemas (the tables and data stay), the ticket delete action, `Badge`, `TagIcon`, `NOTE_EXTENSIONS`, small leftovers, unused styles and the `motion` package. `restoreNote` is unused too but kept: deleted notes need it to come back — `actions/{content,tickets}.ts`, `lib/{content,tickets,validation,mobile-api}.ts`, `components/ui/{badge,input,tag-icon,ticket-status-badge}.tsx`, `components/notes/editor-extensions.ts`, `components/tracker/kit.tsx`, CSS
 - 2026-12-11 — Gmail import also runs in the background, with the Mac check — `app/api/contributions/check/route.ts`, `components/profile/gmail-settings.tsx`

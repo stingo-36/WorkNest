@@ -118,7 +118,7 @@ function Tool({ label, active, disabled, onClick, children }: { label: string; a
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className={cn(
-        "grid size-10 shrink-0 cursor-pointer place-items-center rounded-md transition-colors duration-150 disabled:pointer-events-none disabled:opacity-40 md:size-9",
+        "grid size-11 shrink-0 cursor-pointer place-items-center rounded-md transition-colors duration-150 disabled:pointer-events-none disabled:opacity-40 md:size-9",
         active ? "bg-surface-2 text-primary" : "text-text-muted hover:bg-surface-2 hover:text-text",
       )}
     >

@@ -68,7 +68,7 @@ export function PageEditor({
               autoComplete="off"
               aria-invalid={titleErrors?.length ? true : undefined}
               aria-describedby={titleErrors?.length ? `${titleId}-error` : undefined}
-              className="nt-title min-h-10 w-full min-w-0 flex-1 rounded-sm bg-transparent font-bold tracking-[-0.015em] text-text outline-none placeholder:text-text-subtle focus:shadow-[0_2px_0_var(--c-primary)] aria-invalid:shadow-[0_2px_0_var(--c-danger)] max-md:basis-full"
+              className="nt-title min-h-11 w-full min-w-0 flex-1 rounded-sm bg-transparent font-bold tracking-[-0.015em] text-text outline-none placeholder:text-text-subtle focus:shadow-[0_2px_0_var(--c-primary)] aria-invalid:shadow-[0_2px_0_var(--c-danger)] max-md:basis-full"
               style={{ fontFamily: "var(--font-heading)" }}
             />
             {/* Keyed by section so moving the page closes the menu. */}

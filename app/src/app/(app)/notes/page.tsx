@@ -29,6 +29,7 @@ export default async function NotesPage() {
           accent,
           cover: noteCover(accent),
           favorite: note.favorite,
+          shared: note.sharedAt !== null,
           sections: note.sections,
           updatedLabel: note.updatedAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
         };

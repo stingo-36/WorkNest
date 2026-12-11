@@ -2,7 +2,7 @@
 
 import type { JSONContent } from "@tiptap/core";
 import { ArrowLeft, Maximize2, Minimize2, PanelRight } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { saveNotePage } from "@/actions/notes";
@@ -10,8 +10,9 @@ import { cn } from "@/components/cn";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { SaveStatusIndicator, SaveStatusProvider, useAutosave } from "@/components/work-log/save-status";
-import { ARTIFACT_SANDBOX, artifactUrl } from "@/lib/note-artifacts";
+import { ARTIFACT_SANDBOX } from "@/lib/note-artifacts";
 
+import { ArtifactUrlContext } from "./ArtifactBlock";
 import type { ArtifactAttrs } from "./editor-extensions";
 import { joinNotes, splitNotes } from "./page-notes";
 import { RichTextEditor } from "./RichTextEditor";
@@ -32,6 +33,7 @@ export function ArtifactStudy({
   page,
   artifact,
   fullscreen,
+  readOnly = false,
   onEdit,
   onClose,
 }: {
@@ -39,6 +41,8 @@ export function ArtifactStudy({
   page: Page;
   artifact: ArtifactAttrs;
   fullscreen: { on: boolean; toggle: () => void };
+  /** Opened through a public link: the artifact alone, no notes to write. */
+  readOnly?: boolean;
   /** The page's new content, on every edit (for the reader behind to show on return). */
   onEdit: (content: JSONContent) => void;
   onClose: () => void;
@@ -46,7 +50,8 @@ export function ArtifactStudy({
   const [notesBeside, setNotesBeside] = useState(isWide);
   // Full screen starts with the artifact alone; leaving it brings the notes back.
   const [notesInFull, setNotesInFull] = useState(false);
-  const notesOpen = fullscreen.on ? notesInFull : notesBeside;
+  const urlOf = useContext(ArtifactUrlContext);
+  const notesOpen = !readOnly && (fullscreen.on ? notesInFull : notesBeside);
   const toggleNotes = () => (fullscreen.on ? setNotesInFull : setNotesBeside)((open) => !open);
 
   const back = useRef<HTMLButtonElement>(null);
@@ -72,7 +77,9 @@ export function ArtifactStudy({
         "fixed right-0 flex flex-col gap-3 bg-[var(--c-wl-page)] px-3 pb-3 md:px-6 md:pb-5",
         fullscreen.on
           ? "inset-0 z-50"
-          : "top-[var(--dock-clearance)] bottom-[calc(4.25rem+env(safe-area-inset-bottom))] left-0 z-20 lg:bottom-0 lg:left-[15.5rem]",
+          : readOnly
+            ? "top-[var(--dock-clearance)] bottom-0 left-0 z-20"
+            : "top-[var(--dock-clearance)] bottom-[calc(4.25rem+env(safe-area-inset-bottom))] left-0 z-20 lg:bottom-0 lg:left-[15.5rem]",
       )}
     >
       <header className="flex min-h-14 items-center gap-2 md:gap-3">
@@ -80,9 +87,11 @@ export function ArtifactStudy({
           <ArrowLeft aria-hidden="true" /> <span className="max-md:hidden">Notebook</span>
         </Button>
         <h2 className="min-w-0 flex-1 truncate text-md font-semibold text-text">{artifact.title}</h2>
-        <Button size="sm" variant={notesOpen ? "subtle" : "secondary"} onClick={toggleNotes} aria-pressed={notesOpen}>
-          <PanelRight aria-hidden="true" /> My notes
-        </Button>
+        {readOnly ? null : (
+          <Button size="sm" variant={notesOpen ? "subtle" : "secondary"} onClick={toggleNotes} aria-pressed={notesOpen}>
+            <PanelRight aria-hidden="true" /> My notes
+          </Button>
+        )}
         <Button
           size="sm"
           variant="secondary"
@@ -99,18 +108,20 @@ export function ArtifactStudy({
       <div className={cn("grid min-h-0 flex-1 gap-4", notesOpen && "md:grid-cols-[minmax(0,1fr)_17.5rem] xl:grid-cols-[minmax(0,1fr)_21rem]")}>
         <div className={cn("min-h-0 overflow-hidden rounded-2xl border border-border bg-surface", notesOpen && "max-md:hidden")}>
           <iframe
-            src={artifactUrl(artifact.artifactId)}
+            src={urlOf(artifact.artifactId)}
             title={artifact.title}
             sandbox={ARTIFACT_SANDBOX}
             allow="fullscreen; clipboard-write"
             className="block size-full border-0"
           />
         </div>
-        <div className={cn("min-h-0", !notesOpen && "hidden")}>
-          <SaveStatusProvider>
-            <PageNotes noteId={noteId} page={page} onEdit={onEdit} />
-          </SaveStatusProvider>
-        </div>
+        {readOnly ? null : (
+          <div className={cn("min-h-0", !notesOpen && "hidden")}>
+            <SaveStatusProvider>
+              <PageNotes noteId={noteId} page={page} onEdit={onEdit} />
+            </SaveStatusProvider>
+          </div>
+        )}
       </div>
     </section>,
     // Inside .app-shell for the workspace palette, outside the page's entrance

@@ -89,7 +89,7 @@ Checklist:
    automatically (`proxy.ts` + `(app)/layout.tsx`). Use `requireUserId()` for data.
 2. `export const metadata = { title: "…" }` (the root template adds "· WorkNest").
 3. Start the page with `PageHead` from `components/shell/page-head.tsx` (title, meta,
-   optional action). Some older pages still use `PageHeader`; new pages use `PageHead`.
+   optional action). The other pages have their own header, with the same `--page-title-size`.
 4. For the nav, add an entry to `PRIMARY_NAV` in `components/shell/nav-items.ts`
    (Lucide icon). If it depends on a user setting, filter it in `navFor()` and also
    guard the page (see `/tickets` redirect).
@@ -106,8 +106,8 @@ Checklist:
 
 ## 5. Turn a "Coming soon" route into a real feature
 
-Only `/settings` still renders `ComingSoonPage` (`/tasks` and `/links` were removed on 2026-12-11: Tracker and
-Resources cover them).
+None are left: `/settings` redirects to `/profile`, and `/tasks` and `/links` were removed (2026-12-11; Tracker and
+Resources cover them). For a route that is added this way again:
 
 1. Confirm with the owner that it's wanted.
 2. Replace the page body; write its actions (recipe 2 pattern); add a nav item (recipe 4).

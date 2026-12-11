@@ -10,6 +10,8 @@ import { NoteIcon } from "@/components/notes/NoteIcon";
 import type { NoteSummary } from "@/lib/notes";
 
 export type LibraryNote = Pick<NoteSummary, "id" | "title" | "description" | "iconName" | "iconLibrary" | "favorite" | "sections"> & {
+  /** Its public link is on. */
+  shared: boolean;
   /** the notebook's own colour, filling its tile in the list */
   accent: string;
   /** `noteCover()`: the colours of the card's cover */
@@ -59,7 +61,7 @@ export function NoteLibrary({ notes, last }: { notes: LibraryNote[]; last: { not
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-3xl font-bold text-text md:text-4xl" style={{ fontFamily: "var(--font-heading)" }}>Notes</h1>
+        <h1 className="page-title mr-auto">Notes</h1>
         {notes.length ? (
           <label className="nt-find max-md:order-last max-md:w-full md:w-96 md:shrink">
             <Search aria-hidden="true" className="size-4 shrink-0" />
@@ -168,7 +170,7 @@ function NotebookRow({ note, current, found, onPick }: { note: LibraryNote; curr
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-md font-semibold text-text">{note.title}</span>
           <span className="truncate text-sm text-text-muted">
-            {found ? plural(found, "matching page") : `${plural(pagesIn(note), "page")}, edited ${note.updatedLabel}`}
+            {found ? plural(found, "matching page") : `${plural(pagesIn(note), "page")}, edited ${note.updatedLabel}${note.shared ? ", public" : ""}`}
           </span>
         </span>
       </button>

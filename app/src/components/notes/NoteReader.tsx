@@ -2,18 +2,21 @@
 
 import type { JSONContent } from "@tiptap/core";
 import { useReducedMotion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Maximize2, Minimize2, Pencil, Search, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Globe, Maximize2, Minimize2, Pencil, Search, Share2, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { deleteNote, toggleNoteFavorite } from "@/actions/notes";
 import { cn } from "@/components/cn";
+import { ArtifactUrlContext } from "@/components/notes/ArtifactBlock";
 import { ArtifactStudy } from "@/components/notes/ArtifactStudy";
 import type { ArtifactAttrs } from "@/components/notes/editor-extensions";
 import { NoteViewer } from "@/components/notes/NoteViewer";
 import { SectionTabs } from "@/components/notes/SectionTabs";
+import { ShareDialog } from "@/components/notes/ShareDialog";
 import { isJumping, NOTE_SCROLL_END, smoothScrollTo } from "@/components/notes/smooth-scroll";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
+import { artifactUrl, sharedArtifactUrl } from "@/lib/note-artifacts";
 import { rememberLastPage } from "@/lib/notes";
 
 export type ReaderPage = { id: string; title: string; content: unknown };
@@ -25,13 +28,16 @@ const sectionAnchor = (id: string) => `section-${id}`;
 /** How far below the top of the screen a heading counts as "the one you're reading". */
 const READING_LINE = 180;
 /** Where a jumped-to page title lands: just below the phone header, or the top edge from lg. */
-const landingOffset = () => (window.matchMedia("(min-width: 64rem)").matches ? 24 : 80);
+const landingOffset = () => (!document.querySelector(".nt-shared") && window.matchMedia("(min-width: 64rem)").matches ? 24 : 80);
 
 /**
  * Reading view for one notebook (2026-12-10): a bar in its language's colour, its
  * sections as tabs, and every page of the open section one after another on one
  * white sheet. The list beside it finds any page in the notebook and follows the
  * one on screen. Page bodies mount lazily (see NoteViewer).
+ *
+ * With `sharedToken` it is someone reading the public link: no way back to the
+ * owner's notes, no stars, trash or editing.
  *
  * `#page-…` and `#section-…` links open the right section first, from anywhere.
  */
@@ -41,6 +47,8 @@ export function NoteReader({
   cover,
   iconColor,
   sections,
+  shareToken: savedToken = null,
+  sharedToken,
 }: {
   note: { id: string; title: string; description: string | null; favorite: boolean; updatedLabel: string };
   icon: ReactNode;
@@ -48,7 +56,15 @@ export function NoteReader({
   cover: Record<string, string>;
   iconColor: string;
   sections: ReaderSection[];
+  /** Owner: the secret in this note's public link, null while it is private. */
+  shareToken?: string | null;
+  /** Visitor: the secret they came in with. */
+  sharedToken?: string;
 }) {
+  const visitor = sharedToken !== undefined;
+  const [shareToken, setShareToken] = useState(savedToken);
+  const [sharing, setSharing] = useState(false);
+  const urlOf = useMemo(() => (sharedToken === undefined ? artifactUrl : sharedArtifactUrl(sharedToken)), [sharedToken]);
   const reduceMotion = Boolean(useReducedMotion());
   const [sectionId, setSectionId] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -66,8 +82,8 @@ export function NoteReader({
   const active = section?.pages.find((page) => page.id === activeId) ?? section?.pages[0];
 
   useEffect(() => {
-    if (active) rememberLastPage(note.id, active.id);
-  }, [note.id, active]);
+    if (active && !visitor) rememberLastPage(note.id, active.id);
+  }, [note.id, active, visitor]);
 
   /** Opens a page wherever it is, and scrolls to it once its section is drawn. */
   const openPage = useCallback(
@@ -180,16 +196,16 @@ export function NoteReader({
   );
 
   return (
-    <>
+    <ArtifactUrlContext.Provider value={urlOf}>
       <div inert={study !== null} data-note-fullscreen={fullscreen.on ? "" : undefined} className="min-w-0">
         <header style={cover as CSSProperties} className="nt-cover flex flex-wrap items-center gap-3 rounded-2xl p-3.5 md:flex-nowrap md:gap-4 md:px-5 md:py-4">
-          <Link href="/notes" aria-label="All notes" title="All notes" className="nt-icon" data-filled=""><ArrowLeft aria-hidden="true" /></Link>
+          {visitor ? null : <Link href="/notes" aria-label="All notes" title="All notes" className="nt-icon" data-filled=""><ArrowLeft aria-hidden="true" /></Link>}
           <span aria-hidden="true" style={{ color: iconColor }} className="nt-tile">{icon}</span>
           <div className="min-w-0 flex-[1_1_9rem]">
             <h1 className="nt-name text-2xl leading-tight font-bold break-words md:text-3xl">{note.title}</h1>
             {note.description ? <p className="mt-0.5 line-clamp-2 text-base">{note.description}</p> : null}
           </div>
-          <NoteActions note={note} pageId={active?.id} fullscreen={fullscreen} />
+          {visitor ? <FullscreenButton fullscreen={fullscreen} /> : <NoteActions note={note} pageId={active?.id} fullscreen={fullscreen} shared={shareToken !== null} onShare={() => setSharing(true)} />}
         </header>
 
         {section ? (
@@ -198,7 +214,7 @@ export function NoteReader({
             <div ref={bookRef} className="nt-book">
               <section aria-label={section.title} className="nt-sheet max-md:order-last">
                 {section.pages.length ? sheet : (
-                  <p className="text-base text-text-muted">No pages in this section yet. <Link href={`/notes/${note.id}/edit#section-${section.id}`} className="nt-link">Add one</Link></p>
+                  <p className="text-base text-text-muted">No pages in this section yet. {visitor ? null : <Link href={`/notes/${note.id}/edit#section-${section.id}`} className="nt-link">Add one</Link>}</p>
                 )}
                 {next ? (
                   <button type="button" onClick={() => openSection(next.id, true)} className="mt-11 flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl bg-primary-subtle px-5 py-4 text-left text-text transition-colors hover:bg-surface-3">
@@ -245,7 +261,7 @@ export function NoteReader({
           </>
         ) : (
           <p className="mt-5 rounded-2xl bg-surface px-6 py-14 text-center text-base text-text-muted">
-            This notebook has no sections yet. <Link href={`/notes/${note.id}/edit`} className="nt-link">Add one</Link>
+            This notebook has no sections yet. {visitor ? null : <Link href={`/notes/${note.id}/edit`} className="nt-link">Add one</Link>}
           </p>
         )}
       </div>
@@ -255,11 +271,13 @@ export function NoteReader({
           page={{ ...study.page, content: edited[study.page.id] ?? study.page.content }}
           artifact={study.artifact}
           fullscreen={fullscreen}
+          readOnly={visitor}
           onEdit={onStudyEdit}
           onClose={closeStudy}
         />
       ) : null}
-    </>
+      {sharing ? <ShareDialog note={note} token={shareToken} onChange={setShareToken} onClose={() => setSharing(false)} /> : null}
+    </ArtifactUrlContext.Provider>
   );
 }
 
@@ -358,7 +376,15 @@ function useNoteFullscreen() {
   return { on, toggle };
 }
 
-function NoteActions({ note, pageId, fullscreen }: { note: { id: string; title: string; favorite: boolean }; pageId?: string; fullscreen: { on: boolean; toggle: () => void } }) {
+function FullscreenButton({ fullscreen }: { fullscreen: { on: boolean; toggle: () => void } }) {
+  return (
+    <button type="button" onClick={fullscreen.toggle} aria-pressed={fullscreen.on} aria-label={fullscreen.on ? "Exit full screen" : "Full screen"} title={fullscreen.on ? "Exit full screen (Esc)" : "Full screen"} className="nt-icon">
+      {fullscreen.on ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+    </button>
+  );
+}
+
+function NoteActions({ note, pageId, fullscreen, shared, onShare }: { note: { id: string; title: string; favorite: boolean }; pageId?: string; fullscreen: { on: boolean; toggle: () => void }; shared: boolean; onShare: () => void }) {
   const [confirmTrash, setConfirmTrash] = useState(false);
   const trashForm = useRef<HTMLFormElement>(null);
   return (
@@ -370,18 +396,19 @@ function NoteActions({ note, pageId, fullscreen }: { note: { id: string; title: 
           <Star aria-hidden="true" className={cn(note.favorite && "fill-current")} />
         </button>
       </form>
-      <button type="button" onClick={fullscreen.toggle} aria-pressed={fullscreen.on} aria-label={fullscreen.on ? "Exit full screen" : "Full screen"} title={fullscreen.on ? "Exit full screen (Esc)" : "Full screen"} className="nt-icon">
-        {fullscreen.on ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
-      </button>
+      <FullscreenButton fullscreen={fullscreen} />
       <form ref={trashForm} action={deleteNote}>
         <input type="hidden" name="id" value={note.id} />
         <button type="button" onClick={() => setConfirmTrash(true)} aria-label={`Move ${note.title} to trash`} title="Move to trash" className="nt-icon">
           <Trash2 aria-hidden="true" />
         </button>
       </form>
+      <button type="button" onClick={onShare} aria-label={shared ? "Share, this notebook is public" : "Share this notebook"} className="nt-btn ml-1.5 max-md:ml-auto" data-tone="tint">
+        {shared ? <Globe aria-hidden="true" /> : <Share2 aria-hidden="true" />} <span className="max-xs:sr-only">{shared ? "Public" : "Share"}</span>
+      </button>
       {/* Opens the editor on the page being read. */}
-      <Link href={`/notes/${note.id}/edit${pageId ? `#page-${pageId}` : ""}`} className="nt-btn ml-1.5 max-md:ml-auto" data-tone="white">
-        <Pencil aria-hidden="true" /> Edit
+      <Link href={`/notes/${note.id}/edit${pageId ? `#page-${pageId}` : ""}`} className="nt-btn ml-1" data-tone="white">
+        <Pencil aria-hidden="true" /> <span className="max-md:sr-only">Edit</span>
       </Link>
       <ConfirmationDialog
         open={confirmTrash}

@@ -35,8 +35,8 @@ export function PasswordSettings() {
   }
 
   return (
-      <form onSubmit={submit} noValidate className="grid gap-5 md:grid-cols-3">
-        {error && !error.fields ? <div className="md:col-span-3"><FormError>{error.message}</FormError></div> : null}
+      <form onSubmit={submit} noValidate className="grid gap-5">
+        {error && !error.fields ? <FormError>{error.message}</FormError> : null}
         <Field label="Current password" htmlFor="current-password" error={fields.currentPassword} required>
           <PasswordField
             id="current-password"
@@ -76,7 +76,7 @@ export function PasswordSettings() {
           />
           <PasswordMatch password={newPassword} confirmation={confirmPassword} touched={confirmTouched} />
         </Field>
-        <div className="md:col-span-3">
+        <div>
           <Button type="submit" size="lg" loading={pending} disabled={!currentPassword || !newPassword || !confirmPassword}>
             Change password
           </Button>

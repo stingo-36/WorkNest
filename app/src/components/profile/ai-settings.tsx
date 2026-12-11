@@ -111,7 +111,7 @@ export function AiSettingsPanel({ provider, settings, onChange: setSettings }: {
         {settings.keySource === "user" ? <Button variant="secondary" size="sm" disabled={pending} onClick={removeKey}>Remove</Button> : null}
       </div>
 
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-5">
       <form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); saveKey(); }}>
         <Field label={settings.keySource === "user" ? "Replace API key" : "OpenRouter API key"} htmlFor="ai-key" error={keyError} hint="Stored encrypted and never shown again. Checked with OpenRouter when you save.">
           <div className="flex flex-col gap-2 md:flex-row">

@@ -980,6 +980,9 @@ export const noteArtifactSchema = z.object({
   html: z.string().refine(looksLikeHtml, "That file isn't an HTML page"),
 });
 
+/** Turn a notebook's public link on or off. */
+export const noteShareSchema = z.object({ noteId: idSchema, shared: z.boolean() });
+
 /** One page's body, saved from the artifact study view. */
 export const notePageContentSchema = z.object({
   noteId: idSchema,

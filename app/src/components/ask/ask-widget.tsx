@@ -258,11 +258,11 @@ export function AskWidget({ userId }: { userId: string }) {
               <p className="text-sm text-text-muted">Answers from your workspace, adds to your Tracker</p>
             </div>
             {turns.length ? (
-              <button type="button" onClick={() => setTurns([])} aria-label="Start a new chat" title="New chat" className="grid size-9 cursor-pointer place-items-center rounded-full text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              <button type="button" onClick={() => setTurns([])} aria-label="Start a new chat" title="New chat" className="grid size-11 cursor-pointer md:size-9 place-items-center rounded-full text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                 <RotateCcw className="size-4" aria-hidden="true" />
               </button>
             ) : null}
-            <button type="button" onClick={close} aria-label="Close" className="grid size-9 cursor-pointer place-items-center rounded-full text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <button type="button" onClick={close} aria-label="Close" className="grid size-11 cursor-pointer md:size-9 place-items-center rounded-full text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <X className="size-4" aria-hidden="true" />
             </button>
           </header>
@@ -275,7 +275,7 @@ export function AskWidget({ userId }: { userId: string }) {
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {SUGGESTIONS.map((suggestion) => (
-                    <button key={suggestion} type="button" onClick={() => ask(suggestion)} className="cursor-pointer rounded-full border border-border-strong px-3 py-1.5 text-sm text-text hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                    <button key={suggestion} type="button" onClick={() => ask(suggestion)} className="cursor-pointer rounded-full border border-border-strong px-3 py-1.5 max-md:min-h-11 text-sm text-text hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                       {suggestion}
                     </button>
                   ))}
@@ -340,7 +340,7 @@ export function AskWidget({ userId }: { userId: string }) {
                       <div className="flex flex-col items-start gap-1.5">
                         <p role="alert" className="rounded-xl bg-danger-subtle px-3.5 py-2 text-base text-danger">{turn.error}</p>
                         {index === turns.length - 1 ? (
-                          <button type="button" onClick={() => retry(index)} disabled={pending} className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-border-strong px-3.5 text-sm font-semibold text-text hover:bg-surface-2 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                          <button type="button" onClick={() => retry(index)} disabled={pending} className="inline-flex h-11 cursor-pointer md:h-9 items-center gap-1.5 rounded-full border border-border-strong px-3.5 text-sm font-semibold text-text hover:bg-surface-2 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                             <RotateCcw className="size-4" aria-hidden="true" style={{ color: "inherit" }} />
                             Try again
                           </button>
@@ -436,7 +436,7 @@ function DraftCard({ item, state, onAdd, onSkip, onFollow }: { item: AskProposal
           <span className="text-sm text-text-muted">Skipped</span>
         ) : (
           <>
-            <button type="button" onClick={onAdd} disabled={state.status === "adding"} className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3.5 text-sm font-semibold text-primary-fg hover:bg-primary-hover disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <button type="button" onClick={onAdd} disabled={state.status === "adding"} className="inline-flex h-11 cursor-pointer md:h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-sm font-semibold text-primary-fg hover:bg-primary-hover disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               {item.action === "create" ? <Plus className="size-4" aria-hidden="true" style={{ color: "inherit" }} /> : <Check className="size-4" aria-hidden="true" style={{ color: "inherit" }} />}
               {state.status === "adding" ? "Saving…" : copy.button}
             </button>
@@ -463,7 +463,7 @@ function WorkLogCard({ log, onOpen }: { log: AskWorkLog; onOpen: () => void }) {
       <p className="mt-1 line-clamp-4 text-sm whitespace-pre-line text-text">{log.text}</p>
       <p className="mt-1 text-sm text-text-muted">Quick log reads these into the day&rsquo;s log; you check them before anything is saved.</p>
       <div className="mt-2.5">
-        <button type="button" onClick={onOpen} className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3.5 text-sm font-semibold text-primary-fg hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <button type="button" onClick={onOpen} className="inline-flex h-11 cursor-pointer md:h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-sm font-semibold text-primary-fg hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           <NotebookPen className="size-4" aria-hidden="true" style={{ color: "inherit" }} />
           Open in Quick log
         </button>
@@ -584,11 +584,11 @@ function NotebookCard({ item, state, onSave, onRevert, onFollow }: { item: Noteb
           <span className="text-sm text-text-muted">Reverted — nothing was saved</span>
         ) : (
           <>
-            <button type="button" onClick={onSave} disabled={state.status === "adding"} className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3.5 text-sm font-semibold text-primary-fg hover:bg-primary-hover disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <button type="button" onClick={onSave} disabled={state.status === "adding"} className="inline-flex h-11 cursor-pointer md:h-9 items-center gap-1.5 rounded-full bg-primary px-3.5 text-sm font-semibold text-primary-fg hover:bg-primary-hover disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <Check className="size-4" aria-hidden="true" style={{ color: "inherit" }} />
               {state.status === "adding" ? "Saving…" : copy.button}
             </button>
-            <button type="button" onClick={onRevert} disabled={state.status === "adding"} className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-text-muted hover:bg-surface-3 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <button type="button" onClick={onRevert} disabled={state.status === "adding"} className="inline-flex h-11 cursor-pointer md:h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-text-muted hover:bg-surface-3 hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <RotateCcw className="size-4" aria-hidden="true" style={{ color: "inherit" }} />
               Revert
             </button>

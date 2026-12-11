@@ -85,7 +85,7 @@ export function AdminDashboard({ data }: { data: AdminDashboardData }) {
       </section>
 
       {/* Ocean (2026-11-01): the directory as a table, the picked account as a drawer beside it. */}
-      <section aria-labelledby="account-management" className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(20rem,0.95fr)] lg:items-start">
+      <section aria-labelledby="account-management" className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(20rem,0.95fr)] xl:items-start">
         <div className="min-w-0 overflow-hidden rounded-2xl border border-border bg-surface">
           <div className="border-b border-border p-4 md:p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
@@ -131,7 +131,7 @@ export function AdminDashboard({ data }: { data: AdminDashboardData }) {
         </div>
 
         {selected ? (
-          <article className="min-w-0 overflow-hidden rounded-2xl border border-border bg-surface shadow-card lg:sticky lg:top-[calc(var(--dock-clearance)+1.5rem)]">
+          <article className="min-w-0 overflow-hidden rounded-2xl border border-border bg-surface shadow-card xl:sticky xl:top-[calc(var(--dock-clearance)+1.5rem)]">
             <header className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 border-b border-border p-4 md:flex md:gap-4 md:p-7">
               <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-sidebar text-base font-bold text-sidebar-fg md:size-14 md:rounded-2xl md:text-lg">{initials(selected)}</span>
               <div className="min-w-0 flex-1">
