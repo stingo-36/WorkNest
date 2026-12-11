@@ -4,7 +4,7 @@
 > (with the *why*), gotchas that cost time before, and a changelog. Newest first in
 > every section. Update rules are in `AGENTS.md` §2.
 >
-> Last synced with the codebase: **2026-12-11**
+> Last synced with the codebase: **2026-12-12**
 
 ---
 
@@ -25,6 +25,20 @@
 
 ## Decisions
 
+- **2026-12-12 — Dark mode is back, for the signed-in workspace only.** The owner asked for it, which is the
+  "deliberate project" the late-September note said it would take. An account-menu row ("Dark mode" / "Light mode",
+  `components/shell/theme.tsx`) saves `wn-theme` in `localStorage`; with nothing saved the device setting decides.
+  `html.dark` is added by a boot script in `app/(app)/layout.tsx` (so there is no white flash) and kept in step by
+  `ThemeSync`, which also removes it on leaving the workspace — the homepage, sign-in and `/share` stay light, and
+  their own `--h-*` / `--a-*` tokens never see `.dark`. Night values: the old `.dark` / `.dark .app-shell` blocks
+  (Ocean pages), plus a Graphite-and-ice night block in `globals.css` (one `.dark` more specific than the light
+  blocks, so it wins). The sidebar and graphite bands stay as they are in both themes. Pastel surfaces (contribution
+  tracks, achievement cards, the Reports desk, repository warnings, Quick log, Resources paper sheets) stay daylight
+  islands with their own ink. *Rejected:* a global `html.dark` for public pages too (they would need a second round
+  of colours), and recolouring every pastel card (the colour is the meaning).
+  Hover: in the night palette `--c-primary-hover` is a darker blue (`#2459c4`), not a lighter one, because filled
+  buttons keep white labels and a lighter blue fell under 4.5:1. Checked by applying every `:hover` / `:focus-visible` /
+  `:active` rule to its elements and measuring contrast, then confirmed with a real hover.
 - **2026-12-11 — A notebook is shared by a secret link, and turning it off kills that link.** The owner asked for a public
   link per notebook. The secret is 18 random bytes in `Note.shareToken`, kept as plain text so the owner can copy it again.
   Make private or trash clears it, so sharing again makes a new link and old copies stay dead. The whole notebook is
@@ -1179,6 +1193,13 @@ is done on the real rendered app.
 
 ## Gotchas
 
+- **A computed `color` inherits as a value, not as `var(--c-text)`.** `.dk { color: var(--c-text) }` fixes the colour
+  where it is declared, so re-pointing `--c-text` on a child (a daylight island inside the night page) does nothing to
+  its text until the island sets `color: var(--c-text)` itself. Found on the Reports desk. (2026-12-12)
+- **Per-page palettes beat `.dark`.** `.app-shell:has([data-look="graphite"])` and the `[data-area]` token blocks are
+  more specific than `.dark .app-shell`, so night values for those pages live in `.dark .app-shell:has(…)` blocks
+  placed after them, and page CSS files that define their own greys (`--db-*`, `--lg-*`, `--rf` tokens) get their own
+  `.dark` line. To find what is left, scan a page for large light backgrounds and text under 3:1. (2026-12-12)
 - **A Paragraphs-style checkout knows only the issue's fork,** with no project branches to compare against, so
   every old commit looks like it might be new. `mac-check.mjs` then counts only the owner's commits that name
   the issue number. (2026-12-10)
@@ -1415,6 +1436,7 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-12 — Dark mode for the signed-in workspace: account-menu toggle, no-flash boot script, night values for Graphite and ice, Resources, Dashboard, Work Log; pastel surfaces stay daylight — `components/shell/{theme,app-nav}.tsx`, `app/(app)/layout.tsx`, `app/layout.tsx`, `globals.css`, `dashboard.css`, `log.css`
 - 2026-12-11 — Notes: Share button and public link, read only, with its own page for dead links — `components/notes/{ShareDialog,NoteReader,reader-props}.tsx`, `app/share/[token]/`, `api/shared-notes/`, `lib/note-store.ts`, migration `20261212080000_note_share_link`
 - 2026-12-11 — Responsive check of every page and popup at 320–1440px: ticket history in a log no longer squeezed (its rule also hit the update's bullets), Dashboard side lists fit phones, one page-title size, Geist behind `font-sans`/`font-mono` on graphite pages, 44px targets, Tracker To-do and Admin go to two columns later, Admin in Graphite and ice, `/settings` redirects to Profile (`ComingSoonPage`, `PageHeader` removed) — `app/globals.css`, `app/(app)/{dashboard,tracker,favourites,repositories,work-logs}/**/*.css`, `app/(marketing)/home.css`, `components/{admin,ask,notes,shell,tracker,work-log}/`
 - 2026-12-11 — Repositories: one list with the chosen one open beside it, sorting and Copy; dates use the last push. GitHub's MCP search only sends `pushed_at` with `minimal_output: false` — `components/repositories/repositories-board.tsx`, `lib/github.ts`, `repositories.css`

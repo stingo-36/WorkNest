@@ -5,7 +5,7 @@ import { Toaster as SonnerToaster } from "sonner";
 /**
  * Toasts (sonner) — design.md §10: bottom-right, `shadow-md`, `rounded-lg`,
  * **max 2 stacked**. Styled from tokens via `classNames` rather than sonner's
- * own CSS variables. The site is light-only (no dark mode).
+ * own CSS variables, so it follows the workspace's light/dark tokens by itself.
  *
  * Not for autosave — design.md §10 explicitly bans a toast there; the work-log
  * editor uses a text indicator instead.

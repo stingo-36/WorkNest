@@ -10,6 +10,11 @@ main#main > div:has(.db), main#main > div > div:has(> .db) { display: flex; widt
 .db > * { animation: none !important; }
 
 /* Band */
+/* Night: the rail and rules take the page's night greys; the band is graphite already. */
+.dark .db { --db-rule: #2a3340; --db-rail: #171c23; }
+.dark .db-rail { --db-rule: #2a3340; }
+.dark .db-mark { color: #8f9aab; }
+.dark .db-person > :first-child { background: #2a3340; color: var(--c-text); }
 .db-band { display: grid; gap: 1.5rem; padding: 1.25rem var(--db-pad) 1.5rem; background: var(--c-sidebar); color: #ffffff; }
 .db-band :is(a, button):focus-visible { outline-color: #ffffff; }
 .db-hello { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.25rem 2rem; }

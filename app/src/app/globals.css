@@ -1853,6 +1853,7 @@ dialog.t-modal[open][data-closing]::backdrop { opacity: 0; }
   transition: background-color var(--duration-quick);
 }
 .app-account-card:hover { background: #ffffff; }
+.dark .app-account-card:hover { background: var(--c-sidebar-2); }
 .app-avatar {
   display: grid;
   width: 2.25rem;
@@ -2117,6 +2118,8 @@ dialog.modal-full > div > header, dialog.modal-full > div > footer { background:
   background: var(--ql-sheet);
   color: var(--c-text);
 }
+/* It looks the same from any page, so the night values for the other tokens are pinned to daylight too. */
+.dark .app-shell dialog.ql { color-scheme: light; --c-surface: #ffffff; --c-surface-3: #c9d3dd; --c-primary-strong: #174fa8; --c-primary-subtle: #dce9fd; --c-text-inverse: #ffffff; --c-primary-fg: #ffffff; }
 @media (min-width: 48rem) { .app-shell dialog.ql { border-radius: 1.75rem; } }
 .ql > div > header { position: relative; z-index: 1; align-items: center; box-shadow: 0 1px 0 var(--c-sidebar); padding-block: 0.75rem; border: 0; background: var(--c-sidebar); color: var(--c-sidebar-fg); }
 .app-shell dialog.ql > div > header :is(h2, h2 svg, li, li span, button) { color: var(--c-sidebar-fg); }
@@ -2336,6 +2339,64 @@ body:has([data-look="graphite"]) { --c-primary: #1b63d6; --c-primary-hover: #174
   --c-ic-slate: currentColor;
   --code-bg: #252b33;
   --code-muted: #a3afbf;        /* 6.4:1 on the graphite block */
+}
+/* Dark Graphite and ice (2026-12-12): the same cool greys and one blue, night values.
+   Placed after the light blocks above and one `.dark` more specific, so it wins. The
+   sidebar graphite stays as it is (it is chrome, not a surface). */
+.dark .app-shell:has([data-look="graphite"]),
+.dark .app-shell:has(:is([data-area="notes"], [data-area="contributions"], [data-area="reports"], [data-area="profile"], [data-area="achievements"], [data-area="tracker"], [data-area="favourites"], [data-area="repositories"], [data-area="log"], [data-area="admin"])),
+.dark .app-shell:has(:is([data-area="notes"], [data-area="contributions"], [data-area="reports"], [data-area="profile"], [data-area="achievements"], [data-area="tracker"], [data-area="favourites"], [data-area="repositories"], [data-area="log"], [data-area="admin"])) .tk-focus,
+.dark .app-shell:has([data-area="resources"]),
+.dark body:has([data-look="graphite"]) {
+  color-scheme: dark;
+  --c-wl-page: #0f1318;
+  --c-bg: #0f1318;
+  --c-surface: #171c23;
+  --c-surface-2: #1f262f;
+  --c-surface-3: #2a3340;
+  --c-text: #e6ebf1;            /* 14:1 on the page */
+  --c-text-muted: #aab4c2;      /* 8.5:1 */
+  --c-text-subtle: #8f9aab;     /* 5.9:1 on panels */
+  --c-border: #2a3340;
+  --c-border-strong: #7d8a9b;
+  --c-primary: #2f6fe0;         /* white 4.7:1, so filled buttons keep their white label */
+  --c-primary-hover: #2459c4;   /* darker, not lighter: white on it is 6.2:1; a lighter blue drops under 4.5 */
+  --c-primary-strong: #8ab4ff;  /* blue used as text and links */
+  --c-primary-active: #8ab4ff;
+  --c-primary-subtle: #172a4a;
+  --c-accent-text: #8ab4ff;
+  --c-ring: #8ab4ff;
+  --c-primary-fg: #ffffff;     /* the Ocean night block makes these dark; fills here are graphite and blue */
+  --c-text-inverse: #ffffff;
+  --c-sidebar: #252b33;
+  --c-sidebar-3: #545e6b;
+  --c-overlay: rgba(4, 7, 10, 0.72);
+  --sh-card: none;
+  --sh-card-hover: 0 12px 24px -16px rgba(0, 0, 0, 0.7);
+  --sh-md: 0 10px 28px -10px rgba(0, 0, 0, 0.6);
+  --sh-lg: 0 24px 56px -16px rgba(0, 0, 0, 0.7);
+  --c-card-tint: #171c23;
+  --c-card-navy: #1f262f;
+  --c-tk-rule: #2a3340;
+  --code-bg: #0b0f14;
+  --code-muted: #a3afbf;
+}
+/* Pastel surfaces (contribution tracks, achievement cards, the Reports desk, repository
+   warnings) are coloured paper with their own ink, so in the dark they stay daylight islands. */
+.dark :is(.dk-desk) { color: var(--c-text); } /* .dk sets `color` above, and a computed colour inherits as-is */
+.dark :is(.ct-track, .ay-open, .ay-length, .dk-desk, .gh-trouble) {
+  color-scheme: light;
+  --c-surface: #ffffff;
+  --c-surface-2: #e2e9f0;
+  --c-surface-3: #c9d3dd;
+  --c-text: #20262e;
+  --c-text-muted: #545e6b;
+  --c-text-subtle: #545e6b;
+  --c-border: #c9d3dd;
+  --c-border-strong: #545e6b;
+  --c-primary-strong: #174fa8;
+  --c-accent-text: #174fa8;
+  --c-primary-subtle: #dce9fd;
 }
 .app-shell:has([data-area="notes"]) main :is(button, a).bg-sidebar:not([aria-current]) { background: var(--c-primary); }
 .app-shell:has([data-area="notes"]) main :is(button, a).bg-sidebar:not([aria-current]):hover { background: var(--c-primary-hover); filter: none; }
@@ -2674,6 +2735,34 @@ body:has([data-look="graphite"]) { --c-primary: #1b63d6; --c-primary-hover: #174
   --c-accent-text: #11704a;
   --c-ring: #11704a;
   width: 100%; min-width: 0; color: var(--c-text);
+}
+/* Night: the folders stay coloured paper; only the page text and chrome around them turn. */
+.dark .rf {
+  --c-text: #e6efe9;
+  --c-text-muted: #aebbb3;
+  --c-text-subtle: #94a39b;
+  --c-border: #2a3a32;
+  --c-border-strong: #7c8981;
+  --c-surface-2: #1b2620;
+  --c-surface-3: #26352c;
+  --c-primary: #11704a;
+  --c-primary-hover: #0b5638;
+  --c-primary-strong: #6fd6a3;
+  --c-primary-active: #6fd6a3;
+  --c-primary-subtle: #12301f;
+  --c-accent-text: #6fd6a3;
+  --c-ring: #6fd6a3;
+}
+/* The white sheets are paper, so they keep the daylight text and borders. */
+.dark .rf :is(.rf-folder li a, .rf-rows, .rf-empty) {
+  --c-text: #1f2b25;
+  --c-text-muted: #56635c;
+  --c-text-subtle: #56635c;
+  --c-border: #d5ddd8;
+  --c-surface-2: #eef4f0;
+  --c-surface-3: #d5e4db;
+  --c-primary-strong: #0b5638;
+  --c-accent-text: #11704a;
 }
 [data-folder="green"] { --fo: #8edbb2; --fo-back: #6cc598; --fo-light: #ddf5e7; --fo-ink: #0f4630; }
 [data-folder="yellow"] { --fo: #ffd35c; --fo-back: #f2bb2e; --fo-light: #fff2c9; --fo-ink: #553b00; }

@@ -4,7 +4,7 @@
 > changes scope, or is retired, update the matching section here (see
 > `AGENTS.md → Keeping the docs current`).
 >
-> Last synced with the codebase: **2026-12-11**
+> Last synced with the codebase: **2026-12-12**
 
 ---
 
@@ -931,7 +931,7 @@ Every GitHub repository the connected tokens can see, public and private (§5.7 
 - **Responsive:** 360 / 768 / 1024 / 1440. No horizontal page scroll.
 - **Accessibility:** visible labels, keyboard operable, focus-visible rings, 3:1
   control boundaries, 4.5:1 text, `prefers-reduced-motion` respected.
-- **Theme:** light only (the theme toggle was removed; see `Memory.md`).
+- **Theme:** light by default for public pages; the signed-in workspace has a light/dark toggle in the account menu (2026-12-12, see `Memory.md`).
 - **Hosting:** self-host locally (Docker Postgres) or Vercel + Neon.
 
 ## 7. Out of scope (don't build, don't promise)

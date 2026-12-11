@@ -23,7 +23,7 @@ Full reference: `Design-System.md` (~660 lines). Open only the section you need:
   `bg-surface`, `text-text-muted`, `border-border-strong`, `text-accent-text`,
   `bg-card-tint`, `shadow-card`. New token → `app/src/app/globals.css` (`:root` /
   `.app-shell`) + `@theme inline` mapping → DS table (Recipes §8).
-- **Light only.** Breakpoints `xs md lg xl` — there is **no `sm:`**. Mobile-first.
+- **Light and dark** (workspace only; tokens, plus a `.dark` line for any page-local greys). Breakpoints `xs md lg xl` — there is **no `sm:`**. Mobile-first.
   Check 375 / 768 / 1024 / 1440, no horizontal page scroll, nav on one line.
 - **Reuse primitives** in `components/ui/` (Button, Field + Input/Select/Textarea, Modal,
   ConfirmationDialog, EmptyState, Badge/TicketId, TicketStatusBadge, TagInput,
