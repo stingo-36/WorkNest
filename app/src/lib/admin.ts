@@ -242,6 +242,7 @@ export async function deleteAccountRecords(
   await prisma.$transaction([
     prisma.sprintReport.deleteMany({ where: { userId } }),
     prisma.achievement.deleteMany({ where: { userId } }),
+    prisma.contribution.deleteMany({ where: { userId } }),
     prisma.resource.deleteMany({ where: { userId } }),
     prisma.link.deleteMany({ where: { userId } }),
     prisma.task.deleteMany({ where: { userId } }),

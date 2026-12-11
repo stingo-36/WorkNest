@@ -142,6 +142,16 @@ export async function getWorkLogByDate(userId: string, date: Date) {
   return workLog ? normalizeWorkLogStatuses(workLog) : null;
 }
 
+/** Every log between two dates (inclusive) in full, oldest first: the Work Logs page's sprint. */
+export async function getWorkLogsBetween(userId: string, from: Date, to: Date) {
+  const rows = await prisma.workLog.findMany({
+    where: { userId, date: { gte: toDateOnly(from), lte: toDateOnly(to) } },
+    orderBy: { date: "asc" },
+    include: workLogInclude,
+  });
+  return rows.map(normalizeWorkLogStatuses);
+}
+
 export type ListWorkLogsOptions = {
   search?: string;
   from?: Date;
@@ -174,10 +184,15 @@ export async function listWorkLogs(
       ? {
           OR: [
             { title: { contains: search, mode: "insensitive" as const } },
+            { learningNotes: { contains: search, mode: "insensitive" as const } },
             {
               meetings: {
                 some: {
-                  notes: { contains: search, mode: "insensitive" as const },
+                  OR: [
+                    { notes: { contains: search, mode: "insensitive" as const } },
+                    // Not the empty default cards every log starts with.
+                    { name: { contains: search, mode: "insensitive" as const }, notes: { not: "" } },
+                  ],
                 },
               },
             },
@@ -192,14 +207,8 @@ export async function listWorkLogs(
                         mode: "insensitive" as const,
                       },
                     },
-                    {
-                      ticket: {
-                        ticketId: {
-                          contains: search,
-                          mode: "insensitive" as const,
-                        },
-                      },
-                    },
+                    { ticket: { ticketId: { contains: search, mode: "insensitive" as const } } },
+                    { ticket: { title: { contains: search, mode: "insensitive" as const } } },
                   ],
                 },
               },

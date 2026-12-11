@@ -9,6 +9,8 @@ import { getUserSettings } from "@/lib/user-settings";
 import { WorkLogEditor } from "@/components/work-log/work-log-editor";
 import type { EditorWorkLog } from "@/components/work-log/types";
 
+import "../log.css";
+
 export const metadata = { title: "Edit Work Log" };
 
 export default async function EditWorkLogPage({ params }: { params: Promise<{ workLogId: string }> }) {

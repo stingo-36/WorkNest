@@ -125,8 +125,6 @@ export async function listMobileTracker(userId: string) {
   });
 }
 
-export type MobileEntry = Awaited<ReturnType<typeof listMobileTracker>>[number];
-
 /** How many resources the phone gets; newest first, like the Resources page's default sort. */
 const MOBILE_RESOURCES = 200;
 
@@ -148,8 +146,6 @@ export async function listMobileResources(userId: string) {
     }));
   return { resources, types };
 }
-
-export type MobileResource = Awaited<ReturnType<typeof listMobileResources>>["resources"][number];
 
 /** What the phone's add forms offer, same as the Tracker page: channels, people already logged, saved note tags. */
 export async function listMobileOptions(userId: string) {

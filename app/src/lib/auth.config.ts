@@ -28,6 +28,8 @@ export function isPublicPath(pathname: string): boolean {
   if (pathname.startsWith("/api/mobile/")) return true;
   // So does Claude (lib/claude-connection.ts).
   if (pathname === "/api/mcp" || pathname.startsWith("/api/mcp/")) return true;
+  // And the owner's Mac, reporting local git work (lib/mac-check.ts).
+  if (pathname === "/api/contributions/check") return true;
   return PUBLIC_ROUTES.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`),
   );

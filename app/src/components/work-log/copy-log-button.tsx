@@ -24,9 +24,9 @@ export function CopyLogButton({ text }: { text: string }) {
     <button
       type="button"
       onClick={() => void copy()}
-      className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-border-strong bg-surface px-4 text-sm font-semibold text-text transition-colors duration-150 hover:bg-surface-2 md:h-10"
+      className="lg-btn"
     >
-      {copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+      {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
       {copied ? "Copied" : "Copy as text"}
     </button>
   );

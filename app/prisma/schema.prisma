@@ -160,8 +160,12 @@ model User {
   followUpUpdateRevisions FollowUpUpdateRevision[]
   sprintReports           SprintReport[]
   gmailConnection         GmailConnection?
+  githubConnections       GithubConnection[]
   gmailImports            GmailImport[]
   claudeConnection        ClaudeConnection?
+  contributions           Contribution[]
+  macConnection           MacConnection?
+  drupalAccount           DrupalAccount?
 
   @@index([email])
 }
@@ -667,6 +671,112 @@ model ClaudeConnection {
   lastUsedAt  DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// One open-source fix on /contributions, from "works on my Mac" to merged.
+/// Added by hand, or by the Mac check (lib/mac-check.ts) from an issue branch.
+model Contribution {
+  id            String    @id @default(cuid())
+  userId        String
+  /// Display name, e.g. "Smart Date"
+  module        String
+  /// drupal.org machine name, e.g. "smart_date": builds the merge request link
+  project       String?
+  /// What was fixed, one line
+  title         String
+  /// drupal.org issue number. The Mac check finds its row by it.
+  issueNumber   Int?
+  issueUrl      String?
+  mergeRequest  Int?
+  problem       String    @default("") @db.Text
+  commentDraft  String    @default("") @db.Text
+  commitMessage String    @default("") @db.Text
+  notes         String    @default("") @db.Text
+  folder        String?
+  branch        String?
+  /// The six steps: when each was ticked, null = not done
+  fixedAt       DateTime?
+  pushedAt      DateTime?
+  openedAt      DateTime?
+  commentedAt   DateTime?
+  /// The newest reply from somebody else, who wrote it, and its text
+  repliedAt     DateTime?
+  repliedBy     String?
+  replyText     String    @default("") @db.Text
+  /// The user's own newest comment or push: a reply after it is still unanswered
+  answeredAt    DateTime?
+  /// What the issue says: "work" (needs work), "ready" (reviewed), "closed", else null
+  issueState    String?
+  mergedAt      DateTime?
+  /// Closed without merging
+  closedAt      DateTime?
+  /// Steps the user unticked: the Mac check leaves them alone
+  heldSteps     String[]  @default([])
+  /// From the last Mac check: changed files not committed, commits not pushed
+  uncommitted   Int       @default(0)
+  unpushed      Int       @default(0)
+  macSeenAt     DateTime?
+  /// Removed by the user. Kept when it has an issue number, so the Mac check doesn't add it back.
+  removedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, issueNumber])
+  @@index([userId, removedAt, createdAt])
+}
+
+/// Contributions → Connect your Mac: the one token the Mac check sends its
+/// reports with. Only its hash is kept; it reaches /api/contributions/check only.
+model MacConnection {
+  userId        String    @id
+  /// SHA-256 of the token, hex
+  tokenHash     String    @unique
+  /// The account's authVersion when it was made: a password change ends it, like sessions
+  authVersion   Int
+  createdAt     DateTime  @default(now())
+  lastCheckedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Whose public merge requests and comments fill in Contributions
+/// (lib/drupal-check.ts). Worked out from the user's own branches, or typed.
+model DrupalAccount {
+  userId    String    @id
+  /// The same name on drupal.org and git.drupalcode.org
+  username  String
+  checkedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Profile → GitHub: one read-only, fine-grained token per repository owner (the
+/// user's own account, or an organisation). GitHub limits such a token to one owner.
+model GithubConnection {
+  id        String    @id @default(cuid())
+  userId    String
+  /// Whose repositories this token lists
+  owner     String
+  /// Who made the token
+  login     String
+  /// Sealed with lib/secret-box (AES-256-GCM off AUTH_SECRET).
+  token     String    @db.Text
+  /// The last list GitHub gave, as lib/github.ts Repo[]
+  repos     Json      @default("[]")
+  /// GitHub counted more than it would list
+  partial   Boolean   @default(false)
+  checkedAt DateTime?
+  /// Why the last check failed (lib/github-problems.ts), null when it worked
+  problem   String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, owner])
 }
 
 /// Profile → Gmail import: one read-only Gmail account per user. Emails under

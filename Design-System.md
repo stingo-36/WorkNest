@@ -5,7 +5,7 @@
 > and `app/src/app/(auth)/auth-motion.css` (login / register). This file explains the system and the rules. If you change a token,
 > update the table here in the same change.
 >
-> Last synced with the codebase: **2026-12-09**
+> Last synced with the codebase: **2026-12-11**
 
 ---
 
@@ -17,8 +17,8 @@ one world's variables into another.
 | World | Scope (CSS selector) | Where | Tokens |
 |---|---|---|---|
 | **Workspace** (the product) | `.app-shell` | Every authenticated route | `--c-*` overrides in `globals.css` — Ocean since 2026-11-01 |
-| **Next Level** (homepage) | `.home` | `/` | `--h-*` in `(marketing)/home.css` |
-| **Next Level** (sign-in) | `.auth-shell` | `/login`, `/register` | `--a-*`/`--c-*` in `(auth)/auth-motion.css` |
+| **Homepage** | `.home` | `/` | `--h-*`, Graphite and ice values, in `(marketing)/home.css` |
+| **Sign-in** | `.auth-shell` | `/login`, `/register` | `--a-*`/`--c-*`, Graphite and ice values, in `(auth)/auth-motion.css` |
 
 **Light only.** The theme toggle and theme provider were removed; `viewport.colorScheme`
 is `light` and the page `themeColor` is the page tint `#f2f8fe`; the install manifest
@@ -36,6 +36,40 @@ glows over `#f4f9ff → #eaf6ff`); content is white; deep ocean blue is the acti
 `#0ea5e9` and aqua `#14b8a6` are **decoration only** (brand mark, sidebar indicator, glows) —
 they fail text contrast. Status, tracker and priority hues are unchanged. Purple stays banned.
 The Teal & Ink values were remapped one-for-one, so every token name below is unchanged.
+
+**Graphite and ice (2026-12-10)** is the owner's newer palette, so far on `/work-logs`, `/tracker`, `/tickets`, `/reports`, `/profile`, `/achievements` and all of `/notes`, `/contributions` and `/repositories`; `/resources` takes only its sidebar and bars. The sidebar
+carries `data-look="graphite"` (`isGraphite(pathname)` in `app-nav.tsx`), and
+`.app-shell:has([data-look="graphite"])` re-values the same token names for the page, sidebar, phone
+header and tab bar. Add a path to `isGraphite` to move a page over. One blue, cool greys, no other hue:
+
+| Token | Graphite and ice |
+|---|---|
+| `--c-bg` / `--c-wl-page` | `#f6f8fa`, flat (no gradient) |
+| `--c-surface` / `-2` / `-3` | `#ffffff` / `#e2e9f0` / `#c9d3dd` |
+| `--c-text` / `-muted`, `-subtle` | `#20262e` / `#545e6b` |
+| `--c-border` / `-strong` | `#c9d3dd` / `#545e6b` |
+| `--c-primary`, `--c-ring` / hover, strong, accent text / subtle | `#1b63d6` / `#174fa8` / `#dce9fd` |
+| `--c-sidebar` / `-2` / `-3` / muted | `#252b33` / `#39424d` / `#545e6b` / `#c9d3dd` |
+
+Toasts render outside the shell, so `body:has([data-look="graphite"])` repeats their few tokens.
+
+Notes also sets `data-area="notes"` on the sidebar: line icons follow their text colour (`--c-ic-*: currentColor`),
+heading level 2 is soft blue and level 3 ice grey, code blocks sit on `#252b33`. It re-sets the tokens `.tk-focus`
+re-declares (the Ask and Tracker pieces use them).
+
+**Notes pages (`.nt-*`, 2026-12-10).** Shared by `NoteLibrary`, `NoteReader` and `NoteForm`:
+
+| Class | What |
+|---|---|
+| `.nt-cover` | a surface in the notebook's own colour. `noteCover()` (`lib/note-colors.ts`) sets `--cover`, `--cover-ink`, `--cover-tint`, `--cover-dark`: bright colours keep their shade with dark text, the rest take white text and are darkened only until it reaches 4.5:1. Everything on it inherits the ink |
+| `.nt-btn` (`data-tone` `quiet` `white` `dark` `tint` `bar`), `.nt-icon`, `.nt-link`, `.nt-find` | controls: 40px, 44px on phones. On a cover the main action is `white`, the other `dark` or `tint` |
+| `.nt-tabs` / `.nt-tab` | section tabs sitting on the book (`SectionTabs`) |
+| `.nt-book`, `.nt-sheet`, `.nt-rail` | white book: the page, and a sticky 17rem side panel (14.25rem under 1152px, stacked above the page on phones) |
+| `.nt-title` | a title you type, kept at 24px on phones past the 16px field rule |
+
+They sit in `@layer components` so Tailwind utilities such as `md:hidden` still win.
+
+Ocean:
 
 | Token | Value | Use |
 |---|---|---|
@@ -69,9 +103,9 @@ checked against ui-ux-pro-max and the responsive-design skill. Sizes run 375px �
 
 | Class | Size | Use |
 |---|---|---|
-| `.page-title` (and `.wl-title`, `.tk-greeting`, `.tkt-title`, `.rs-title`) | `clamp(1.75rem, 1.35rem + 1.1vw, 2.25rem)` — 28→36px, 700 (one rule at the end of globals.css, 2026-11-02) | every page's h1; item titles (a log, a note being edited) stay a step smaller |
-| `.tk-section` | 22→32px, 700 | section headings (Favourites groups, a ticket's title) |
-| `.tk-card-title` | 19→26px, 700 | card / item titles (Resources, Favourites) |
+| `.page-title` (and `.tk-greeting`, `.rs-title`) | `clamp(1.75rem, 1.35rem + 1.1vw, 2.25rem)` — 28→36px, 700 (one rule at the end of globals.css, 2026-11-02) | every page's h1; item titles (a log, a note being edited) stay a step smaller |
+| `.tk-section` | 22→32px, 700 | section headings (a ticket's title) |
+| `.tk-card-title` | 19→26px, 700 | card / item titles (Resources) |
 | `.tk-row-title` | 16→20px, 600 | Tracker row titles |
 | `.tk-hero` / `.tk-hero-line` | 80→208px / 24→36px | Notes' summary display count and its line |
 | `.tk-stat` / `.tk-index` | 28→40px / 32→48px | Notes summary counts / Tracker row numbers |
@@ -85,60 +119,61 @@ so iOS never zooms on focus). Shared buttons and password reveals expand to at l
 **44px on phones** while retaining their denser desktop sizes. Small text-like links use
 `.tap-area` (about a 44px hit box) without changing visual layout.
 
-### Work Logs strip + rail (Ocean v2, 2026-11-01; replaced the ribbon and the 2026-10-09 deck)
+### Work Logs, "write it in one go" (2026-12-10; replaced the strip + rail)
 
-`/work-logs` uses its own header, not `PageHead`; `.wl-deck` still scopes the page palette.
-Header: eyebrow + `.wl-title` (1.875–2.5rem) left; ‹ › sprint buttons (44px rounded squares)
-and the search right. The sprint is a frosted `.wl-strip2`: a progress line (`.wl-prog`,
-logged blue + missing amber as shares of the sprint), workdays left and the legend, then
-day tiles (`.wl-tile[data-state]`) in rows of five (`.wl-week` "Week N"; side by side from
-xl, stacked below). Tile states: logged (blue "• N tickets"), missing (amber dashed "+ Add
-log"), off (hatched), today (sky inner ring), future (dashed, not clickable), open (ocean
-gradient). Phones: one sideways-scrolling row, short labels (`.wl-tile-short`).
-Below, `.wl-body`: the day card (`.wl-day-panel`: `.wl-datebox`, weekday, chips, View full
-log / Edit log; sections `.wl-block` — Summary, Tickets worked rows `.wl-tk-row` with
-`.wl-key` + `TicketStatusBadge`, Follow-ups, Notes) beside a rail from xl (`.wl-backfill`
-missing-day card, the day's to-dos as a tick list in `.wl-rail-card`, three sprint
-numbers). 48–80rem: the rail goes under the card in two columns.
+`/work-logs` is Graphite and ice with the sidebar only (no desk bar). Its header is the date itself
+(`.dw-title`, 24→28px, 700), status and links on the right. Everything else uses the shared type scale:
+body 14, meta 12-13, writing 16, section titles 18; controls are 40px (32px chips) and 44px on phones.
+The sprint strip comes first, then the day, its to-dos and follow-ups. `.dw-card` (20px radius) is two halves,
+1.12fr / 1fr from `lg`, stacked below: `.dw-sheet`, white, with the ruled textarea `.dw-box` (16px text
+on 32px lines; the lines are a `local` background so they scroll with the text) and
+`.dw-chip` shortcuts (soft blue; T- / M- are graphite, Attach and Add link outlined; Add link opens the one-field `.dw-ask` row). A saved day has `data-locked` on `.dw-card`: the buttons give way to one soft Edit button; and `.dw-out`, graphite, the day as it will be saved: `.dw-ai` (AI summary box), then `.dw-tiles`: `.dw-tile` cards on `--c-sidebar-2`, tickets full width (`data-wide`), meetings, other work (bullets), attachments and notes in pairs, the odd one out or an opened note across the row; `.dw-key`, the native
+`.dw-status` select drawn as a chip (Done / Released blue, Blocked white, the rest soft blue),
+`.dw-removed`, `.dw-save`. `.dw-notice` is the stale-version bar. On top of the page, `.dw-strip`: `.dw-search`, `.dw-arrow`, and
+`.dw-day[data-state]` tiles, ten across from 78rem and five below that. Logged = filled, missing or today =
+dashed, future = plain and inert, open = blue. On phones a tile shows only number and weekday; its
+label stays for screen readers. `.dw-tracker` holds the day's to-dos and follow-ups in columns, without cards. That day's Tracker minutes are in Your log (`.dw-note`: title, tags, two lines, *Show all*).
 
-### Tracker queue and Notes "F" layout (2026-10-12)
+### One day's log: reading and editing (2026-12-11)
 
-`/tracker` and `/notes` share the owner's teal-and-ink visual family. The wrapper
-`.tk-focus` (now on every list page, see Page header) adds
-`--c-border-strong #a9b5b3` (composer and editor field edges) and `--c-tk-rule #c7d2cf` (summary rules,
-outline pill edges). Header: `PageHead` with the date as `meta`, then 48px pills
-(active tab / primary button = ink `bg-sidebar`, idle = white with `--c-border`) and a
-`SearchPill` (⌘K). Notes retains layout F's left summary column (`.tk-hero`, `.tk-bar`,
-`.tk-stat`) beside its bookshelf. Tracker (owner's mockup, 2026-10-14, second pass): top
-line = date eyebrow · tabs + compact search; then the title with the add field beside it.
-`.tk-add` is an underline (2px ink, primary on focus), 44px tools and Add. Two equal
-columns from lg (`gap-x-14`), each `.tk-col-title` (24→32px, 800) + count (amber when it
-needs you, else subtle) over a 2px rule (solid amber `--c-wl-dash` / ink). Rows: hairline
-separators, an uppercase `.tk-label` status eyebrow above the title, a 22px round tick on
-to-dos and upcoming rows. Finished entries collapse under "✓ N completed today · Show". The note composer is
-a `.tk-field` card (title · hairline · body · toolbar). Entry dialogs use `Modal size="xl"`.
-**Plain Tracker (owner's mockup, 2026-11-14):** the page is scoped `.tk-plain` — cool grey page
-(`--tk-page`), white cards with a `--tk-line` hairline and 0.75rem radius, navy ink `--tk-ink`
-(buttons, active tab underline). **Simpler To-do (2026-11-17)** replaced the sprint meter, the four
-stat cards (`.tk-glance`), the Next up card and the This week card (ring, bars) — all removed with
-their CSS: the header is date · sprint day, the greeting and three `.tk-pills` / `.tk-pill[data-tone=
-late|needs|turn]` buttons (white, `--tk-line` edge, coloured number); tab counts show only what needs
-you, as an amber `.tk-tab-count[data-needs]` chip on `--tk-amber-bg`. The list has two groups,
-Needs you (`.tk-grp-hint` beside the title, hidden on phones; the just-added row is
-`.tk-item[data-new]` on `--c-card-tint`; `.tk-pline` for due personal to-dos) and Coming up. The
-rail holds one **People** card (`.tk-people-head` over "Waiting on you" / "You're waiting on" lists,
-`.tk-mini-btn` Reply / Nudge) and no longer turns into two columns at md–xl. Rows show a
-`.tk-badge` (late = `--tk-late` on `--tk-late-bg`) in `.tk-row-meta`; row buttons are 40px
-`rounded-lg`. Search is portalled into the desk bar's `#app-deskbar-slot` from 1024px. The
-All / Work / Personal switch (`.tk-scope`) was removed 2026-11-17 — Personal is an ordinary tab. Personal to-dos are `.tk-sticky` cards:
-`--c-sticky-1…5` paper tints (`#fff1b8` yellow, `#ffdbe4` pink, `#d8f2e0` green, `#d9ecfa`
-blue, `#ebe2fb` lilac; ink text), `--radius-md`, `--sh-md`, a ±1.2° tilt picked from the id
-that straightens (and lifts to `--sh-lg`) on hover/focus — no motion under reduced motion.
-Text keeps its line breaks (`whitespace-pre-line`). Edit (pencil) shows on hover/focus from md
-like Delete; editing swaps the card's content for a `bg-surface/70` textarea, a key hint and
-Cancel / Save (`Button size="sm"`). The add field becomes an auto-growing textarea with a
-"Enter to add · Shift+Enter for a new line" hint under the rule.
-The opened Personal to-do uses the Note dialog’s one-column reading layout: summary and actions in a wrapping toolbar, a collapsed Details panel, and a centered `max-w-3xl` body for the task text, inline editors, and timeline. **Edit** is a labelled pencil button in the toolbar and swaps the task text for Title and Details fields with Cancel and Save.
+Both pages use `.lg*` in `app/(app)/work-logs/[workLogId]/log.css`; the sidebar sets `data-area="log"`. Same panels
+and rules as the Tracker. The dark panel (`.lg-ai`, `--c-sidebar`) re-points the text tokens to white: it is the AI
+summary when reading and "Your day" when editing, where its button is white. One blue (step ticks, ticket status,
+links), orange only for a to-do that is late, no status colours in the history. Ticket cards when editing are `.lg-work`
+on `#eef2f6` with `.lg-seg` (pressed = charcoal). Replaced `.wld*`, `.wl-steps`, `.wl-tk`, `.wl-card` and `.wl-hero`.
+
+### Dashboard page (2026-12-11, no cards)
+
+The owner rejected panels and white cards here. `.tkd.db` fills the window (`main:has(.db)` drops its padding) with three
+flat regions: `.db-band`, graphite and continuous with the sidebar (greeting, today's log, figures under one hairline);
+`.db-main` on the ice page; `.db-rail` in a deeper ice (`--db-rail`), beside it from 1024px and below it before. Lists are
+rows under hairlines (`.db-needs`, `.db-list`), never boxed. "Work in hand" has one column per stage (`.db-stages`) with a
+6px bar on top: blue in progress or replied, ink blocked or your turn, greys for the rest, always with a named count.
+
+### Tracker: calm dashboard (2026-12-11)
+
+The overview panels described here moved to the Dashboard page the same day, and the Completed chart is gone.
+
+The owner asked for a dashboard, then turned down a colourful one ("too much colors"). So: Graphite and ice, white
+panels, **one blue** (links, the active tab's count), **orange only for late**
+(`--tkd-late #a8431a` text), charcoal `--tk-ink #20262e` for main buttons and today.
+Everything is `.tkd*` in `app/(app)/tracker/tracker.css`; the wrapper is `.tk-focus.tkd` and the sidebar sets
+`data-area="tracker"`.
+
+- **Header:** date · sprint day, `.tk-greeting` (32→38px, 600), `SearchPill` with ⌘K on the page (this look has no desk
+  bar). Tabs `.tkd-tabs` are plain text with a 3px ink underline; `.tkd-count` is blue on the active tab, else grey.
+- **Panels:** `.tkd-panel` white, `#dce4ec` edge, 1.5rem radius, rules `#e7edf3` inside, `.tkd-head` (Gabarito 20px title
+  and one `.tkd-link`). `.tkd-cols` (Today, Coming up) is 1.2fr / 1fr from 1024px.
+- **Rows** `.tkd-row`: 24px square tick (44px target), title 19px, status line, one action. `data-small` (Coming up and
+  finished) is 16px with the day on the right. Star and delete float in on hover or focus from md. `data-new` is blue-tinted.
+- **Follow-ups** `.tkd-lanes`: three columns from 1280px, each a title and a 44px count over soft-grey `.tkd-thread`
+  cards. **Personal** `.tkd-mine`: compact rows in one panel, 19px title, details 15px grey
+  (`data-cols` = two columns from md). **Minutes** `.tkd-note`: 60px rows led by the meeting day (22px number + weekday).
+- Popups keep `Modal` and the composer card (`.tk-field`, `.tk-inline-panels`). The opened Personal to-do uses the Note
+  dialog's one-column reading layout: a wrapping toolbar, a collapsed Details panel, and a centered `max-w-3xl` body.
+
+Removed with it: `.tk-plain`, the pills, lanes, groups, rail, People card and sticky-note styles.
+
 The `.tk-*` type classes are scoped under `.tk-focus` so they beat `.app-shell main hN`.
 Sizes: see Type scale.
 
@@ -152,10 +187,10 @@ Sizes: see Type scale.
   the notebook.
 - **Resources:** title + Add, then a big centred search on a sky→aqua band (`.ocean-tint`);
   Type / Tags filters are light lists (no dark panel).
-- **Favourites:** one shelf per kind — a sideways row of cover tiles (cover colour, icon,
-  star, then meta, title, text); on All the shelves stack.
-- **Reports:** sprints in a sticky column beside the report (a sideways strip below lg);
-  the report is a sheet of paper under a floating toolbar.
+- **Favourites:** white panels of ruled rows, like the Tracker (2026-12-11). Styles in
+  `app/(app)/favourites/favourites.css`; colour only on a notebook's cover, orange only for late.
+- **Reports:** sprints as small pages on a desk in the open report's colour, the report as the full page over its
+  edge, its actions beside it; no floating toolbar.
 
 ### Page header — `PageHead` (2026-10-11)
 
@@ -164,12 +199,11 @@ Reports — is wrapped in `.tk-focus` and starts with **`PageHead`**
 (`components/shell/page-head.tsx`): optional `meta` as an uppercase eyebrow **above** the `.page-title` h1 (Ocean v2, 2026-11-02; was inline beside it)
 and a `description` under it, optional stat counts, actions on the right (full width on
 phones; the title keeps clear of the floating avatar). The same file exports the shared
-controls: **`SearchPill`** (48px, optional ⌘K), **`UnderlineTabs`** (bold current tab
-with an ink underline; scrolls sideways; links or buttons) and the pill class strings
+controls: **`SearchPill`** (48px, optional ⌘K) and the pill class strings
 **`primaryPill`** (ink, 48px) and **`outlinePill`** (white, `--c-tk-rule` edge, 44px).
 The slate `PageBand`, `bandButton`, `.wl-band` and `.wl-fit` are gone (2026-10-11), and
 the last leftovers (`page-band.tsx`, `band-sx.ts`, the fields' `tone="band"`) were removed 2026-11-02. Work Logs keeps its
-own deck header (`.wl-title`, same size as `.page-title`); document pages (note
+own header (the date, `.dw-title`); document pages (note
 reader/editor, work-log editor/detail) keep theirs. **No shadows, no tinted boxes** in
 the page; floating layers (menus, dialogs, toasts) keep `--sh-md` / `--sh-lg`.
 
@@ -180,18 +214,20 @@ components"); keep them distinct when adding to a page:
 
 | Page | Pattern |
 |---|---|
-| Tracker | date · tabs + search → title + add field → **two columns** (Today \| Upcoming, Needs you \| Waiting, composer \| notes); finished entries collapse under one *Show* line; work to-dos and follow-ups open in a split dialog; Personal to-dos and Notes use a single reading column |
-| Work Logs | split hero (form + slate sprint card with ring) → **vertical timeline** per sprint |
-| Work-log editor (day page, 2026-11-18) | top bar (Back to sprint, ‹ ›, day type, View log) → **one white `.wl-steps` card**: `.wl-steps-head` (date, optional title, `.wl-progress` "x of 3", save status) and numbered `.wl-card` steps under hairlines (`StepHeading`: `.wl-step-num` turns green with a white tick when done) → `.wl-finish` bar; to-dos below. Max width 56rem, no side rail |
-| Work-log detail | `.wld` scope: back link + dated ‹ › → `.wld-hero` card (`.wld-datebox`, `.wld-title`, Copy + primary Edit log, `.wld-stats` row) → main (summary, ticket work as `.wld-ticket` with `.wld-this` + `.wld-history` timeline, meetings + work done 2-up from xl) + 19–21rem rail (to-dos, attachments & links, activity); card headings are uppercase micro-labels |
-| Tickets | `.tkt` scope: eyebrow + `.tkt-title`, search + New ticket → `.tkt-split`: `.tkt-list` card (`.tkt-filter` chips, `.tkt-group` labels, `.tkt-row` rows with `.tkt-key`; sticky from xl) beside the open ticket `.tkt-card` (`.tkt-steps` status radios, latest update, add update, history); under xl `.tkt-detail[data-open]` is a full-screen layer with `.tkt-back` |
-| Favourites | `PageHead` → **underline tabs** (All · Important · Notes · Resources, `?show=`) → Important as a two-column section, then Notes and Resources side by side; items = disc + meta + big title |
+| Tracker | date and greeting + search → text tabs → add bar → **dashboard**: Today / Coming up beside the side panels; the other tabs are columns, sheets or one list |
+| Work Logs | typed sheet + graphite "Your log" → sprint day tiles → the day's Tracker lists (2026-12-10) |
+| Work-log editor | `.lg.lg-edit` (2026-12-11, graphite): same header as the detail page + title line and day type → `.lg-steps` sheet of numbered steps beside `.lg-finish` "Your day" (dark, sticky from 1024px), files and to-dos |
+| Work-log detail | `.lg` (2026-12-11, graphite): back link and ‹ › → date, title, counts, actions → `.lg-sheet` (tickets with `.lg-history`, meetings, work done) beside the dark `.lg-ai` summary, to-dos and files |
+| Tickets | `.tkb` scope (2026-12-10, graphite): `.dw-title`, `.dw-search`, `.dw-btn` → `.tkb-split`: `.tkb-cols` of `.tkb-col` (no tickets = `data-slim` strip; `data-over` = drop target) holding `.tkb-card` links (`.tkb-quiet` blue label), then the dark `.tkb-done` strip; beside them `.tkb-panel` (`.tkb-line` history, `.tkb-pill` statuses), sticky from 1280px, a right-hand layer below it and full screen on phones (`data-open`) |
+| Favourites | `.fv` scope (2026-12-11, graphite): title → text tabs (`?show=`) → `.fv-cols` of white `.fv-panel`s (Important beside Notes + Resources) with ruled `.fv-item` rows and an unstar button; nothing starred = one `.fv-none` panel |
 | Notes | layout "F": title + search + New note → **summary column** (notebook count, cover-colour bars, sections/pages/starred) + **bookshelf** of accent-coloured covers |
 | Note reader | **three-column docs** (contents · page · on this page at xl) |
-| Resources | Notes pattern (2026-11-17): `PageHead` (date, counts, `SearchPill`, `primaryPill`) → type rows (`.rt-tile` in a `.rt-tone-0…7` tone, name + `.rt-fresh` "N new", newest titles, items, latest date) beside a sticky preview (tone band, Gmail line, numbered `.rp-item`s with one-tap `.rs-act` Open / Copy + star, Add + Open) at xl (2026-11-20; lg before). **Search** shows `.rs-rows` of `.rs-row` (tile, title, `.rt-chip` type in its tone, site or `.rs-code-row`, actions; actions wrap under the text below md). A merge note (primary-subtle box, `role="note"`) sits under the type rows. **Type page:** back link → `.rt-banner` in the type tone with white `.rt-banner-add` → `.rt-import` Gmail line → `.rt-filter` pills + search → `.rs-cards` link cards (1/2/3 across; `.rs-card-new` ring + `.rs-new` for today's Gmail imports) or `.rs-terms` dark code cards. Drupal uses `.rs-rows` with a Date column (Gmail source date or manual added date) and visible Open, star, edit and delete actions. On phones the date and actions sit below the resource text. New Gmail rows use `bg-primary-subtle` and the Gmail badge |
-| Profile | `.pf` scope: 17–19rem sticky left column (`.pf-id` deep-ocean identity card + `.pf-nav` grouped menu; chips under lg) → "Settings · group" title + `.pf-card` cards with `.pf-card-head` icon tile (`ListCard`, `SettingsRows`, Password) |
-| Achievements | totals strip → **centred rail, alternating cards** from lg |
-| Reports | **sprint card rail** → paper on a desk |
+| Resources | Paper folders (2026-12-10), scope `.rf` (green actions, white page, Graphite sidebar; `data-area="resources"`): `.rf-head` → `.rf-folders` of `.rf-folder` (`.rf-tab`, papers, `.rf-front`). Open folder: `.rf-tabs` joined to `.rf-body`, holding `.rf-day` + `.rf-rows` or `.rf-sheets` of `.rf-sheet`. Nine colours as `[data-folder]` (green, yellow, pink, orange, purple, lime, coral, aqua; stone for Starred and search), each setting `--fo` / `--fo-back` / `--fo-light` / `--fo-ink`; `folderTones()` picks them. No blue or dark cards: the owner asked for that |
+| Profile | `.pb` (2026-12-10, Graphite and ice): `.pb-top` (`.pb-me`, `.pb-sprint` with `.pb-days`) → `.pb-cons` connection cards (`data-broken` = peach; five: three then two wider from 72rem), the open one in a `.pb-panel` under them → `.pb-lists`: `.pb-list` blocks of `.pb-row`s, five columns from 88rem, three from lg, two from md. Colours are the report tones (`data-tone`). `.pb-save` is the charcoal save bar |
+| Achievements | `.ay` (2026-12-10, Graphite and ice): per year a large pale number, `.ay-months` behind `.ay-bars` (`--ay-before`, `--ay-width` in %; `data-flip` puts the title on the left), then `.ay-open` with `.ay-photo` or `.ay-doc`. Colours are the report tones in order of date |
+| Contributions | `.ct` (2026-12-10, Graphite and ice): `.ct-head` → `.ct-steps` (six equal columns) → a section per status of `.ct-track` bars. `data-status` sets `--tr` / `--tr-line` / `--tr-light` / `--tr-ink` (you and replied orange, wait ice blue, merged green, closed grey) and `--ct-reach` the filled width. Under 46rem of **container** the headings go and the text stacks in the bar. `.ct-panel` opens over the right side, sticky, in the fix's colour, read-only, with the newest reply in `.ct-reply`. `.ct-sources`: quiet lines at the end. Main buttons here and in its popups are the sidebar's charcoal (`--c-sidebar`), not blue. The popup's steps are `.ct-choice` pills (`aria-pressed`). Details: `.ct-detail` with `.ct-card` sections, 20rem side column from lg |
+| Repositories | `.gh` (2026-12-11, Graphite and ice; `(app)/repositories/repositories.css`): `.gh-head` → `.gh-split` (All / Public / Private, as wide as `--gh-part`; pressed = charcoal) → a `.gh-group` per age with `.gh-repo` tiles, one, two (md) or three (80rem) columns. `data-private` = ice blue, the rest pale graphite, none white. `.gh-trouble` is the orange line for a connection that stopped |
+| Reports | `.dk` (2026-12-10, Graphite and ice): `.dk-desk` (the open report's `--rp-soft`) with `.dk-shelf` of `.dk-mini` pages, drawn from `reportOutline()`; the chosen one is lifted with a ring. `data-tone` 0–6 (counted from the oldest) gives each report its colour: `--rp` header, `--rp-soft` section bands, `--rp-ink` text, `--rp-line` ring and bullets. `.dk-work` overlaps the desk: `.dk-paper` and a sticky `.dk-side` with the actions from lg |
 | Admin | `PageHead` → **four compact system totals** (two columns on phones) → responsive account master/detail: short scrollable directory + selected-account statistics and full-width mobile actions; stacked below `lg`; password/destructive forms use native dialogs |
 
 Breakpoints are `xs 360 · md 768 · lg 1024 · xl 1440` — there is **no `sm` or `2xl`**.
@@ -222,73 +258,35 @@ Breakpoints are `xs 360 · md 768 · lg 1024 · xl 1440` — there is **no `sm` 
   one deliberate exception to "tokens only". Generic icons get a stable colour picked
   from the note id.
 
-## 3. Auth palette (`.auth-shell`)
+## 3. Sign-in and registration (`.auth-shell`)
 
-**Since 2026-11-01 (Ocean):** `(auth)/auth-motion.css` uses the workspace Ocean tokens,
-Inter/Sora and the sky→aqua page; login is a centred form over two waves, register is two
-steps (one form, hidden step kept mounted): one centred column with a compact
-`1 About you ── 2 Password` stepper on top (the line fills on step 2), and "What you get"
-as a soft card beside it from 1024px. The 3D
-character panels below are retired. The rest of this section describes the old look.
+Since 2026-12-10: the workspace's Graphite and ice token values in `(auth)/auth-motion.css`, with the
+homepage's fonts (DM Serif Display headings, Plus Jakarta Sans text) and charcoal submit buttons.
+`AuthShell` puts the form on the left and, from 1024px, one `.auth-block` beside it: pink for sign-in
+with `auth-login.webp`, blue for registration with `auth-register.webp` and the "What you get" chips.
+Smaller screens show the form only. Registration is one form in two steps (both stay mounted) under a
+`1 About you, 2 Password` stepper.
 
-Auth pages use the homepage palette (ink `#2a2c3f`, muted `#575c72`, page `#f3f5f9`) —
-the same colours the workspace now uses. They retain their own motion in
-`(auth)/auth-motion.css` and composition in `components/auth/auth-shell.tsx` (login =
-"resume your day", register = "create your system" — intentionally different layouts).
-The art panel shows the user's 3D character as a transparent cut-out
-(`public/home/auth-login.webp`: on a pink bean bag with a laptop, pink brush strokes;
-`public/home/auth-register.webp`: pointing at a clipboard, blue–violet brush strokes),
-`.auth-hero-person`, sized by viewport height so the page never scrolls. Each panel's tint matches its
-render's brush strokes (login: soft pinks; register: soft blue–violets), and the register
-figure — cut off at the trousers — fades out at the bottom via `mask-image`.
-The homepage keeps its own `--h-*` tokens under `.home`; the workspace re-uses its colours.
-On phone/tablet auth layouts, the form heading is fixed at 32px; the desktop art layout
-retains its viewport-aware 30–48px display scale.
+## 4. Homepage (`.home`)
 
-## 4. Homepage + sign-in — "Next Level" (since 2026-10-02)
+Graphite and ice colours since 2026-12-10 (`--h-*` in `(marketing)/home.css`), charcoal pills, and
+**DM Serif Display** 400 for every heading with an italic muted `<em>` ending; Plus Jakarta Sans for text.
+The owner found Gabarito too bold here: keep the serif. Tones (`.tone-*` in `app/brand-art.css`) sit near
+the report colours: `#a78bf0`, `#6fa0f2`, `#f490b4`, `#ff9f6b`. They are for shapes, never body text.
 
-Built from the user's "Take it to the next level" banner. Homepage scoped by `.home`
-(`--h-*` in `app/(marketing)/home.css`), login/register by `.auth-shell`
-(`app/(auth)/auth-motion.css`), shared art in `app/brand-art.css`.
-
-- Palette: page `#f3f5f9`, ink `#2a2c3f`, muted `#575c72`, white cards with tinted shadows.
-  Decorative tones (`.tone-purple|blue|pink|orange` → `--tone`): `#9b5cf0`, `#7d9cf4`,
-  `#f58ea8`, `#f8aa4b` (+ red `#ec6f6f`) — shapes, doodles, number badges, never body text.
-- Type: **DM Serif Display** 400 + italic (`--font-dm-serif`) for display; Plus Jakarta
-  Sans for text. Italic muted `<em>` ends headings.
-- **People**: the user's own 3D characters as transparent WebP cut-outs in
-  `public/home/` — `hero-1…4` (hero corners, each on a coloured brush stroke),
-  `recap-avatar` (recap centre), `auth-login` / `auth-register` (auth panels). Hero
-  figures get a small drop shadow; the auth figures none (a shadow plus the register
-  mask drew a grey box). The DiceBear avatars were removed 2026-10-03.
-- **Hero**: a 2000×1020 stage with `container-type: inline-size`; headline in `cqi`
-  (8.6cqi), people/doodles at % positions measured off the banner. Dark word chip with a
-  double outline, italic connector, outlined pill CTA, orange ring drawn around the last
-  word; the middle row is centred under the title. No intro paragraph. On snapped
-  screens the stage is full width × (viewport − header), people are pinned to the corners
-  and sized by height, and the headline is `min(8.6cqi, 12.5vh)`. Phone: taller stage
-  (375×560), people tuck into the corners.
-- **Screens**: on ≥900px wide and ≥560px tall the page snaps one viewport at a time —
-  (1) header + hero + lead, (2) Features, (3) AI recap, (4) How it works + closing CTA +
-  footer. Spacing inside screens uses `vh` clamps so each fits a ~600px-tall window.
-- **Sections**: Features = `feature-showcase.tsx` (tab list with tone-coloured italic
-  numbers + a tinted panel showing a live mini preview of the selected area;
-  auto-advances every 4s unless reduced motion is requested; no avatars, no cards).
-  On phones, preview grid items use `min-width: 0`, primary row copy ellipsizes and
-  supporting status pills may collapse below 360px, so the mock never widens its card;
-  the two AI recap spines also reserve rotation clearance inside the phone gutter.
-  AI recap = notes paper → AI summary → 5-15 doc joined by marching dashed arrows; How it works =
-  centred steps with tone-filled number badges; closing CTA; footer.
-- **Type scale** (ui-ux-pro-max: one modular scale, body 1.6): `--fs-xs 13 · sm 14 ·
-  base 16 · md 18 · lg 24 · xl 32 · 2xl clamp(36–48) · 3xl clamp(44–72)`; headings
-  `max-inline-size: 18ch` + `text-wrap: balance`. Content width `min(100% − 48px, 1360px)`.
-- **Login / register**: one screen, no scrolling, no cards — the form sits on the page
-  (sizes in `vh` clamps; empty error slots collapse) and beside it one gradient colour
-  panel with the 3D character, a serif line and three plain tone-dot points. Panel hidden
-  under 900px (the forms already link to each other).
-- Motion (all off under `prefers-reduced-motion`): hero lines rise, people pop then
-  float, doodles drift, trails march, the ring draws; every full-screen section replays its
-  entrance when you arrive (`ScreenMotion`); the auth character is still.
+- **First screen** (`hero.css`, `.kp-*`, 2026-12-11): the headline in two lines with a charcoal "all"
+  chip and a peach ring drawn round "place.", outline doodles on both sides (`doodles.tsx`, `.dd-*`), and
+  four cards (Work logs pink, Notes lilac, Resources peach, Reports blue) with the owner's 3D characters
+  (`public/home/hero-1…4.webp`). **Icons form the cards:** twelve icon tiles appear all over the screen
+  (`kp-fly`), gather in threes and become the cards (`kp-form`), then the characters rise (`kp-up`). After
+  that one icon at a time drops into a card (`kp-drop`) and the doodles drift. Starts are `at` in
+  `home-page.tsx` (% of the screen), turned into offsets with `--cx`/`--cy` per layout. The owner wants
+  both the card-forming motion and the doodles kept.
+- **Sections below:** Workspace (`feature-showcase.tsx`, a tab list whose preview advances every 4s),
+  AI summaries (two spines, `recap-avatar.webp`, the pitch), then three steps, the closing call and footer.
+- **Screens:** from 900×560 the page snaps one viewport at a time; smaller screens scroll freely.
+- **Type scale:** `--fs-xs 13 · sm 14 · base 16 · md 18 · lg 24 · xl 32 · 2xl clamp(36–48) · 3xl clamp(44–72)`.
+- Under `prefers-reduced-motion` nothing moves and everything is in its final place.
 
 ## 5. Typography
 
@@ -299,8 +297,9 @@ Loaded in `app/src/app/layout.tsx` via `next/font` (self-hosted, no runtime Goog
 | **Inter** | `--font-ui` → `--font-sans` | All authenticated app UI (Ocean, 2026-11-01; was Geist) |
 | **Sora** | `--font-display` → `--font-heading` (`font-heading`) | Page titles, `h1`s in `main`, big numerals (`.page-title`, `.wl-*`, `.tk-*`), sidebar brand |
 | **JetBrains Mono** | `--font-code` → `--font-mono` | Ticket IDs, timestamps, commands, code (ligatures off; was Geist Mono) |
-| Plus Jakarta Sans (+ italic) | `--font-jakarta` | Homepage, login, register body text |
-| DM Serif Display (+ italic) | `--font-dm-serif` | Homepage, login, register display type |
+| **Gabarito** / **Geist** / **Geist Mono** | `--font-gabarito` / `--font-geist` / `--font-geist-mono` | Graphite and ice pages (2026-12-10): headings and numbers / body / ticket keys. Not preloaded; the scope re-points `--font-heading`, `--font-sans`, `--font-mono` |
+| DM Serif Display (+ italic) | `--font-dm-serif` | Homepage, login, register headings |
+| Plus Jakarta Sans (+ italic) | `--font-jakarta` | Homepage, login, register text |
 
 **Type scale** (Tailwind `text-*`, 14px app base). **Phones (< 768px) step the body sizes up one notch** — 2xs 12, xs 13, sm 14, base 15, md 16 — and every form field (and the note editor) is 16px so iOS never zooms on focus (2026-10-04). The scale lives in its own non-`inline` `@theme` block so utilities read it via `var()` and the phone override in `globals.css` applies app-wide; headings and display sizes don't change.
 
@@ -325,7 +324,7 @@ Loaded in `app/src/app/layout.tsx` via `next/font` (self-hosted, no runtime Goog
 | Role | Class | Weight | Tracking |
 |---|---|---|---|
 | Page title (h1, `PageHeader` and the work-log/ticket pages) | `text-3xl lg:text-4xl` (24 → 30px) | 600 | `-0.03em` |
-| Work-log editor date h1 | `text-2xl md:text-3xl` | 600 | `-0.03em` |
+| Work-log day h1 (read and edit) | 28→38px, `.lg h1` | 600 | `-0.03em` |
 | Section h2 | `text-lg`–`text-xl` | 600 | `-0.02em` (global) |
 | h3 | `text-base`–`text-lg` | 600 | `-0.01em` (global) |
 
@@ -343,8 +342,7 @@ own headings always sit below the reader's titles. Weight 600 throughout.
 
 | Role | Size | Source |
 |---|---|---|
-| Section title (reader h2) | 24 → 30 (`text-3xl md:text-4xl`) | `NoteReader` |
-| Topic / page title (reader h3, no number since 2026-11-25) | 20 → 24 (`text-2xl md:text-3xl`) | `NoteReader` |
+| Page title inside a notebook (h2; the notebook's title is the h1) | 24 (`text-3xl`) | `NoteReader`, `PageEditor` |
 | In-page h1 | 18 (`--text-xl`), 700, on a solid band with a 4px left rule (2026-11-25): `--c-sidebar-fg` text on `--c-sidebar`, `--c-primary` rule | `.note-prose [data-level="1"]` |
 | In-page h2 | 16 (`--text-lg`), 700, on a tinted band with a 3px left rule — one colour for every block: `--c-status-progress-fg` text, `-bg` band, `--c-status-progress` rule (per-block colours dropped 2026-10-04) | `.note-prose [data-level="2"]` |
 | In-page h3 / h4 | 15 (`--text-md`), bold; level 3 is 700 on a green band with a 2px left rule (2026-11-25; was an underline): `--c-status-completed-fg` text, `-bg` band, `--c-status-completed` rule. Topics in the reader are separated by a 2px `--c-border-strong` rule; `.note-prose hr` matches | `.note-prose` |
@@ -378,7 +376,7 @@ are historical; the values are the deepened homepage hues (no purple, no teal):
 | `--c-ic-slate` | `#475569` | structural glyphs (chevrons, ×, grip, arrows, editor toolbar) |
 
 All ≥ 4.2:1 on white and `surface-2`. **Exceptions** (icon keeps `currentColor`):
-anything inside a solid fill — `.bg-sidebar`, `.wl-hero`, `.bg-primary`, `.bg-danger`,
+anything inside a solid fill — `.bg-sidebar`, `.bg-primary`, `.bg-danger`,
 solid tracker/status chips — and `[role="checkbox"]` ticks (hidden with
 `text-transparent` until checked). Inline-styled icons (tag icons, brand logos) keep
 their own colour.
@@ -393,20 +391,17 @@ off-palette hues except semantic red/green, orange stars, and real brand logos:
 | Nav | — | active link: 600 weight + 3px blue rule, no tinted column |
 | Work Logs | "today" panel | unchanged |
 | Tickets | list header band + open ticket header band | first ticket opens by default; selected row uses a teal tint + teal leading rule |
-| Tracker | active tab, focus lists' toned edge | |
+| Tracker | today's tile, main buttons, active tab underline | |
 | Notes | stats band (notes · favourites · sections) with the white "New note" CTA | Favourites / All notes groups |
-| Resources | ink filter pill = current | one tone per type (`.rt-tone-*`, eight Ocean/tracker tones) on tiles, preview band and type banner; initials tiles in five Ocean tones; dark code cards with aqua kind/tags |
+| Resources | one colour per folder (`[data-folder]`), green for actions; see the page layouts table |
 | Favourites | summary band of three count tiles (jump links) | |
-| Profile | open section header band, active menu item | |
+| Profile | one colour per block (`data-tone`), peach for a connection that needs you | |
 
 - **Ticket workflow** (`.app-shell` `--c-status-*`): every stage is a light tint + soft
   ring + dark label, told apart by hue — In progress blue, Sent to QA orange, Ready for
   production pink, Released muted ink, Done green (see §2).
 - **Fallback accent colours** (`lib/note-colors.ts`, notes and tags without a brand):
   deepened homepage hues (blue / pink / orange / ink), all ≥ 5:1 on white.
-- **Tag icons** (`ui/tag-icon.tsx`): derived from the tag text via the Notes icon index
-  — alias or exact name only (no prefix matches), brand colour when known, else a
-  stable palette shade; otherwise a coloured tag glyph.
 
 ### Hierarchy ladder (workspace pages, 2026-10-01)
 
@@ -428,9 +423,7 @@ What the eye should hit, in order — one step per level, never two the same siz
   no shadow) so the user's items, in white cards, lead.
 - **Row controls are full strength** (reversed 2026-10-01 — dimmed controls read as
   disabled and the page felt washed out).
-- **One dark anchor per view:** Profile's open section card has an ink header band
-  (`bg-sidebar`, white title, `sidebar-muted` description); the active menu item is
-  solid ink. Ordered-list rows carry a soft position badge (`bg-surface-3 text-accent-text`, round) and a ⋮⋮ drag handle — a solid badge on every row was too heavy.
+- **Reorder by handle:** ordered-list rows carry a ⋮⋮ drag handle (↑/↓ keys on it too), no position numbers.
 - **No icon tile on every card** when a nav rail already shows the icons.
 - Separate inline facts with spacing (`gap-x-4`) or chips, not "·" glyphs — glyphs
   dangle where the line wraps.
@@ -445,7 +438,7 @@ What the eye should hit, in order — one step per level, never two the same siz
   - **≥ 1024 (`lg`)**: a sticky, full-height **left sidebar** (`.app-side`, 15.5rem, frosted
     sky→aqua tint since 2026-11-14): brand (`.app-brand` + gradient `.app-mark`), the **Quick log** button
     (`.app-quicklog`), groups **Workspace** (sections from `navFor`) and **You** (Reports,
-    Achievements, Profile & settings, Admin for admins) as `.app-side-link`s — the current
+    Achievements, Claude (`/profile?section=claude`), Profile & settings, Admin for admins) as `.app-side-link`s — the current
     one is white with a sky→aqua bar on its left — and the account card at the bottom
     (menu opens upwards: Install, Log out).
   - **< 1024**: a sticky 3.5rem **top header** (`.app-topbar`: brand, Quick log icon,
@@ -453,16 +446,18 @@ What the eye should hit, in order — one step per level, never two the same siz
     bar** (`.app-tabbar`, `--tabbar-h` 4.25rem + safe area) with at most five sections
     (Favourites moves to the account menu). `main` gets bottom padding to clear it; the
     Ask button (`.ask-fab`) and toasts (`--toast-bottom`) sit above it.
+  - On `/work-logs`, `/tickets` and `/notes` (Graphite and ice, 2026-12-10) the sidebar and phone bars are graphite, `AppDeskBar`
+    renders nothing and **Ask** is a sidebar button (`.app-side-ask`).
   - Visibility is set in CSS (`@media` rules at the end of the block), not with `hidden`
     utilities, because the unlayered rules would beat them.
   - `--dock-clearance` is the header height: 3.5rem below `lg`, **0** beside the sidebar.
-    Sticky things (Note reader rails, the Work Logs deck height, the ticket list) offset by it.
+    Sticky things (Note reader rails, the ticket list) offset by it.
   - Content capped at 1360px (`max-w-[85rem]`). Skip-to-content link. No horizontal body
     scroll — wide content scrolls inside itself.
 - **Page rhythm:** page title block → 32px (`mb-8`) → content. Sections inside a page
   are separated by 20–24px (`gap-5`/`gap-6`).
 - **Spacing:** Tailwind 4px scale. Page padding `px-4 md:px-6 lg:px-10` (Ocean, 2026-11-01) (16px on phones since 2026-10-04; the nav and any edge-to-edge sticky bar use the same values as negative margins).
-- **Touch targets:** controls are at least 32px on phones. Text-like controls that can't grow visually ("1 overdue", "All work logs") use `.tap-area`, an invisible 8px box above/below that enlarges the hit area without moving layout; resource row icon buttons are `size-9 md:size-7`.
+- **Touch targets:** controls are at least 32px on phones. Text-like controls that can't grow visually ("1 overdue", "All work logs") use `.tap-area`, an invisible 8px box above/below that enlarges the hit area without moving layout; resource icon buttons are 44px, 36px from md.
 - **Radius (Ocean, 2026-11-01):** `xs 3` dots · `sm 4` badges · `md 8` inputs/menu items ·
   `lg 12` panels · `xl 16` dialogs, Tracker items · `2xl 20` max (Tracker lanes). Buttons
   and chips are `rounded-full`.
@@ -474,36 +469,8 @@ What the eye should hit, in order — one step per level, never two the same siz
   `--dock-clearance` to 3.75rem; sticky at z-index 30 — above page headers that lift to z-20); phone `.app-tabbar` = Tracker · Logs · `.app-tab-plus`
   (Quick log) · Notes · Ask; Ask opens via `openAsk()` (`ASK_OPEN_EVENT`), no floating
   bubble; Ask is a full-height right drawer from md; Quick log is `Modal size="lg"` (Paste) / `"xl"`
-  (Review) with `sheetOnPhone` (2026-11-20; was `size="full"`); 404 = "Lost at sea." with numbered ways out.
-- **Tracker v3 (2026-11-01, replaces the lanes / week strip on Work to-dos; header, Next up and rail superseded 2026-11-17 — see Plain Tracker above):** greeting
-  header (`.tk-greeting`: "Good evening, {first name}", date · sprint day, overdue / need
-  you / done this sprint), pill tabs (`.tk-tabs` / `.tk-tab`), one add bar (`.tk-command`:
-  Work/Personal + add field + date + star), a `.tk-next` "Next up" card (most overdue, else
-  due today: Mark done · Move date (opens the entry) · star), one compact list in
-  `.tk-grp[data-tone]` groups (Overdue · Due today · Needs you · Upcoming · Someday, then
-  completed) with one-line `.tk-list .tk-item` rows, and a `.tk-rail` (sticky from xl, three
-  across at md–xl): `This week` (ring, Done / Still due / Late, bars) and `Waiting on` with
-  Reply / Nudge (the Personal mini-stickies card was dropped 2026-11-14).
-  Rows are an **open list** (2026-11-01, owner's pick "B"): no box, border or shadow; each
-  group's rows hang off a 3px colour rail (`.tk-grp-body`, `--tone` per `data-tone`); hover
-  tints the row white. Follow-ups show the person's initial (`.tk-avatar-sm`); a due
-  "Mark nudged" is a soft pill (`PILL_SOFT`), "Got it" stays solid (renamed "I pinged them" / "Done" 2026-11-17).
-- **Follow-ups (2026-11-17):** the same white `.tk-list` card as To-do — `ListGroup`s Your turn (`today`
-  tone) · Time to ping (`needs`) · Waiting on them (`upcoming`), each with a `.tk-grp-hint`, then the
-  closed line; rows' eyebrow is just the person (`FollowUpRow inGroup`) — under a right-aligned ink `PILL` **New follow-up**, which opens `Modal size="lg"`
-  with the form in `.tk-inline-panels` (Who / date panels open in the flow). The type is a two-option
-  pill radiogroup above the card (`bg-sidebar` when on), replacing the toolbar dropdown; Log a chat
-  adds a "They spoke last" checkbox to the toolbar. No `.tk-hint` box on any tab (removed with its CSS);
-  the People card shows four per list, the heading keeps the real total, then "+N more" → Follow-ups. Phones (< 48rem): the
-  add row's field takes the first line and its tools + Add wrap under it.
-  The entry dialog's Archive / Restore is a labelled `Button variant="secondary"` beside the main
-  done button (2026-11-17), no longer an icon-only ghost button.
-  The pill tabs and Work/Personal use a **sliding highlight** (`.tk-slide` + `useSlidingPill`:
-  the box's ::before is moved/sized to the `[data-on]` child, 380ms smooth-out); switching
-  lists fades the new one in (`.tk-swap`); both off under reduced motion. The add bar keeps
-  one height on Work and Personal (the Personal keys hint is screen-reader only).
-- **Page recipes (Ocean):** `.tk-lane[data-tone]` lanes (Follow-ups / Notes views); Follow-ups mirror Notes (composer card left, list right; follow-up rows use `Row wide` so buttons drop below the text in a narrow column); `.wl-steps` work-log
-  day page; `.note-band` note section opener (deep ocean gradient, white title — 2026-11-01); Admin directory as table + sticky drawer.
+  (Review) with `sheetOnPhone` (2026-11-20; was `size="full"`), dressed as a pad by `className="ql"` (2026-12-11: graphite header + `.ql-tabs` index tabs, one `--ql-sheet` ice page, `.ql-ask` question, boxless `.ql-page` field; its colours are set on `dialog.ql`, so it looks the same from any page); 404 = "Lost at sea." with numbered ways out.
+- **Page recipes (Ocean):** `.tk-lane[data-tone]` lanes (Follow-ups / Notes views); Follow-ups mirror Notes (composer card left, list right; follow-up rows use `Row wide` so buttons drop below the text in a narrow column); Admin directory as table + sticky drawer.
 - **Tracker lanes (Ocean):** each Tracker column is a `.tk-lane` (frosted white, 20px
   radius; `.tk-lane-needs` warm when something is overdue) with a dot + Sora title + count
   pill, and each row is a `.tk-item` tile (white, 16px radius, lifts on hover).
@@ -517,8 +484,8 @@ route (the GSAP per-route families are gone). It is CSS because pages stream in 
 `(app)/loading.tsx`: GSAP wrote inline styles onto server HTML before hydration and React
 reported hydration mismatches. It animates `translate` with fill `backwards`, so it never
 overrides a card's own hover `transform`. Header `t-reveal` / `motion-page-enter` use
-`--duration-fast`; the Tracker list swap uses `--duration-quick`. Work Logs keeps its own
-indexed date-card animation (`--duration-fast`, 25ms per card). Nothing animates in response to scrolling. No JS and
+`--duration-fast`; the Tracker list swap uses `--duration-quick`. Work Logs has no
+entrance of its own (2026-12-10). Nothing animates in response to scrolling. No JS and
 `prefers-reduced-motion` show everything immediately.
 
 **Local environment marker.** When Git-ignored `app/.env.local` sets
@@ -539,14 +506,8 @@ tokens. Utilities: `.motion-page-enter`, `.motion-stagger`, `.motion-lift`,
   (such as a sliding tab highlight) position with `translate3d`, not `left/top`.
 - Navigation never animates in; only the route content well is keyed.
 - `prefers-reduced-motion` disables all of it.
-- Homepage scrolling moves **one section per scroll** on desktop (≥900×560): native CSS
-  `scroll-snap-type: y mandatory` + `scroll-snap-stop: always` — no JS paging (it made you
-  wait). Phones scroll freely; nav links smooth-scroll. Looping decoration pauses on screens
-  that aren't active, and animated art is `will-change`-promoted.
-- Homepage: CSS keyframes for the hero; `ScreenMotion` (`components/home/screen-motion.tsx`)
-  replays each snapped screen's `[data-anim]` entrance on every arrival, from either
-  direction. Content is visible without JS; hiding is armed only after on-screen sections
-  are marked active, so nothing on screen flashes out.
+- Homepage: CSS keyframes, plus `ScreenMotion` (`components/home/screen-motion.tsx`), which replays each
+  section's `[data-anim]` entrance on arrival. Loops pause on sections off screen. See §4.
 
 ## 8. Components
 
@@ -558,12 +519,13 @@ All under `app/src/components/`. Use these before writing new markup.
 | `Button`, `buttonVariants` | cva. Variants: `primary` (ink), `subtle`, `secondary`, `outline`, `ghost`, `danger`. Visual sizes from `md`: `xs 28` / `sm 32` / `md 36` (default) / `lg 40`; all expand to a 44px minimum touch box below `md`. Props `iconOnly`, `block`, `loading`. Rounded-full. |
 | `Input`, `Select`, `Textarea` | MUI-backed fields (see §9). Never re-patch borders at call sites. |
 | `Field`, `FormError` | Visible label + control + error/hint wired with ids. Never placeholder-only labels. |
-| `Badge`, `TicketId` | Generic badge; `TicketId` is mandatory for ticket keys. |
-| `TicketStatusBadge`, `TICKET_STATUS_DOT` | Status colours + labels + order (all tinted badges). |
+| `TicketId` | Mandatory for ticket keys. |
+| `TicketStatusBadge` | Status colours + labels + order (all tinted badges). |
 | `ProjectInput` | MUI Autocomplete (freeSolo) of the user's project names; loads on open, no module cache. |
 | `TagChip`, `tagChipClass`, `tagChipStyle` | Tag as **coloured mono text, no fill**: `--tag` from `lib/tag-colors.ts` mixed 50/50 with `--c-text` (keeps light brand colours readable); counts in muted text; hover/selected = underline. The brand/fallback hexes there are **data, not UI tokens** — the only raw colours allowed. |
 | `TagInput`, `normalizeTag` | MUI Autocomplete (multiple + freeSolo) chip field over existing tags. Click or ↓+Enter picks a suggestion; Enter/comma adds typed text; blur keeps typed text. Tags normalised (lowercase, no `#`, spaces → `-`), max 25. No `autoHighlight` — in MUI 9 freeSolo, Enter commits typed text, so a pre-highlight would mislead. |
-| `Modal` | Native `<dialog>`: header (eyebrow + title + close), scrolling body, optional footer; `md`/`lg`/`xl` (xl = max-w-5xl, the Tracker entry dialog); `sheetOnPhone` makes it full-screen below md with the footer at the bottom (Quick log). Backdrop close only when the press **and** the click are both on the backdrop. |
+| `Modal` | Native `<dialog>`: header (eyebrow + title + close), scrolling body, optional footer; `md`/`lg`/`xl` (xl = max-w-5xl, the Tracker entry dialog); `sheetOnPhone` makes it full-screen below md with the footer at the bottom (Quick log); `className` for a popup with its own look. Backdrop close only when the press **and** the click are both on the backdrop. |
+| `ChecklistEditor`, `ChecklistBody` (`tracker/`) | A personal to-do's list. Editor: Enter makes a checkbox, Shift+Enter a new line, plain text in and out. Body: square 20px ticks in 44px rows (`.todo-tick`), done items muted and struck through. |
 | `ConfirmationDialog` | Native `<dialog>`; `destructive` uses the danger button; async `onConfirm`. |
 | `EmptyState` | Muted icon, one line, one action. |
 | `Toaster`, `toast` | sonner, bottom-right **above the Ask button** (offset 88px, 76px on phones), max 2. Import `toast` from here, never from sonner. **Not for autosave.** |
@@ -580,7 +542,7 @@ learning, day type, copy button). On work-log detail the right column is To-dos,
 Attachments & links, then Activity; the left is the AI summary, Ticket work (each ticket
 carries its own history) and Meetings + Work done. Card headers: title-case 18px semibold + count chip
 over a hairline.
-Other feature components: `tickets/ticket-board`, `tracker/tracker-board` (+ `tracker/tabs/*`, `tracker/entry-dialog`, `tracker/rows`, `tracker/kit`)
+Other feature components: `tickets/ticket-board`, `tickets/ticket-panel` (`StatusGlyph`: status by shape, for graphite pages), `tracker/tracker-board` (+ `tracker/tabs/*`, `tracker/entry-dialog`, `tracker/rows`, `tracker/kit`)
 (all per-kind wording lives in `KIND_META`), `notes/*` (TipTap editors, icon picker,
 viewer, TOC), `resources/resource-library`, `profile/profile-form`, `auth/*`,
 `ask/ask-widget` (`AskWidget`, mounted once in `AppShell`: fixed bottom-right ink pill `h-12` → panel `md:w-[26rem]`, `md:h-[min(40rem,100dvh-7rem)]`, phones a `85dvh` bottom sheet; `shadow-lg` as a floating layer; question bubbles ink, answers plain text with `primary-subtle` citation chips, sources as bordered rows; proposal cards `surface-2` + `border-strong` with a primary confirm pill and a ghost Skip, applied state `status-completed-fg` tick, skipped at 60% opacity; `.ask-panel` rise + `.ask-thinking` breathe, both off under reduced motion), `home/*` (homepage), `quick-log/quick-log` (`QuickLogProvider` + `useQuickLog().open({ kind?, date?, text? })`; Paste → Review (2026-11-20): `.ql-tabs` kind tabs (pressed = white card on surface-2), `.ql-day` chips (pressed = ink) for Today / Yesterday / Older, review rows =
@@ -601,15 +563,7 @@ content well but keeps the sidebar, header and tab bar, with artifact and notes 
 from `md` and one at a time below it. Uploaded pages keep their own look inside their frame.
 
 ### CSS recipes in `globals.css`
-`.wl-card` / `.wl-card-head` (work-log card), the day page (2026-11-18): `.wl-steps` /
-`.wl-steps-head` / `.wl-step-head` / `.wl-step-num` / `.wl-step-hint` / `.wl-step-body`,
-`.wl-meetings` / `.wl-meeting` (name · notes · Minutes / Skip; stacks on phones),
-`.wl-tk` (+ `.is-on` once written) / `.wl-seg` (one-tap status, pressed = ink, QA =
-testing purple, Done = success) / `.wl-more` (other statuses, ink when set), `.wl-chips` /
-`.wl-chip` (open tickets), `.wl-link-btn` (text action), `.wl-finish`, and `.md-compact`
-(Markdown field whose toolbar shows only on focus), `.wl-hero` (ink header that re-points
-tokens so normal components render light-on-ink; `.wl-solid` / `.wl-field` reset to
-light inside it), `.wl-inset`, `.wl-off` (hatched holiday/leave tile), `.wl-scroll`
+`.md-compact` (Markdown field whose toolbar shows only on focus), `.wl-scroll`
 (slim scrollbar), `.worklog-prose` (Markdown fields, 15px), `.note-prose` /
 `.note-editor-body` (Notes editor), `.tickets-board` (fits the viewport at `lg`).
 

@@ -4,7 +4,7 @@
 > (with the *why*), gotchas that cost time before, and a changelog. Newest first in
 > every section. Update rules are in `AGENTS.md` §2.
 >
-> Last synced with the codebase: **2026-12-09**
+> Last synced with the codebase: **2026-12-11**
 
 ---
 
@@ -14,9 +14,9 @@
   2026-10-23). Local folder renamed to `WorkNest` on 2026-10-26.
 - **Agent kit:** start every task from the `worknest-codemap` skill; `worknest-*` skills
   and agents live in `.claude/`; `npm run docs:check` + a Stop hook keep the map honest.
-- **Live features:** homepage, auth, Work Logs, Tickets (toggleable), Tracker (landing
-  page), Notes, Resources, Favourites, Profile, Achievements, Reports (5-15), optional AI
-  summaries, Quick log, Ask your workspace, Kaizen phone API. Coming soon: Tasks, Links, Settings. Retired: Dashboard, `/banner`. Details in
+- **Live features:** homepage, auth, Work Logs, Tickets (toggleable), Dashboard (landing), Tracker (was landing
+  page), Notes, Resources, Favourites, Profile, Achievements, Contributions, Repositories, Reports (5-15), optional AI
+  summaries, Quick log, Ask your workspace, Kaizen phone API. Coming soon: Settings. Retired: Tasks, Links, Dashboard, `/banner`. Details in
   `PRD.md` §4.
 - **Hosting:** prepared for Vercel Hobby (root dir `app`) + Neon Free — the owner wants
   zero cost; deploy steps are theirs to run (see `skills.md` → Deploy). Before relying on
@@ -24,6 +24,99 @@
   take ~4.5 MB — lower the limit or move files to Vercel Blob (free, hard-capped).
 
 ## Decisions
+
+- **2026-12-11 — The Gmail import rides on the Mac check.** The owner wanted it without opening Resources. The Mac already
+  calls WorkNest every 15 minutes, so there is no second timer; the six-hour limit stays in `syncGmail`.
+- **2026-12-11 — Contribution dates come from drupal.org, not from when a step was ticked.** Entries added in bulk all
+  carried the import day (a fix "made" a month after its merge), so the check moves a date back to the real one. Nobody
+  types these dates, so nothing the user wrote is replaced.
+- **2026-12-11 — Checklist items live in the to-do's text, not a table.** `[ ] ` / `[x] ` lines in `FollowUp.subject`
+  (`lib/checklist.ts`): no migration, old text keeps working, and search and Ask read it as it is. A tick is written only
+  over the text it was read from, so quick ticks can't undo each other.
+- **2026-12-11 — Quick log always opens on Personal, whatever the page.** The owner asked for it as the default, so the
+  page-based choice (`quickLogFor`) is gone. Openers with a job of their own (a day page's Paste notes, Ask) still pick Work log.
+- **2026-12-11 — Quick log's Personal tab saves at once, without Review.** The owner wants to "just dump". One dump is
+  one personal to-do, not one per line, because the first line is already the title and the rest its details.
+- **2026-12-11 — Repositories come through GitHub's MCP server, with a pasted read-only token.** The owner asked for
+  MCP, was told the REST call `GET /user/repos` fits better (one call lists everything), and chose MCP. GitHub's server
+  has no tool for listing your own repositories, so `search_repositories` runs per owner (`user:<owner> fork:true`,
+  forks are left out otherwise). Cost: 1,000 results at most per owner, and a search index that can lag a little.
+  They also chose a fine-grained token over a classic one (it can write) and GitHub sign-in (needs an app).
+  Such a token covers one owner, so there is a row per owner. The list is saved, not fetched by the page: the sidebar
+  prefetches pages, which would call GitHub from everywhere. Public tiles are pale graphite, because the owner turned
+  down pages of white cards.
+- **2026-12-11 — The Tracker opens on a calm dashboard.** The owner asked for a dashboard, then found the first one too
+  colourful. White panels, one blue, orange only for late. The tab is called Dashboard but its id and URL stay `todo`, so
+  old links work. *Rejected:* a week view, a one-thing-at-a-time Focus view, a colour per panel, and a
+  row of the sprint's days (built, then removed at the owner's request the same day).
+- **2026-12-10 — Refresh beats an unticked step; the automatic checks don't.** Steps unticked in Edit stayed off even
+  after Refresh, which looked broken to the owner ("why it didnt changed"). Pressing Refresh asks for drupal.org's view,
+  so it wins there. Opening the page and the Mac's reports still leave unticked steps off.
+- **2026-12-10 — A reply is a step, and it decides whose turn it is.** The owner described the flow: fix, commit and
+  push, merge request, comment, then people reply, merge or close. A reply counts as answered when the owner comments
+  or pushes; there is no "mark as read". The issue's own status wins over a reply: "needs work" is the owner's turn and
+  "reviewed and tested" is waiting, so "The MR works for me" doesn't sit there as a question. Replies come from GitLab's
+  GraphQL because its REST notes answer 401 without a login.
+- **2026-12-10 — The public pages keep their serif and all their content.** The owner found Gabarito too bold there and wanted the earlier sections back. The first screen needs both: icons that form the four cards, and the drawn doodles. *Rejected:* a homepage of only the headline, and the old banner layout with the characters in the corners.
+- **2026-12-10 — Profile is a board and Achievements is a year, both in Graphite and ice.** The owner picked
+  each from two designs. *Rejected:* Profile as sentences with words to press; Achievements as hanging medals.
+- **2026-12-10 — Reports is a desk and Contributions is tracks, both in Graphite and ice.** The owner picked each
+  from three designs. The Reports design was yellow; the owner asked for the theme's colour, so the desk is ice blue,
+  and fixes in review use it too. Orange and green stay for "your turn" and "merged", because there colour is the
+  status. The design let you tick steps in the open fix; the app doesn't, because of the Edit-only rule below.
+- **2026-12-10 — Resources is paper folders, one colour per type.** The owner turned down two Graphite layouts
+  (by day, and a tile wall) and asked for something new with no blue or black cards, then picked Folders over a
+  list-and-reader. Only the sidebar and phone bars are Graphite here. Types the owner uses keep a fixed colour
+  (`folderTones`), others take the next free one. "New" is the newest email's day for a week, not "imported
+  today", because the check can run the day after. Command cards are no longer dark.
+
+- **2026-12-10 — Notes has a new layout on all three pages, led by the notebook's language colour.** Replaces the
+  same day's "keep the layout, only change colour": the owner then disliked the reading and edit pages and chose
+  these from an artifact. The list's cover and the bar above a notebook use the language's real colour, as that is
+  how the owner tells notebooks apart. The card shows six sections, then *Show more*.
+- **2026-12-10 — The reader shows one section at a time and the editor one page.** Replaces the all-open reader
+  (2026-10-02) and the folded section cards. Visited pages keep their editor, hidden, so undo history survives
+  switching. Deleting a page offers Undo instead of asking first (nothing is stored until Save); deleting a section
+  still asks.
+- **2026-12-10 — "Continue reading" is a cookie, not a column.** It holds two ids and is only matched against the
+  user's own notebooks. A cookie lets the server draw the card with the page; localStorage made it drop in late.
+  It is per device.
+
+- **2026-12-10 — Tickets is a board, not a list with a detail page.** The owner did not want Work Logs' layout
+  again and picked this over a timeline and a tabbed conversation. Columns without tickets shrink to strips,
+  because nearly all real tickets are In progress or Done. A drop saves at once and writes history, so its
+  message has Undo. Cards are links, not buttons, because Firefox won't drag a button. Status is shown by a
+  ring that fills up, not by hue: the palette has one blue, and that marks what needs attention.
+
+- **2026-12-10 — A saved day is locked until double-clicked, and its AI summary is fetched, not a server action.**
+  The owner kept changing days by accident. A day with no text stays open, as there is nothing to protect. The
+  summary after a save goes through `/ai-refresh` with `wait`, because Next runs server actions one at a time
+  and a slow AI reply would hold up the next save.
+
+- **2026-12-10 — Work Logs is one sheet you type into, in Graphite and ice.** The owner picked this over
+  three other workflows and wanted the sidebar only, no top bar. The text is not stored: it is written
+  from the log's rows and read back into them, so the editor, reports and AI keep working on the same
+  data and there was no migration. It saves on a button, not on typing, because a half-typed line would
+  create tickets and append history; the panel names what a save would remove, and a save is refused if
+  the day changed elsewhere. A word sets a status only when it is new to that line, so fixing a typo
+  never changes a status picked by hand. The palette is scoped by path, so the sidebar changes colour
+  between pages until the others move over.
+
+- **2026-12-10 — Contributions change only through Edit.** The first version had live checkboxes in the table and
+  autosaving fields; the owner changed a row by accident and asked for icons and an Edit option instead.
+
+- **2026-12-10 — Contributions read drupal.org for what the Mac can't see** (replaces "never read drupal.org",
+  decided earlier the same day). The owner doesn't want to type anything, and a merge request, comment or merge
+  only exists there. Public data with no login, so there's no token to keep. GitLab hides notes from
+  anonymous readers but shows them in a user's events; issues not yet moved have theirs in api-d7, so both are
+  read. drupal.org's own "made their first commit" entries and label changes are skipped.
+
+- **2026-12-10 — A script on the Mac reports Fixed locally and Pushed.**
+  A fix can exist only on the owner's Mac. WorkNest runs on Vercel and can't see the Mac, so the Mac
+  reports out (a launchd timer, every 15 minutes) instead of WorkNest asking in. Its token is separate from
+  Claude's and reaches one address. The check only adds: an untick is remembered in `heldSteps`, and a removed
+  row stays as an empty marker, or the next check would undo the owner's choice. Only drupal.org remotes are
+  reported, because the same folders hold private work repositories.
 
 - **2026-12-09 — Claude Code saves artifacts through MCP with one token per account.** Claude Code first
   because it can send the exact file; the website and phone app need OAuth and come later. Only the token's
@@ -52,8 +145,6 @@
 - **2026-12-07 — Gmail imports use the full label and show source email dates.** The Drupal Daily label can contain both Module Watch and other digests. Enumerate it by Gmail label ID and page through its history. Read Drupal project links within each Module Watch card, including issues with different link captions. Backfill the Gmail timestamp for existing resources and retry old zero-result receipts. Keep the actual import time for the New badge and retain Undo receipts.
 
 - **2026-11-28 — Note full screen hides the app chrome itself, then asks the browser.** `data-note-fullscreen` on the reader hides `.app-side`/`.app-deskbar`/`.app-topbar`/`.app-tabbar` via `:has()` and sets `--dock-clearance: 0`; `requestFullscreen` on `<html>` is best effort (missing on iPhone Safari, refused in embedded previews). Fullscreening the reader element instead would move scrolling off `window` and break the reader's scroll tracking and jumps.
-
-- **2026-11-28 — The note editor's section header wraps by card width (`@container`, `@2xl:`), not by screen width.** At 1024 the card sits between the sidebar and *At a glance* and is ~26rem wide, so the `md:` one-row header squeezed the title input to a few pixels.
 
 - **2026-11-28 — Opened Personal to-dos use the Note dialog layout.** Split the stored subject into title and body using the same rules as sticky cards. The toolbar holds status, dates and actions, with Details collapsed. Show the existing timeline in the reading column, and open the composer there via Add a note. The toolbar’s Edit action saves title and details via `editPersonalTodo`.
 
@@ -859,7 +950,7 @@ legacy `content` is folded into it on edit (saved back with `content: ""`). Comm
 Snippet keep `content` because it *is* the item. *Rejected:* a data migration
 rewriting every user's resources.
 
-**2026-10-02 — Note reading view is a continuous, all-open document (`NoteReader`).**
+**2026-10-02 — (superseded 2026-12-10) Note reading view is a continuous, all-open document (`NoteReader`).**
 The user asked for topics never to collapse and the section name to stay visible
 while reading that section. So: no accordion; one column with every page; a sticky
 "section › page" bar driven by an IntersectionObserver over section openers and pages
@@ -1084,6 +1175,11 @@ is done on the real rendered app.
 
 ## Gotchas
 
+- **A Paragraphs-style checkout knows only the issue's fork,** with no project branches to compare against, so
+  every old commit looks like it might be new. `mac-check.mjs` then counts only the owner's commits that name
+  the issue number. (2026-12-10)
+- **A launchd timer must not use an nvm or Cellar `node` path:** it disappears on upgrade. `mac-check.mjs`
+  prefers `/opt/homebrew/bin/node`, and launchd gives no `PATH`, so the plist sets one for git. (2026-12-10)
 - **`updateNote` replaces the whole tree, so anything that adds pages elsewhere must be protected from an
   open editor.** The edit form posts `openedAt`, and the save keeps sections and pages created after it.
   Without that, saving an editor opened before Claude added a page deleted the page. (2026-12-09)
@@ -1315,6 +1411,45 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-11 — Removed the empty `/tasks` and `/links` pages (owner's choice; Tracker and Resources cover them). The tables stay.
+- 2026-12-11 — Unused code removed: Task/Link actions and their schemas (the tables and data stay), the ticket delete action, `Badge`, `TagIcon`, `NOTE_EXTENSIONS`, small leftovers, unused styles and the `motion` package. `restoreNote` is unused too but kept: deleted notes need it to come back — `actions/{content,tickets}.ts`, `lib/{content,tickets,validation,mobile-api}.ts`, `components/ui/{badge,input,tag-icon,ticket-status-badge}.tsx`, `components/notes/editor-extensions.ts`, `components/tracker/kit.tsx`, CSS
+- 2026-12-11 — Gmail import also runs in the background, with the Mac check — `app/api/contributions/check/route.ts`, `components/profile/gmail-settings.tsx`
+- 2026-12-11 — Contributions show a date for every step, and Problem and fix and Issue comment fill in from drupal.org — `lib/{contributions,contribution-steps,drupal-check}.ts`, `components/contributions/{contribution-details,contribution-panel,contributions-board}.tsx`, `app/globals.css`
+- 2026-12-11 — Personal to-dos have a title and a checklist you tick, in Quick log and the Tracker — `lib/checklist.ts`, `components/tracker/checklist-editor.tsx`, `components/tracker/checklist-body.tsx`, `components/tracker/{add-todo,entry-dialog,kit}.tsx`, `components/tracker/tabs/personal.tsx`, `components/quick-log/quick-log.tsx`, `actions/follow-ups.ts` (`tickPersonalTodo`)
+- 2026-12-11 — Quick log opens on Personal and is redesigned as a writing pad — `components/quick-log/quick-log.tsx`, `components/ui/modal.tsx` (`className`), `components/shell/app-nav.tsx`, `app/globals.css` (`.ql*`)
+- 2026-12-11 — Quick log has a Personal tab that saves straight to the Tracker — `components/quick-log/quick-log.tsx`, `components/shell/app-nav.tsx`, `app/globals.css` (`.ql-tabs`, two rows on phones)
+- 2026-12-11 — Repositories: GitHub connection in Profile (migration `20261211080000_github_connection`, package `@modelcontextprotocol/client`) and `/repositories` with search and a public/private filter — `lib/{github,github-problems,validation}.ts`, `actions/github.ts`, `components/profile/{github-settings,profile-form}.tsx`, `components/repositories/repositories-board.tsx`, `app/(app)/repositories/`, `components/shell/{nav-items,app-nav}.tsx`, `app/globals.css`
+- 2026-12-11 — Dashboard redesigned without cards (owner: no white cards): graphite band, open lists, work by stage, ice rail — `components/dashboard/dashboard-board.tsx`, `app/(app)/dashboard/dashboard.css`
+- 2026-12-11 — Dashboard is its own page and the landing page again; Tracker's first tab is To-do; Completed chart and the Claude sidebar link removed (owner; still in Profile → Claude); Personal edit has Title and Details — `app/(app)/dashboard/{page.tsx,dashboard.css}`, `components/dashboard/dashboard-board.tsx`, `components/tracker/{to-entry.ts,tabs/todo,tabs/personal,entry-dialog,tracker-board}.tsx`, `components/shell/{app-nav,nav-items}.tsx`, sign-in redirects, `app/manifest.ts`
+- 2026-12-11 — Tracker: Notes became Minutes (by meeting day and month, filter by who, no Other type) and Personal a compact list instead of big cards (owner) — `components/tracker/{tabs/minutes,tabs/personal,tabs/dashboard,kit,entry-dialog,add-todo,tracker-board}.tsx`, `app/(app)/tracker/tracker.css`, `components/work-log/{meeting-minutes,day-writer}.tsx`
+- 2026-12-11 — One day's log and its editor in Graphite and ice: one sheet beside a dark AI summary (reading) or "Your day" with Finish day (editing); calm ticket history; Tracker lost its sprint row (owner) — `app/(app)/work-logs/[workLogId]/{page.tsx,log.css,edit/page.tsx}`, `components/work-log/{work-log-editor,work-log-summary,day-todos,meeting-section,ticket-work-card,ticket-history,ticket-search,attachments-section,day-type-toggle,section-heading}.tsx`, `components/shell/app-nav.tsx`, `app/globals.css`
+- 2026-12-11 — Favourites matches the Tracker: white panels, text tabs, stars can be removed there with Undo, Tracker items open directly; `UnderlineTabs` removed (unused) — `app/(app)/favourites/{page.tsx,favourites.css}`, `components/favourites/unstar-button.tsx`, `components/shell/{page-head,app-nav}.tsx`
+- 2026-12-11 — Tracker: the To-do tab is now a Dashboard, the other tabs match it in Graphite and ice, one press moves a late to-do to the next working day, and the add bar no longer starts on yesterday's date early in the morning — `components/tracker/*`, `app/(app)/tracker/tracker.css`, `app-nav.tsx`; old Tracker styles removed from `globals.css`
+- 2026-12-10 — Contributions: Refresh applies what drupal.org shows, unticked steps included, and says how many fixes changed — `lib/{contributions,drupal-check,validation}.ts`, `actions/contributions.ts`, `use-drupal-check.ts`
+- 2026-12-10 — Homepage, sign-in and registration in Graphite and ice colours, keeping DM Serif Display, the doodles (five more drawn icons) and every section; on the first screen icons fly in and form four cards; the tour's to-do text no longer squashed into a circle — `components/home/home-page.tsx`, `(marketing)/{hero,home}.css`, `brand-art.css`, `components/auth/auth-shell.tsx`, `(auth)/auth-motion.css`
+- 2026-12-10 — Profile rebuilt as a board (everything on one page, connection cards that say what needs fixing, lists in colour) and Achievements by year and month; both in Graphite and ice, the old `.pf-*` styles removed — `components/profile/*`, `components/achievements/achievements-board.tsx`, `shell/app-nav.tsx` (`areaOf`), `globals.css` (`.pb-*`, `.ay-*`)
+- 2026-12-10 — Reports: each report has its own colour, on its small page and its header, and the desk follows the open one — `components/reports/report-view.tsx`, `globals.css` (`.dk [data-tone]`)
+- 2026-12-10 — Contributions: charcoal main buttons, and Refresh in the header instead of Check now under the list — `components/contributions/{contributions-board,drupal-status,use-drupal-check}`, `globals.css`
+- 2026-12-10 — Contributions: a sixth step, Got a reply, read from drupal.org with who wrote it and the text; new group Someone replied; the issue's status gives Changes asked for and Ready to merge — `lib/{contribution-steps,contributions,drupal-check}.ts`, `components/contributions/*`, migration `contribution_replies`
+- 2026-12-10 — Reports rebuilt as a desk of small report pages, and Contributions as tracks with a fix that opens beside them; the old table, list and `.rt-filter` styles removed — `components/reports/*`, `lib/reports.ts` (`content` per sprint), `components/contributions/{contributions-board,contribution-panel,step-icon}.tsx`, `lib/contributions.ts` (`doneAt`), `shell/app-nav.tsx`, `globals.css`
+- 2026-12-10 — Resources rebuilt as folders: papers that open in one click, coloured tabs, Drupal by day, Starred tab, one search for every folder, paste a link to add; `resource-type-view.tsx` and the old `.rs-*` / `.rt-*` styles removed (`.rt-filter` stays for Contributions) — `components/resources/{resource-library,resource-cards}.tsx`, `(app)/resources/*`, `lib/resource-types.ts`, `globals.css`
+
+- 2026-12-10 — Notes rebuilt: list with covers, search across pages and Continue reading; reader with section tabs and a page list; editor with one page at a time, Undo, ⌘S and a leave-without-saving check — `components/notes/{NoteLibrary,NoteReader,NoteForm,PageEditor,RichTextEditor}.tsx`, new `SectionTabs.tsx`, `SectionPanel.tsx` (replaces `SectionEditor.tsx`), `lib/{note-colors,notes,note-store}.ts`, `globals.css` (`.nt-*`; `.note-band` removed)
+- 2026-12-10 — Contributions brought into main from `feat/contributions` (with that branch's uncommitted work), both migrations applied to the local `workspace` database and its 10 entries copied over; the Mac check still reports to the other copy until it is connected again — `(app)/contributions`, `components/contributions/*`, `prisma/migrations`
+- 2026-12-10 — Sidebar and phone account menu: a Claude link to Profile → Claude; Profile now takes its open section from the URL, so a link to a section works from Profile too — `components/shell/app-nav.tsx`, `components/profile/profile-form.tsx`, `app/(app)/profile/page.tsx`
+- 2026-12-10 — Notes (list, reader, editor) recoloured to Graphite and ice, layout unchanged; the save bar no longer covers the "Edit note" subtitle — `components/shell/app-nav.tsx` (`isNotes`, `data-area`), `globals.css`, `components/notes/{NoteReader,NoteForm}.tsx`
+- 2026-12-10 — Tickets rebuilt as a board in Graphite and ice: drag between statuses with Undo, quiet tickets marked, Done strip, open ticket beside it; `listTickets` now returns `lastUpdate` (work log or direct) — `components/tickets/{ticket-board,ticket-panel}.tsx`, `lib/{tickets,ticket-days}.ts`, `components/shell/app-nav.tsx`, `app/globals.css` (`.tkt` removed, `.tkb` added)
+- 2026-12-10 — Work Logs: Your log is laid out as cards (owner picked layout B), short lines are one bullet list, links and files share "Attached" — `components/work-log/day-writer.tsx`, `globals.css`
+- 2026-12-10 — Work Logs: the sprint days moved to the top of the page, above the open day — `components/work-log/day-writer.tsx`, `globals.css`
+- 2026-12-10 — Work Logs: double-click works on any item and lands on its line, More removed, T-/M- graphite, the day's Tracker notes moved into Your log — `components/work-log/{day-writer,line-starts,day-tracker-lists}.tsx`, `globals.css`
+- 2026-12-10 — Work Logs: saved days lock until double-click, More is one typed field, buttons carry on an existing ticket, attach files and links, AI summary in Your log — `components/work-log/{day-writer,line-starts,day-summary}.tsx`, `lib/day-lines.ts` (`findItem`), `api/work-logs/[workLogId]/ai-refresh`
+- 2026-12-10 — Work Logs: T- and M- line marks with buttons, and More to find or add a ticket or meeting — `components/work-log/line-starts.tsx`, `lib/day-lines.ts`
+- 2026-12-10 — Work Logs rebuilt as "write it in one go" in Graphite and ice, sidebar only; sizes then cut to the shared type scale (the first pass was too big for the owner) — `components/work-log/{day-writer,sprint-strip,day-tracker-lists}.tsx`, `lib/{day-lines,day-write}.ts`, `components/shell/app-nav.tsx`, `app/globals.css`
+- 2026-12-10 — Contributions: merge request, comment and merged fill in from drupal.org's public data, and missing merge requests are added — `lib/drupal-check.ts`, `lib/contributions.ts` (`applyDrupalCheck`), `components/contributions/drupal-status.tsx`, migration `drupal_account`
+- 2026-12-10 — Contributions: the list is grouped by status — `components/contributions/contributions-board.tsx`, `lib/contribution-steps.ts` (`statusOf`)
+- 2026-12-10 — Contributions: step icons lose their green circles and get a colour each; the merge request number is gone from the table, its icon is the link — `components/contributions/step-icon.tsx`, `globals.css`
+- 2026-12-10 — Contributions: step icons instead of checkboxes, and every change goes through an Edit popup (table and details page are read-only) — `components/contributions/{step-icon,contribution-form}.tsx`, `lib/contributions.ts` (`updateContribution`)
+- 2026-12-10 — Contributions: a table of open-source fixes with five steps, a details page with drafts, and a Mac script that ticks Fixed locally and Pushed — `(app)/contributions`, `components/contributions/*`, `lib/{contributions,contribution-steps,mac-check}.ts`, `api/contributions/check`, `public/mac-check.mjs`
 - 2026-12-09 — Profile → Claude: Claude Code can save artifacts into notebooks over MCP; saving the note editor keeps pages added while it was open — `app/api/mcp`, `lib/claude-{connection,tools,artifacts}.ts`, `components/profile/claude-settings.tsx`, `lib/note-store.ts`, migration `claude_connection`
 - 2026-12-09 — Notes: Claude artifacts kept inside pages (Add artifact, card, study view with autosaving My notes, full screen); Ask keeps a page's artifacts when it rewrites the page — `components/notes/{ArtifactBlock,ArtifactDialog,ArtifactStudy,page-notes}`, `lib/note-artifacts.ts`, `lib/note-artifact-store.ts`, `app/api/note-artifacts`, migration `note_artifacts`
 - 2026-12-09 — Tracker: titles of notes, work to-dos and follow-ups can be edited in the opened entry — `components/tracker/entry-dialog.tsx`, `lib/follow-ups.ts` (`renameFollowUp`)

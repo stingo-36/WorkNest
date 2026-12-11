@@ -9,15 +9,16 @@ import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { Field, FormError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { TagInput } from "@/components/ui/tag-input";
-import { Textarea } from "@/components/ui/textarea";
 import { FormattedNote } from "@/components/tracker/note-text";
 import { UpdateDoc, UpdateEditor, type EditorValue } from "@/components/tracker/update-editor";
 import type { JSONContent } from "@tiptap/core";
+import { parseChecklist } from "@/lib/checklist";
 import { isStatusNote, TODO_STATUS_NOTES } from "@/lib/rich-text";
 import { tagChipClass, tagChipStyle } from "@/components/ui/tag-chip";
-import { ChannelSelect, FOLLOW_STATE, ListsContext, MOM_TAG, NOTE_TYPES, STICKY_TITLE_MAX_LENGTH, PersonAutocomplete, type TrackerEntry, defaultChannel, entryLabel, followStateOf, isMom, localDay, splitSticky, todayIso, tone, useRun } from "@/components/tracker/kit";
+import { ChecklistBody } from "@/components/tracker/checklist-body";
+import { ChecklistEditor } from "@/components/tracker/checklist-editor";
+import { ChannelSelect, FOLLOW_STATE, ListsContext, MOM_TAG, STICKY_TITLE_MAX_LENGTH, PersonAutocomplete, type TrackerEntry, defaultChannel, entryLabel, entryName, followStateOf, localDay, meetingOf, splitSticky, todayIso, tone, useRun } from "@/components/tracker/kit";
 
 export function EntryEyebrow({ entry }: { entry: TrackerEntry }) {
   const hasTitle = !entry.personal || Boolean(splitSticky(entry.subject).title);
@@ -221,7 +222,7 @@ function TrackedEntryBody({ entry, onDeleted }: { entry: TrackerEntry; onDeleted
         >
           <Star aria-hidden="true" className={cn(entry.pinned && "fill-current text-warning")} />
         </Button>
-        <Button size="sm" variant="ghost" iconOnly className="hover:text-danger" aria-label={`Delete ${entry.subject}`} title="Delete" onClick={() => setConfirmDelete(true)}>
+        <Button size="sm" variant="ghost" iconOnly className="hover:text-danger" aria-label={`Delete ${entryName(entry)}`} title="Delete" onClick={() => setConfirmDelete(true)}>
           <Trash2 aria-hidden="true" />
         </Button>
       </div>
@@ -255,7 +256,7 @@ function TrackedEntryBody({ entry, onDeleted }: { entry: TrackerEntry; onDeleted
                 }} />
               ) : null}
             </div>
-            {!editingTodo && body ? <p className="text-md leading-7 whitespace-pre-wrap text-text [overflow-wrap:anywhere]">{body}</p> : null}
+            {!editingTodo && body ? <ChecklistBody entry={entry} /> : null}
             <div id={`todo-composer-${entry.id}`} hidden={!addingNote}>
               {addingNote ? <AddUpdateForm key={entry.updates.length} entry={entry} autoFocus /> : null}
             </div>
@@ -275,7 +276,7 @@ function TrackedEntryBody({ entry, onDeleted }: { entry: TrackerEntry; onDeleted
 
       <ConfirmationDialog
         open={confirmDelete}
-        title={`Delete “${entry.subject}”?`}
+        title={`Delete “${entryName(entry)}”?`}
         description="This removes it and everything recorded on it. It can't be undone."
         confirmLabel="Delete"
         destructive
@@ -290,33 +291,37 @@ function TrackedEntryBody({ entry, onDeleted }: { entry: TrackerEntry; onDeleted
   );
 }
 
-/** Edit the Personal to-do's original text in the reading column. */
-function PersonalTodoEditor({ entry, onDone }: { entry: TrackerEntry; onDone: () => void }) {
+/** A personal to-do's title and details, edited in its row and in the dialog. */
+export function PersonalTodoEditor({ entry, onDone }: { entry: TrackerEntry; onDone: () => void }) {
   const { run, pending } = useRun();
   const initial = splitSticky(entry.subject);
   const [title, setTitle] = useState(initial.title);
   const [body, setBody] = useState(initial.body);
-  const hasTitle = Boolean(initial.title);
+  // A checklist needs a title: its first line would otherwise stand in for one.
+  const hasTitle = Boolean(initial.title) || parseChecklist(body).some((block) => block.checked !== null);
   const subject = [title.trim(), body.trim()].filter(Boolean).join("\n");
   const tooLong = subject.length > 1000;
   const canSave = Boolean(subject) && !tooLong && (!hasTitle || Boolean(title.trim()));
   const titleId = `todo-title-${entry.id}`;
   const bodyId = `todo-body-${entry.id}`;
+  function save() {
+    if (pending || !canSave) return;
+    if (title === initial.title && body === initial.body) { onDone(); return; }
+    run(() => editPersonalTodo({ followUpId: entry.id, subject }), "Saved", onDone);
+  }
 
   return (
-    <form aria-label="Edit personal to-do" className="flex min-w-0 flex-col gap-4" onSubmit={(event) => {
-      event.preventDefault();
-      if (pending || !canSave) return;
-      if (title === initial.title && body === initial.body) { onDone(); return; }
-      run(() => editPersonalTodo({ followUpId: entry.id, subject }), "Saved", onDone);
-    }}>
+    <form aria-label="Edit personal to-do" className="flex min-w-0 flex-col gap-4" onSubmit={(event) => { event.preventDefault(); save(); }}>
       <Field label={hasTitle ? "Title" : "Title (optional)"} htmlFor={titleId} required={hasTitle}>
-        <Input id={titleId} value={title} maxLength={STICKY_TITLE_MAX_LENGTH} autoFocus={hasTitle} required={hasTitle} disabled={pending} onChange={(event) => setTitle(event.target.value)} />
+        <Input id={titleId} value={title} maxLength={STICKY_TITLE_MAX_LENGTH} autoFocus={Boolean(initial.title)} required={hasTitle} disabled={pending} onChange={(event) => setTitle(event.target.value)}
+          onKeyDown={(event) => { if (event.key !== "Enter" || event.nativeEvent.isComposing) return; event.preventDefault(); document.getElementById(bodyId)?.focus(); }} />
       </Field>
-      <Field label="Details (optional)" htmlFor={bodyId}>
-        <Textarea id={bodyId} value={body} autoFocus={!hasTitle} disabled={pending} onChange={(event) => setBody(event.target.value)} />
-      </Field>
-      {tooLong ? <FormError>Use 1,000 characters or fewer for the title and details combined.</FormError> : null}
+      <div>
+        <p className="mb-1.5 text-sm font-medium text-text">List</p>
+        <ChecklistEditor id={bodyId} label="List" initial={initial.body} autoFocus={!initial.title} placeholder="Write a line, then press Enter" onChange={setBody} onSubmit={save} className="todo-body-field" />
+        <p className="mt-1.5 text-sm text-text-muted">Enter makes a checkbox. Shift + Enter starts a new line.</p>
+      </div>
+      {tooLong ? <FormError>Use 1,000 characters or fewer for the title and list together.</FormError> : null}
       <div className="flex flex-wrap justify-end gap-2">
         <Button size="sm" variant="ghost" disabled={pending} onClick={onDone}>Cancel</Button>
         <Button size="sm" type="submit" loading={pending} disabled={!canSave}>Save</Button>
@@ -328,8 +333,8 @@ function PersonalTodoEditor({ entry, onDone }: { entry: TrackerEntry; onDone: ()
 /** Tags are labels, not history: edited in place, saved on every change. */
 function NoteTagsEditor({ entry, suggestions }: { entry: TrackerEntry; suggestions: string[] }) {
   const { run } = useRun();
-  // `mom` is the note's type (the Type dropdown), not a tag you edit here.
-  const keep = isMom(entry) ? [MOM_TAG] : [];
+  // `mom` marks minutes that carry their own meeting day (`meetingOf`), not a label to edit.
+  const keep: string[] = entry.tags.filter((tag) => tag === MOM_TAG);
   // Local copy so chips update instantly; the server copy catches up on refresh.
   const [tags, setTags] = useState(entry.tags.filter((tag) => !keep.includes(tag)));
   return (
@@ -337,7 +342,7 @@ function NoteTagsEditor({ entry, suggestions }: { entry: TrackerEntry; suggestio
       <TagInput
         id={`tags-${entry.id}`}
         value={tags}
-        suggestions={suggestions.filter((tag) => !keep.includes(tag))}
+        suggestions={suggestions.filter((tag) => tag !== MOM_TAG)}
         placeholder="Add a tag"
         onChange={(next) => {
           setTags(next);
@@ -426,13 +431,11 @@ function AddUpdateForm({ entry, autoFocus }: { entry: TrackerEntry; autoFocus?: 
  * The opened note as one readable page (owner, 2026-11-21 — the two-column window
  * left the text squeezed into a scrolling half beside an empty add box).
  * A toolbar (summary · Details · Edit / Add · Archive · ★ · delete), an optional
- * Details panel (type, date, with, tags), then the text full width. A MoM is one
- * body edited in place; an Other note is its entries oldest-first, each with a
- * pencil, and "Add to note" opens an editor at the end.
+ * Details panel (with, date, tags), then the text full width, edited in place.
  */
 function NoteBody({ entry, tagSuggestions, onDeleted }: { entry: TrackerEntry; tagSuggestions: string[]; onDeleted: () => void }) {
   const { run, pending } = useRun();
-  const mom = isMom(entry);
+  const meeting = meetingOf(entry);
   const isDone = entry.status === "Done";
   const [details, setDetails] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -446,21 +449,20 @@ function NoteBody({ entry, tagSuggestions, onDeleted }: { entry: TrackerEntry; t
   // appended ("Add to note", retired) show those extra entries below it.
   const main = entries[0] ?? null;
   const appended = entries.slice(1);
-  const tags = entry.tags.filter((tag) => !(mom && tag === MOM_TAG));
+  const tags = entry.tags.filter((tag) => tag !== MOM_TAG);
 
   function addEntry() {
     if (!draft.hasContent || pending) return;
     run(
       () => addFollowUpUpdate({ followUpId: entry.id, note: draft.text, doc: draft.doc, channel: "Other", fromThem: false }),
-      mom ? "Minutes saved" : "Saved",
+      "Minutes saved",
       () => setDraft({ doc: null, text: "", hasContent: false }),
     );
   }
 
   const summary = [
-    mom ? "Minutes of meeting" : "Note",
-    ...(mom && entry.person ? [`With ${entry.person}`] : []),
-    format(parseISO(entry.createdAt), "EEE d MMM yyyy"),
+    format(parseISO(meeting.day), "EEEE d MMMM yyyy"),
+    ...(meeting.person ? [`With ${meeting.person}`] : []),
     ...(entry.archivedAt || isDone ? ["Archived"] : []),
   ];
 
@@ -496,7 +498,7 @@ function NoteBody({ entry, tagSuggestions, onDeleted }: { entry: TrackerEntry; t
           >
             <Star aria-hidden="true" className={cn(entry.pinned && "fill-current text-warning")} />
           </Button>
-          <Button size="sm" variant="ghost" iconOnly className="hover:text-danger" aria-label={`Delete ${entry.subject}`} title="Delete" onClick={() => setConfirmDelete(true)}>
+          <Button size="sm" variant="ghost" iconOnly className="hover:text-danger" aria-label={`Delete ${entryName(entry)}`} title="Delete" onClick={() => setConfirmDelete(true)}>
             <Trash2 aria-hidden="true" />
           </Button>
         </div>
@@ -504,10 +506,10 @@ function NoteBody({ entry, tagSuggestions, onDeleted }: { entry: TrackerEntry; t
 
       {details ? (
         <div id={`note-details-${entry.id}`} className="grid gap-4 rounded-xl border border-border bg-surface-2 p-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <NoteTypeFields entry={entry} />
-          <NoteDateField entry={entry} label={mom ? "Meeting date" : "Date"} />
+          <MeetingPersonField entry={entry} />
+          <MeetingDateField entry={entry} />
           <div className="md:col-span-2">
-            <NoteTagsEditor key={mom ? "mom" : "other"} entry={entry} suggestions={tagSuggestions} />
+            <NoteTagsEditor entry={entry} suggestions={tagSuggestions} />
           </div>
         </div>
       ) : null}
@@ -520,21 +522,21 @@ function NoteBody({ entry, tagSuggestions, onDeleted }: { entry: TrackerEntry; t
               boxed
               autoFocus
               id={`note-add-${entry.id}`}
-              label={mom ? "Minutes" : "Write the note"}
-              placeholder={mom ? "Attendees, discussion, decisions, action items…" : "Write, or paste formatted text, images or files"}
+              label="Minutes"
+              placeholder="Attendees, discussion, decisions, action items…"
               minHeight="min-h-[40dvh]"
               onChange={setDraft}
               onSubmit={addEntry}
             />
             <div className="flex flex-wrap items-center justify-end gap-2">
               <span className="mr-auto text-sm text-text-muted">⌘/Ctrl + Enter saves. Images and files up to 4 MB.</span>
-              <Button size="sm" onClick={addEntry} loading={pending} disabled={!draft.hasContent}>{mom ? "Save minutes" : "Save"}</Button>
+              <Button size="sm" onClick={addEntry} loading={pending} disabled={!draft.hasContent}>Save minutes</Button>
             </div>
           </div>
         ) : null}
 
         {main ? (
-          <section aria-label="Note" className="min-w-0">
+          <section aria-label="Minutes" className="min-w-0">
             <NoteEntryText update={main} editing={editing === main.id} onDone={() => setEditing(null)} />
             {editing !== main.id ? <RevisionHistory update={main} /> : null}
           </section>
@@ -558,8 +560,8 @@ function NoteBody({ entry, tagSuggestions, onDeleted }: { entry: TrackerEntry; t
 
       <ConfirmationDialog
         open={confirmDelete}
-        title={`Delete “${entry.subject}”?`}
-        description="This removes the note and everything in it. It can't be undone."
+        title={`Delete “${entryName(entry)}”?`}
+        description="This removes the minutes and everything in them. It can't be undone."
         confirmLabel="Delete"
         destructive
         onCancel={() => setConfirmDelete(false)}
@@ -652,62 +654,49 @@ function RevisionHistory({ update }: { update: TrackerEntry["updates"][number] }
   );
 }
 
-/** A note's date ("Added", or a MoM's "Meeting date"): moves the day, keeps the time. */
-function NoteDateField({ entry, label }: { entry: TrackerEntry; label: string }) {
+/** The meeting date: moves the day, keeps the time. Saving one marks the minutes as carrying their own day. */
+function MeetingDateField({ entry }: { entry: TrackerEntry }) {
   const { run } = useRun();
+  const current = meetingOf(entry).day;
   return (
-    <Field label={label} htmlFor={`added-${entry.id}`}>
+    <Field label="Meeting date" htmlFor={`added-${entry.id}`}>
       <Input
         id={`added-${entry.id}`}
         type="date"
-        value={localDay(entry.createdAt)}
+        value={current}
         max={todayIso()}
         required
         onChange={(event) => {
           const day = event.target.value;
-          if (!day || day === localDay(entry.createdAt)) return;
+          if (!day || day === current) return;
           const old = parseISO(entry.createdAt);
           const next = parseISO(`${day}T${format(old, "HH:mm:ss")}`);
-          run(() => setFollowUpAdded({ followUpId: entry.id, createdAt: next.toISOString() }), "Date changed");
+          run(async () => {
+            const moved = await setFollowUpAdded({ followUpId: entry.id, createdAt: next.toISOString() });
+            return moved.ok && !entry.tags.includes(MOM_TAG) ? setFollowUpTags({ followUpId: entry.id, tags: [MOM_TAG, ...entry.tags] }) : moved;
+          }, "Date changed");
         }}
       />
     </Field>
   );
 }
 
-/** Type, and for a MoM who it was with. Switching type adds or drops the `mom` tag. */
-function NoteTypeFields({ entry }: { entry: TrackerEntry }) {
+/** Who the meeting was with. Saved on leaving the field. */
+function MeetingPersonField({ entry }: { entry: TrackerEntry }) {
   const { run } = useRun();
   const { people } = useContext(ListsContext);
-  const mom = isMom(entry);
-  const [person, setPerson] = useState(entry.person ?? "");
+  const known = meetingOf(entry).person ?? "";
+  const [person, setPerson] = useState(known);
   function savePerson() {
     const next = person.trim();
-    if (next === (entry.person ?? "")) return;
+    if (next === known) return;
     run(() => setNotePerson({ followUpId: entry.id, person: next || null }), next ? "Saved" : "Cleared");
   }
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <Field label="Type" htmlFor={`type-${entry.id}`}>
-        <Select
-          id={`type-${entry.id}`}
-          value={mom ? "mom" : "other"}
-          onChange={(event) => {
-            const toMom = event.target.value === "mom";
-            const rest = entry.tags.filter((tag) => tag !== MOM_TAG);
-            run(() => setFollowUpTags({ followUpId: entry.id, tags: toMom ? [MOM_TAG, ...rest] : rest }), toMom ? "Now Minutes of meeting" : "Now Other");
-          }}
-        >
-          {NOTE_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
-        </Select>
+    <div onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) savePerson(); }}>
+      <Field label="With" htmlFor={`with-${entry.id}`} hint="Saved when you leave the field.">
+        <PersonAutocomplete id={`with-${entry.id}`} value={person} options={people} onChange={setPerson} />
       </Field>
-      {mom ? (
-        <div onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) savePerson(); }}>
-          <Field label="With" htmlFor={`with-${entry.id}`} hint="Saved when you leave the field.">
-            <PersonAutocomplete id={`with-${entry.id}`} value={person} options={people} onChange={setPerson} />
-          </Field>
-        </div>
-      ) : null}
     </div>
   );
 }

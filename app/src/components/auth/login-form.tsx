@@ -77,7 +77,7 @@ export function LoginForm({ callbackUrl, notice }: { callbackUrl?: string; notic
     >
       <div className="flex flex-col gap-2">
         <h1 className="text-4xl text-text md:text-5xl">
-          Welcome <span className="auth-ocean">back.</span>
+          Welcome back.
         </h1>
         <p className="text-md text-text-muted">
           Your desk is exactly as you left it.

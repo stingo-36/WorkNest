@@ -21,6 +21,7 @@ import {
   setFollowUpStatusSchema,
   setFollowUpTagsSchema,
   setNotePersonSchema,
+  tickPersonalTodoSchema,
   todosForDaySchema,
   trackerForRangeSchema,
 } from "@/lib/validation";
@@ -144,6 +145,17 @@ export async function editPersonalTodo(input: unknown) {
   if (!followUp) return notFound("Personal to-do not found");
   revalidatePath("/tracker");
   return ok(followUp);
+}
+
+/** Tick one checklist item in a personal to-do. Input: { followUpId, index, line, done } */
+export async function tickPersonalTodo(input: unknown) {
+  const userId = await requireUserId();
+  const parsed = parseOrFail(tickPersonalTodoSchema, input);
+  if (!parsed.ok) return parsed;
+  const { followUpId, ...tick } = parsed.data;
+  if (!(await followUps.tickPersonalTodo(userId, followUpId, tick))) return notFound("This list changed somewhere else. Try again.");
+  revalidatePath("/tracker");
+  return ok(null);
 }
 
 /** To-dos finished or overdue on a work log's day. Input: { date: "YYYY-MM-DD" } */

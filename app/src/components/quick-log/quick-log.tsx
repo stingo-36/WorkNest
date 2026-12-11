@@ -1,9 +1,11 @@
 "use client";
 
-import { ArrowLeft, Check, ChevronDown, CircleCheck, LayoutTemplate, MessageSquareShare, NotebookPen, Pencil, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, CircleCheck, LayoutTemplate, MessageSquareShare, NotebookPen, Pencil, Sparkles, StickyNote, Zap } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, useTransition, type ReactNode } from "react";
 
+import { createFollowUp } from "@/actions/follow-ups";
 import { applyQuickLog, draftQuickLog, getWorkLogTemplate } from "@/actions/quick-log";
 import { cn } from "@/components/cn";
 import type { DraftFollowUp, DraftMeeting, DraftTicket, DraftTodo, QuickLogDraft, QuickLogKind } from "@/components/quick-log/types";
@@ -15,20 +17,26 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { TICKET_STATUS_LABELS, TICKET_STATUS_ORDER } from "@/components/ui/ticket-status-badge";
 import { toast } from "@/components/ui/toast";
+import { PERSONAL_MAX, PERSONAL_TITLE_MAX, parseChecklist } from "@/lib/checklist";
 import type { WorkflowStatus } from "@/lib/workflow-status";
 
 /**
- * Quick log — paste rough text (tabs pick Work log / To-dos / Follow-ups; chips
+ * Quick log — a pad to write on (2026-12-11): graphite on top, index tabs, one ice
+ * page. Paste rough text (tabs pick Personal / Work log / To-dos / Follow-ups; chips
  * pick the day), review what the AI read out of it, then apply. Two steps since
  * 2026-11-20 (was Choose → Paste → Review). Nothing is saved before "Apply";
- * every row can be unticked or edited first. Server side: actions/quick-log.ts → lib/quick-log.ts.
+ * every row can be unticked or edited first. Personal, the first tab, has no
+ * second step: a title and a checklist (Enter makes a checkbox), saved as one personal
+ * to-do on the Tracker without the AI reading it first (2026-12-11). Server side: actions/quick-log.ts → lib/quick-log.ts.
  *
  * Mounted once in AppShell; `useQuickLog().open()` opens it from anywhere
  * (the nav button and the Work Logs page header).
  */
 
+type QuickLogTab = QuickLogKind | "personal";
+
 /** What to open on: the tab, the log's day (YYYY-MM-DD, work log only) and pre-filled text. */
-export type QuickLogOpen = { kind?: QuickLogKind; date?: string; text?: string };
+export type QuickLogOpen = { kind?: QuickLogTab; date?: string; text?: string };
 type Ctx = { open: (options?: QuickLogOpen) => void };
 const QuickLogContext = createContext<Ctx | null>(null);
 
@@ -39,9 +47,9 @@ export function useQuickLog() {
 }
 
 export function QuickLogProvider({ ticketsEnabled, children }: { ticketsEnabled: boolean; children: ReactNode }) {
-  const [state, setState] = useState<{ open: boolean; kind: QuickLogKind; date: string | null; text: string; session: number }>({ open: false, kind: "worklog", date: null, text: "", session: 0 });
-  // Each opener says where it opens (the Tracker → To-dos, a day page → that day); no option = a work log for today.
-  const open = useCallback((options?: QuickLogOpen) => setState((s) => ({ open: true, kind: options?.kind ?? "worklog", date: options?.date ?? null, text: options?.text ?? "", session: s.open ? s.session : s.session + 1 })), []);
+  const [state, setState] = useState<{ open: boolean; kind: QuickLogTab; date: string | null; text: string; session: number }>({ open: false, kind: "personal", date: null, text: "", session: 0 });
+  // Opens on Personal; an opener with a job of its own says so (a day page → that day's log, Ask → its draft).
+  const open = useCallback((options?: QuickLogOpen) => setState((s) => ({ open: true, kind: options?.kind ?? "personal", date: options?.date ?? null, text: options?.text ?? "", session: s.open ? s.session : s.session + 1 })), []);
   const ctx = useMemo(() => ({ open }), [open]);
   return (
     <QuickLogContext.Provider value={ctx}>
@@ -62,19 +70,31 @@ export function QuickLogProvider({ ticketsEnabled, children }: { ticketsEnabled:
 
 // ---------------------------------------------------------------------------
 
-const KINDS: Array<{ kind: QuickLogKind; label: string; icon: typeof NotebookPen }> = [
+const KINDS: Array<{ kind: QuickLogTab; label: string; icon: typeof NotebookPen }> = [
+  { kind: "personal", label: "Personal", icon: StickyNote },
   { kind: "worklog", label: "Work log", icon: NotebookPen },
   { kind: "todo", label: "To-dos", icon: CircleCheck },
   { kind: "followup", label: "Follow-ups", icon: MessageSquareShare },
 ];
 
-const KIND_HINT = (ticketsEnabled: boolean): Record<QuickLogKind, string> => ({
+/** The editor loads when the popup first opens, not with every page. */
+const ChecklistEditor = dynamic(() => import("@/components/tracker/checklist-editor").then((module) => module.ChecklistEditor), { ssr: false, loading: () => <div className="todo-body ql-page" /> });
+
+const KIND_HINT = (ticketsEnabled: boolean): Record<QuickLogTab, string> => ({
   worklog: ticketsEnabled ? "Meetings, tickets and work done for a day" : "Meetings and work done for a day",
   todo: "One per line, with due dates if you like",
   followup: "Things you asked someone and are waiting on",
+  personal: "A title and a list you can tick off",
 });
 
-/** A short, light hint in the empty box; the full example sits behind "Show an example". */
+/** The line above the page: what to write on it. */
+function question(kind: QuickLogKind, date: string) {
+  if (kind === "todo") return "What needs doing?";
+  if (kind === "followup") return "Who are you waiting on?";
+  return date === dayKey(new Date()) ? "What did you do today?" : `What did you do on ${formatDay(date)}?`;
+}
+
+/** A short, light hint on the empty page; the full example sits behind "Show an example". */
 const PLACEHOLDER = (ticketsEnabled: boolean): Record<QuickLogKind, string> => ({
   worklog: ticketsEnabled ? "Meetings, tickets, what you did… in any order." : "Meetings and what you did… in any order.",
   todo: "One to-do per line. Add \"tomorrow\" or a weekday for a due date.",
@@ -152,7 +172,7 @@ function QuickLogDialog({
   onClose,
 }: {
   open: boolean;
-  initialKind: QuickLogKind;
+  initialKind: QuickLogTab;
   initialDate: string | null;
   initialText: string;
   ticketsEnabled: boolean;
@@ -161,8 +181,10 @@ function QuickLogDialog({
   const router = useRouter();
   const ids = useId();
   const [step, setStep] = useState<"paste" | "review">("paste");
-  const [kind, setKind] = useState<QuickLogKind>(initialKind);
+  const [kind, setKind] = useState<QuickLogTab>(initialKind);
   const [text, setText] = useState(initialText);
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
   const [date, setDate] = useState(() => initialDate ?? defaultLogDay());
   const [showExample, setShowExample] = useState(false);
   // The native <dialog> puts focus on Close when it opens; start typing in the box instead.
@@ -190,7 +212,37 @@ function QuickLogDialog({
     });
   }
 
+  /** Personal: straight to the Tracker, and you stay on the page you're on. */
+  function savePersonal() {
+    const subject = [title.trim(), body].filter(Boolean).join("\n");
+    // Plain text alone may go without a title (its first line becomes one); a checklist can't.
+    if (!subject || (!title.trim() && parseChecklist(body).some((block) => block.checked !== null))) {
+      setError(subject ? "Add a title for this list" : "Write something first");
+      document.getElementById(`${ids}-text`)?.focus();
+      return;
+    }
+    if (subject.length > PERSONAL_MAX) {
+      setError(`This is ${subject.length - PERSONAL_MAX} characters too long. A personal to-do holds ${PERSONAL_MAX}.`);
+      return;
+    }
+    setError(undefined);
+    startApplying(async () => {
+      const result = await createFollowUp({ kind: "Task", personal: true, subject });
+      if (!result.ok) {
+        setError(result.error.message);
+        return;
+      }
+      toast.success("Saved to Personal", { action: { label: "Open", onClick: () => router.push("/tracker?view=personal") } });
+      onClose();
+      router.refresh();
+    });
+  }
+
   function read() {
+    if (kind === "personal") {
+      savePersonal();
+      return;
+    }
     if (!text.trim()) {
       setError("Paste some text first");
       return;
@@ -259,12 +311,19 @@ function QuickLogDialog({
   const footer =
     step === "paste" ? (
       <>
-        <p className="mr-auto hidden text-sm text-text-muted md:block">Nothing is saved until you review it and click Apply.</p>
+        <p className="mr-auto hidden text-base text-text-muted md:block">{kind === "personal" ? "Goes to Tracker, Personal." : "You check it before anything is saved."}</p>
         <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
-        <Button onClick={read} loading={reading} className="max-md:flex-1">
-          {reading ? null : <Sparkles aria-hidden="true" />}
-          {reading ? "Reading…" : "Read my notes"}
-        </Button>
+        {kind === "personal" ? (
+          <Button onClick={savePersonal} loading={applying} className="max-md:flex-1">
+            {applying ? null : <Check aria-hidden="true" />}
+            Save
+          </Button>
+        ) : (
+          <Button onClick={read} loading={reading} className="max-md:flex-1">
+            {reading ? null : <Sparkles aria-hidden="true" />}
+            {reading ? "Reading…" : "Read my notes"}
+          </Button>
+        )}
       </>
     ) : (
       <>
@@ -286,58 +345,96 @@ function QuickLogDialog({
       // A normal popup while pasting, wide for Review; a full-screen sheet on phones (2026-11-20).
       size={step === "review" ? "xl" : "lg"}
       sheetOnPhone
-      eyebrow={<Steps step={step} />}
-      title={<span className="inline-flex items-center gap-2"><Zap className="size-5 text-accent-text" aria-hidden="true" />Quick log</span>}
+      className="ql"
+      eyebrow={step === "review" ? <Steps step={step} /> : null}
+      title={<span className="inline-flex items-center gap-2"><Zap className="size-5" aria-hidden="true" />Quick log</span>}
       footer={footer}
     >
       {step === "paste" ? (
-        <div className="flex w-full flex-col gap-4">
-          {/* What to create: tabs, not a separate step. */}
+        <div className="flex w-full flex-col">
+          {/* What to create: index tabs on the page, not a separate step. */}
           <div role="group" aria-label="What to create" className="ql-tabs">
             {KINDS.map(({ kind: option, label, icon: Icon }) => (
-              <button key={option} type="button" aria-pressed={kind === option} title={KIND_HINT(ticketsEnabled)[option]} onClick={() => { setKind(option); setError(undefined); setShowExample(false); }}>
-                <Icon className="size-4" aria-hidden="true" />
+              <button key={option} type="button" aria-pressed={kind === option} title={KIND_HINT(ticketsEnabled)[option]} onClick={() => { setKind(option); setError(undefined); setShowExample(false); document.getElementById(`${ids}-text`)?.focus(); }}>
+                <Icon aria-hidden="true" />
                 {label}
               </button>
             ))}
           </div>
           {kind === "worklog" ? <DayChips value={date} onChange={setDate} /> : null}
-          <Field label={kind === "worklog" ? `Your notes for ${date === dayKey(new Date()) ? "today" : formatDay(date)}` : kind === "todo" ? "Your to-dos, one per line" : "Who you're waiting on, or who's waiting on you"} htmlFor={`${ids}-text`} error={error}>
-            <Textarea
-              id={`${ids}-text`}
-              rows={8}
-              value={text}
-              autoFocus
-              placeholder={PLACEHOLDER(ticketsEnabled)[kind]}
-              onChange={(event) => { setText(event.target.value); setError(undefined); }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); read(); }
-              }}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? `${ids}-text-error` : undefined}
-              className="ql-notes"
-            />
-          </Field>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <p className="mr-auto text-sm text-text-subtle">
-              {reading
-                ? "Reading your notes — free AI models can take up to a minute."
-                : "Write it however you like. ⌘/Ctrl + Enter reads it."}
-            </p>
-            <button type="button" onClick={() => setShowExample((value) => !value)} aria-expanded={showExample} className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 text-sm font-semibold text-accent-text hover:underline">
-              <Sparkles className="size-3.5" aria-hidden="true" />{showExample ? "Hide example" : "Show an example"}
-            </button>
+          {kind === "personal" ? (
+            <>
+              <input
+                id={`${ids}-text`}
+                value={title}
+                maxLength={PERSONAL_TITLE_MAX}
+                autoComplete="off"
+                aria-label="Title"
+                placeholder="Title"
+                onChange={(event) => { setTitle(event.target.value); setError(undefined); }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || event.nativeEvent.isComposing || busy) return;
+                  event.preventDefault();
+                  if (event.metaKey || event.ctrlKey) savePersonal();
+                  else document.getElementById(`${ids}-body`)?.focus();
+                }}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? `${ids}-text-error` : undefined}
+                className="ql-ask ql-title"
+              />
+              <ChecklistEditor
+                id={`${ids}-body`}
+                label="List"
+                initial={body}
+                placeholder="Write a line, then press Enter to make it a checkbox"
+                onChange={(next) => { setBody(next); setError(undefined); }}
+                onSubmit={savePersonal}
+                invalid={Boolean(error)}
+                describedBy={error ? `${ids}-text-error` : undefined}
+                className="ql-page"
+              />
+            </>
+          ) : (
+            <>
+              <label htmlFor={`${ids}-text`} className="ql-ask">{question(kind, date)}</label>
+              <textarea
+                id={`${ids}-text`}
+                rows={8}
+                value={text}
+                placeholder={PLACEHOLDER(ticketsEnabled)[kind]}
+                onChange={(event) => { setText(event.target.value); setError(undefined); }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || busy) return;
+                  event.preventDefault();
+                  read();
+                }}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? `${ids}-text-error` : undefined}
+                className="ql-page"
+              />
+            </>
+          )}
+          <div className="ql-under">
+            {error ? <p id={`${ids}-text-error`} role="alert" className="font-semibold text-danger">{error}</p>
+            : reading ? <p role="status">Reading your notes. Free AI models can take up to a minute.</p>
+            : kind !== "personal" ? null
+            : title.length + body.length > PERSONAL_MAX - 200 ? <p>{title.length + body.length} of {PERSONAL_MAX} characters</p>
+            : <p>Enter makes a checkbox. Shift + Enter starts a new line.</p>}
+            {kind === "personal" ? null : (
+              <button type="button" onClick={() => setShowExample((value) => !value)} aria-expanded={showExample}>
+                {showExample ? "Hide example" : "Show an example"}
+              </button>
+            )}
             {kind === "worklog" && !text.trim() ? (
-              <Button variant="outline" size="sm" onClick={applyTemplate} loading={templating} disabled={reading}>
-                {templating ? null : <LayoutTemplate aria-hidden="true" />}
-                Use template
-              </Button>
+              <button type="button" onClick={applyTemplate} disabled={templating || reading}>
+                <LayoutTemplate aria-hidden="true" />{templating ? "Filling in" : "Use template"}
+              </button>
             ) : null}
           </div>
-          {showExample ? (
-            <div className="flex flex-col items-start gap-2">
-              <pre className="w-full overflow-x-auto rounded-xl border border-border bg-surface-2 p-3 font-mono text-sm leading-relaxed whitespace-pre-wrap text-text-muted">{EXAMPLE(ticketsEnabled)[kind]}</pre>
-              <Button variant="outline" size="sm" onClick={() => { setText(EXAMPLE(ticketsEnabled)[kind]); setShowExample(false); setError(undefined); document.getElementById(`${ids}-text`)?.focus(); }}>Use this example</Button>
+          {showExample && kind !== "personal" ? (
+            <div className="ql-example">
+              <pre>{EXAMPLE(ticketsEnabled)[kind]}</pre>
+              <Button variant="secondary" onClick={() => { setText(EXAMPLE(ticketsEnabled)[kind]); setShowExample(false); setError(undefined); document.getElementById(`${ids}-text`)?.focus(); }}>Use this example</Button>
             </div>
           ) : null}
         </div>
@@ -388,9 +485,8 @@ function DayChips({ value, onChange }: { value: string; onChange: (next: string)
     </button>
   );
   return (
-    <div>
-      <p className="mb-1.5 text-sm font-semibold text-text" id="ql-day-label">Which day?</p>
-      <div role="group" aria-labelledby="ql-day-label" className="flex flex-wrap gap-1.5">
+    <div className="mt-5">
+      <div role="group" aria-label="Which day?" className="flex flex-wrap gap-1.5">
         {chip(today, today === dayKey(new Date()) ? "Today" : "Friday")}
         {chip(yesterday, today === dayKey(new Date()) ? "Yesterday" : "Thursday")}
         <button type="button" className="ql-day" aria-pressed={isOlder} aria-expanded={showOlder} onClick={() => setShowOlder((open) => !open)}>
@@ -399,9 +495,9 @@ function DayChips({ value, onChange }: { value: string; onChange: (next: string)
         </button>
       </div>
       {showOlder ? (
-        <div role="group" aria-label="Older days" className="mt-2 flex flex-wrap gap-1.5 rounded-xl border border-dashed border-border-strong bg-surface-2 p-2">
+        <div role="group" aria-label="Older days" className="mt-2 flex flex-wrap gap-1.5 rounded-2xl bg-surface/60 p-2">
           {older.map((day) => (
-            <button key={day} type="button" className="ql-day ql-day-sm" aria-pressed={value === day} onClick={() => { onChange(day); setShowOlder(false); }}>{formatDay(day)}</button>
+            <button key={day} type="button" className="ql-day" aria-pressed={value === day} onClick={() => { onChange(day); setShowOlder(false); }}>{formatDay(day)}</button>
           ))}
         </div>
       ) : null}
@@ -726,7 +822,7 @@ function ReviewRow({
           </span>
           {detail ? <span className="mt-1 line-clamp-4 block text-sm whitespace-pre-line text-text-muted">{detail}</span> : null}
         </label>
-        <Button variant="ghost" size="sm" iconOnly onClick={onEdit} aria-expanded={editing} aria-label={editing ? "Done editing" : "Edit"} title={editing ? "Done editing" : "Edit"}>
+        <Button variant="ghost" size="sm" iconOnly className="min-h-11 min-w-11 md:min-h-11 md:min-w-11" onClick={onEdit} aria-expanded={editing} aria-label={editing ? "Done editing" : "Edit"} title={editing ? "Done editing" : "Edit"}>
           {editing ? <Check aria-hidden="true" /> : <Pencil aria-hidden="true" />}
         </Button>
       </div>

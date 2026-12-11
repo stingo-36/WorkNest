@@ -26,20 +26,18 @@ export function LearningSection({ workLogId, initialNotes, step, onFilledChange 
   });
 
   return (
-    <section aria-labelledby="learning-heading" className="wl-card">
-      <StepHeading id="learning-heading" step={step} done={filled} title="Anything else?" hint="Reviews, learning, support… whatever isn't on a ticket. Optional." />
-      <div className="wl-step-body">
-        <MarkdownEditor
-          id="learning-notes"
-          compact
-          value={notes}
-          ariaLabel="Anything else you did today"
-          placeholder="Reviewed two PRs. Helped QA reproduce a bug."
-          minHeight="min-h-16"
-          onChange={setNotes}
-          onBlur={() => flush()}
-        />
-      </div>
+    <section aria-labelledby="learning-heading">
+      <StepHeading id="learning-heading" step={step} done={filled} title="Anything else?" hint="Reviews, learning, support: whatever isn't on a ticket. Optional." />
+      <MarkdownEditor
+        id="learning-notes"
+        compact
+        value={notes}
+        ariaLabel="Anything else you did today"
+        placeholder="Reviewed two PRs. Helped QA reproduce a bug."
+        minHeight="min-h-16"
+        onChange={setNotes}
+        onBlur={() => flush()}
+      />
     </section>
   );
 }

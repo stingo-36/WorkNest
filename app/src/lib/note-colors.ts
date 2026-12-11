@@ -66,12 +66,36 @@ export function noteAccent(iconName: string | null | undefined, id: string) {
   return FALLBACK_COLORS[hash % FALLBACK_COLORS.length];
 }
 
-/** Very light brand colours (JS yellow) need a darker shade to stay visible as an icon. */
-export function isLightColor(hex: string) {
+/** Relative luminance, 0 (black) to 1 (white). */
+function luminance(hex: string) {
   const value = Number.parseInt(hex.slice(1), 16);
   const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((channel) => {
     const c = channel / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Very light brand colours (JS yellow) need a darker shade to stay visible as an icon. */
+export const isLightColor = (hex: string) => luminance(hex) > 0.45;
+
+const darken = (hex: string) =>
+  `#${[1, 3, 5].map((at) => Math.round(Number.parseInt(hex.slice(at, at + 2), 16) * 0.97).toString(16).padStart(2, "0")).join("")}`;
+
+/**
+ * A notebook's colour as a surface with words on it: the list's cover and the bar
+ * above a notebook being read or edited (`.nt-cover` in globals.css reads these).
+ * Bright colours keep their shade and take dark text (5:1 or better); the rest take
+ * white text, and are darkened only as far as it needs to reach 4.5:1.
+ */
+export function noteCover(accent: string) {
+  if (luminance(accent) > 0.3) {
+    return { "--cover": accent, "--cover-ink": "var(--c-text)", "--cover-tint": `color-mix(in srgb, var(--c-surface) 45%, ${accent})`, "--cover-dark": "var(--c-sidebar)" };
+  }
+  let cover = accent;
+  while (1.05 / (luminance(cover) + 0.05) < 4.5) cover = darken(cover);
+  // A tint of black disappears on a black cover (Rust, Next.js), so those go lighter.
+  const nearBlack = luminance(cover) < 0.05;
+  const tint = nearBlack ? `color-mix(in srgb, var(--c-surface) 20%, ${cover})` : `color-mix(in srgb, var(--c-sidebar) 35%, ${cover})`;
+  return { "--cover": cover, "--cover-ink": "var(--c-text-inverse)", "--cover-tint": tint, "--cover-dark": nearBlack ? tint : "var(--c-sidebar)" };
 }

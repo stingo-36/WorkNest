@@ -1,187 +1,244 @@
 "use client";
 
-import { format } from "date-fns";
-import { FileText, Plus, Star } from "lucide-react";
+import { ArrowLeft, ArrowRight, FileText, Pencil, Plus, Search, Star } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState, type CSSProperties } from "react";
 
 import { toggleNoteFavorite } from "@/actions/notes";
 import { cn } from "@/components/cn";
 import { NoteIcon } from "@/components/notes/NoteIcon";
-import { PageHead, SearchPill, primaryPill } from "@/components/shell/page-head";
-import { Button } from "@/components/ui/button";
+import type { NoteSummary } from "@/lib/notes";
 
-export type LibraryNote = {
-  id: string;
-  title: string;
-  description: string | null;
-  iconName: string | null;
-  iconLibrary: string | null;
-  /** icon colour, already darkened for pale brand colours */
-  iconColor: string;
-  /** the note's accent, used as the book cover fill */
-  coverColor: string;
-  /** text colour on the cover: dark on pale accents, white otherwise */
-  coverInk: string;
-  favorite: boolean;
-  sectionTitles: string[];
-  pageCount: number;
+export type LibraryNote = Pick<NoteSummary, "id" | "title" | "description" | "iconName" | "iconLibrary" | "favorite" | "sections"> & {
+  /** the notebook's own colour, filling its tile in the list */
+  accent: string;
+  /** `noteCover()`: the colours of the card's cover */
+  cover: Record<string, string>;
   updatedLabel: string;
 };
 
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
-const PREVIEW_SECTIONS = 3;
+const pagesIn = (note: LibraryNote) => note.sections.reduce((sum, section) => sum + section.pages.length, 0);
+const VIEWS = ["Recent", "A to Z", "Starred"] as const;
+/** Sections on the card before "Show more" (owner, 2026-12-10). */
+const SECTION_LIMIT = 6;
 
 /**
- * Notes as a library (Ocean redesign, 2026-11-01; was a bookshelf of 3D covers):
- * one row per notebook — cover-coloured icon, title and description, sections,
- * pages, last edit, star — beside a preview of the picked notebook (≥ lg) with
- * its sections and an Open button. Below lg each row opens the notebook.
- * Search matches title, description and section names, client-side.
+ * Notes, the list (2026-12-10): every notebook on the left, and the picked one on
+ * the right under a cover in its language's colour, with its sections and their
+ * pages. A page name opens that page. Search finds notebooks, sections and pages,
+ * client-side. Phones show one half at a time.
  */
-export function NoteLibrary({ notes }: { notes: LibraryNote[] }) {
+export function NoteLibrary({ notes, last }: { notes: LibraryNote[]; last: { noteId: string; pageId: string } | null }) {
   const [query, setQuery] = useState("");
+  const [view, setView] = useState<(typeof VIEWS)[number]>("Recent");
   const [pickedId, setPickedId] = useState<string | null>(null);
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return notes;
-    return notes.filter((note) =>
-      [note.title, note.description ?? "", ...note.sectionTitles].some((text) => text.toLowerCase().includes(q)),
-    );
-  }, [notes, query]);
+  /** Phones: the picked notebook is open in place of the list. */
+  const [inside, setInside] = useState(false);
+  const [allSections, setAllSections] = useState(false);
+
+  const q = query.trim().toLowerCase();
+  const has = (text: string) => text.toLowerCase().includes(q);
+  const matches = (note: LibraryNote) => note.sections.reduce((sum, section) => sum + section.pages.filter((page) => has(page.title)).length, 0);
+
+  // Searching looks through every notebook, whichever view is picked.
+  const shown = q
+    ? notes.filter((note) => has(note.title) || has(note.description ?? "") || note.sections.some((section) => has(section.title)) || matches(note) > 0)
+    : view === "Starred"
+      ? notes.filter((note) => note.favorite)
+      : view === "A to Z"
+        ? notes.toSorted((a, b) => a.title.localeCompare(b.title))
+        : notes;
   const picked = shown.find((note) => note.id === pickedId) ?? shown[0] ?? null;
 
-  const sections = notes.reduce((sum, note) => sum + note.sectionTitles.length, 0);
-  const pages = notes.reduce((sum, note) => sum + note.pageCount, 0);
-  const starred = notes.filter((note) => note.favorite).length;
+  const search = (text: string) => {
+    setQuery(text);
+    setInside(false);
+  };
 
   return (
-    <div className="tk-focus flex w-full min-w-0 flex-col gap-8">
-      <PageHead
-        title="Notes"
-        meta={format(new Date(), "EEEE d MMM yyyy")}
-        stats={notes.length ? [
-          { value: notes.length, label: notes.length === 1 ? "notebook" : "notebooks" },
-          { value: sections, label: sections === 1 ? "section" : "sections" },
-          { value: pages, label: pages === 1 ? "page" : "pages" },
-          { value: starred, label: "starred" },
-        ] : undefined}
-        actions={
-          <>
-            <SearchPill id="notes-search" label="Search notes" value={query} placeholder="Search titles, descriptions and sections" onChange={setQuery} shortcut className="w-full md:w-96" />
-            <Link href="/notes/new" className={primaryPill}>
-              <Plus strokeWidth={2} aria-hidden="true" />
-              New note
-            </Link>
-          </>
-        }
-      />
+    <div className="flex min-w-0 flex-col gap-5">
+      <header className="flex flex-wrap items-center gap-3">
+        <h1 className="mr-auto text-3xl font-bold text-text md:text-4xl" style={{ fontFamily: "var(--font-heading)" }}>Notes</h1>
+        {notes.length ? (
+          <label className="nt-find max-md:order-last max-md:w-full md:w-96 md:shrink">
+            <Search aria-hidden="true" className="size-4 shrink-0" />
+            <span className="sr-only">Search notebooks and pages</span>
+            <input type="search" value={query} onChange={(event) => search(event.target.value)} placeholder="Search notebooks and pages" />
+          </label>
+        ) : null}
+        <Link href="/notes/new" className="nt-btn"><Plus aria-hidden="true" /> New notebook</Link>
+      </header>
 
       {notes.length === 0 ? (
-        <Link href="/notes/new" className="group/new flex flex-col items-center justify-center gap-3 rounded-[var(--radius-2xl)] border-2 border-dashed border-[var(--c-tk-rule)] px-6 py-14 text-center">
-          <span className="grid size-12 place-items-center rounded-full bg-sidebar text-sidebar-fg transition-colors duration-150 group-hover/new:bg-sidebar-3">
-            <Plus className="size-5" strokeWidth={2} aria-hidden="true" />
-          </span>
-          <span className="text-lg font-semibold text-text">Start your first notebook</span>
-          <span className="max-w-md text-base text-text-muted">A notebook per subject: sections inside it, pages inside a section.</span>
-        </Link>
-      ) : shown.length === 0 ? (
-        <p className="py-12 text-center text-lg text-text-muted">
-          Nothing matches “{query.trim()}”.{" "}
-          <button type="button" onClick={() => setQuery("")} className="cursor-pointer font-semibold text-accent-text hover:underline">Clear search</button>
-        </p>
+        <section className="flex flex-col items-center gap-2 rounded-2xl bg-surface px-6 py-16 text-center">
+          <FileText aria-hidden="true" className="size-8 text-text-muted" />
+          <h2 className="text-xl font-bold text-text">No notebooks yet</h2>
+          <p className="max-w-[48ch] text-base text-text-muted">A notebook holds sections, and each section holds pages. Start one for whatever you are learning.</p>
+          <Link href="/notes/new" className="nt-btn mt-3"><Plus aria-hidden="true" /> New notebook</Link>
+        </section>
       ) : (
-        <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(18rem,1fr)]">
-          <section aria-label="Notebooks" className="min-w-0">
-            <div className="hidden grid-cols-[minmax(0,1fr)_5.5rem_4.5rem_6rem_2.75rem] gap-3 border-b border-[var(--c-tk-rule)] px-3 pb-2.5 text-2xs font-semibold tracking-[0.1em] text-text-subtle uppercase md:grid">
-              <span>Notebook</span><span>Sections</span><span>Pages</span><span>Edited</span><span className="sr-only">Star</span>
-            </div>
-            <ul className="flex flex-col">
-              {shown.map((note) => (
-                <NoteRow key={note.id} note={note} picked={note.id === picked?.id} onPick={() => setPickedId(note.id)} />
-              ))}
-            </ul>
-          </section>
-          {picked ? <NotePreview note={picked} /> : null}
-        </div>
+        <>
+          <ContinueReading notes={notes} last={last} />
+          <div className="grid min-w-0 items-start gap-5 md:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
+            <section aria-label="Notebooks" className={cn("min-w-0", inside && "max-md:hidden")}>
+              <div role="group" aria-label="Show" className="mb-2.5 flex gap-1">
+                {VIEWS.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={!q && view === name}
+                    onClick={() => { setView(name); search(""); }}
+                    className="min-h-11 cursor-pointer rounded-lg px-3 text-sm font-semibold text-text-muted transition-colors hover:bg-surface-2 aria-pressed:bg-[var(--c-sidebar)] aria-pressed:text-sidebar-fg md:min-h-8"
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+              <ul className="flex flex-col gap-1">
+                {shown.map((note) => (
+                  <NotebookRow
+                    key={note.id}
+                    note={note}
+                    current={note === picked}
+                    found={q ? matches(note) : 0}
+                    onPick={() => { setPickedId(note.id); setInside(true); setAllSections(false); }}
+                  />
+                ))}
+              </ul>
+              {shown.length === 0 ? (
+                <p role="status" className="px-2.5 py-4 text-base text-text-muted">
+                  {q ? "Nothing matches that search. " : "Nothing starred yet. Use the star beside a notebook. "}
+                  {q ? <button type="button" onClick={() => search("")} className="nt-link">Clear search</button> : null}
+                </p>
+              ) : null}
+            </section>
+
+            {picked ? (
+              <section aria-label={picked.title} className={cn("min-w-0", !inside && "max-md:hidden")}>
+                <button type="button" onClick={() => setInside(false)} className="nt-btn mb-3.5 md:hidden" data-tone="quiet">
+                  <ArrowLeft aria-hidden="true" /> All notebooks
+                </button>
+                <div className="overflow-hidden rounded-2xl bg-surface">
+                  <Cover note={picked} />
+                  <Contents note={picked} q={q} all={allSections || q !== ""} onToggle={() => setAllSections((on) => !on)} />
+                </div>
+              </section>
+            ) : null}
+          </div>
+        </>
       )}
     </div>
   );
 }
 
-function NoteGlyph({ note, className }: { note: LibraryNote; className: string }) {
-  return <NoteIcon icon={note.iconLibrary && note.iconName ? { library: note.iconLibrary, name: note.iconName } : null} className={className} fallback={<FileText className={className} />} />;
+const iconOf = (note: LibraryNote) => (note.iconLibrary && note.iconName ? { library: note.iconLibrary, name: note.iconName } : null);
+
+/** The page last read on this device, if it still exists. */
+function ContinueReading({ notes, last }: { notes: LibraryNote[]; last: { noteId: string; pageId: string } | null }) {
+  const note = notes.find((row) => row.id === last?.noteId);
+  const section = note?.sections.find((row) => row.pages.some((page) => page.id === last?.pageId));
+  const page = section?.pages.find((row) => row.id === last?.pageId);
+  if (!note || !section || !page) return null;
+  return (
+    <Link
+      href={`/notes/${note.id}#page-${page.id}`}
+      className="flex min-w-0 items-center gap-3.5 rounded-2xl bg-[var(--c-sidebar)] px-4 py-3.5 text-sidebar-fg transition-colors hover:bg-[var(--c-sidebar-2)]"
+    >
+      <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--c-sidebar-2)]">
+        <NoteIcon icon={iconOf(note)} className="size-5" fallback={<FileText className="size-5" />} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-sm text-sidebar-muted">Continue reading</span>
+        <span className="truncate text-lg font-semibold">{page.title}</span>
+        <span className="truncate text-sm text-sidebar-muted">{note.title}, {section.title}</span>
+      </span>
+      <span className="flex shrink-0 items-center gap-1.5 text-base font-semibold max-md:hidden">Open <ArrowRight aria-hidden="true" className="size-4" /></span>
+    </Link>
+  );
 }
 
-/** One notebook row. Below lg the title opens it; from lg a click previews it on the right. */
-function NoteRow({ note, picked, onPick }: { note: LibraryNote; picked: boolean; onPick: () => void }) {
+function NotebookRow({ note, current, found, onPick }: { note: LibraryNote; current: boolean; found: number; onPick: () => void }) {
   return (
-    <li className={cn("relative grid grid-cols-[minmax(0,1fr)_2.75rem] items-center gap-3 border-b border-[var(--c-tk-rule)] px-3 py-3.5 transition-colors duration-150 md:grid-cols-[minmax(0,1fr)_5.5rem_4.5rem_6rem_2.75rem]", picked ? "lg:rounded-xl lg:bg-primary-subtle" : "hover:bg-surface/60")}>
-      <div className="flex min-w-0 items-center gap-3">
-        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl [&_svg]:!text-inherit" style={{ backgroundColor: note.coverColor, color: note.coverInk }}>
-          <NoteGlyph note={note} className="size-5" />
+    <li className={cn("flex items-center rounded-xl pr-1.5 transition-colors", current ? "hover:bg-surface-2 md:bg-primary-subtle md:hover:bg-primary-subtle" : "hover:bg-surface-2")}>
+      <button type="button" onClick={onPick} aria-current={current ? "true" : undefined} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left">
+        <span aria-hidden="true" style={{ background: note.accent, color: note.cover["--cover-ink"] }} className="grid size-10 shrink-0 place-items-center rounded-lg">
+          <NoteIcon icon={iconOf(note)} className="size-5" fallback={<FileText className="size-5" />} />
         </span>
-        <div className="min-w-0">
-          <Link href={`/notes/${note.id}`} className="block truncate text-lg font-semibold text-text after:absolute after:inset-0 hover:underline lg:relative lg:z-[5] lg:after:hidden">{note.title}</Link>
-          <button type="button" onClick={onPick} aria-pressed={picked} className="absolute inset-0 hidden cursor-pointer lg:block" aria-label={`Preview ${note.title}`} />
-          <p className="truncate text-sm text-text-muted">
-            {note.description ?? (note.sectionTitles.length ? note.sectionTitles.slice(0, PREVIEW_SECTIONS).join(" · ") : "No sections yet")}
-            <span className="md:hidden"> · {plural(note.pageCount, "page")}</span>
-          </p>
-        </div>
-      </div>
-      <span className="hidden text-base text-text tabular-nums md:block">{note.sectionTitles.length}</span>
-      <span className="hidden text-base text-text tabular-nums md:block">{note.pageCount}</span>
-      <span className="hidden text-sm text-text-muted md:block">{note.updatedLabel}</span>
-      <StarForm note={note} />
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-md font-semibold text-text">{note.title}</span>
+          <span className="truncate text-sm text-text-muted">
+            {found ? plural(found, "matching page") : `${plural(pagesIn(note), "page")}, edited ${note.updatedLabel}`}
+          </span>
+        </span>
+      </button>
+      <form action={toggleNoteFavorite} className="shrink-0">
+        <input type="hidden" name="id" value={note.id} />
+        <button type="submit" aria-pressed={note.favorite} aria-label={`Star ${note.title}`} title={note.favorite ? "Starred" : "Star"} className="nt-icon">
+          <Star aria-hidden="true" className={cn(note.favorite && "fill-current")} />
+        </button>
+      </form>
     </li>
   );
 }
 
-function StarForm({ note }: { note: LibraryNote }) {
+function Cover({ note }: { note: LibraryNote }) {
+  const icon = iconOf(note);
   return (
-    // A form, not a link: favouriting is a write.
-    <form action={toggleNoteFavorite} className="relative z-10 justify-self-end">
-      <input type="hidden" name="id" value={note.id} />
-      <Button
-        type="submit"
-        variant="ghost"
-        size="sm"
-        iconOnly
-        aria-label={note.favorite ? `Unstar ${note.title}` : `Star ${note.title}`}
-        aria-pressed={note.favorite}
-        title={note.favorite ? "Starred" : "Star"}
-      >
-        <Star aria-hidden="true" className={cn(note.favorite && "fill-current")} />
-      </Button>
-    </form>
+    <header style={note.cover as CSSProperties} className="nt-cover relative flex min-h-32 flex-wrap items-center gap-4 overflow-hidden px-4 py-5 md:px-7">
+      <span aria-hidden="true" className="nt-watermark"><NoteIcon icon={icon} className="size-48" fallback={<FileText className="size-48" strokeWidth={1.5} />} /></span>
+      <NoteIcon icon={icon} className="relative size-11" fallback={<FileText aria-hidden="true" className="relative size-11 shrink-0" />} />
+      <div className="relative min-w-0 flex-[1_1_12rem]">
+        <h2 className="nt-name text-3xl leading-tight font-bold text-balance md:text-4xl">{note.title}</h2>
+        {note.description ? <p className="mt-1 line-clamp-2 text-base">{note.description}</p> : null}
+      </div>
+      <div className="relative flex gap-2">
+        <Link href={`/notes/${note.id}/edit`} className="nt-btn" data-tone="white"><Pencil aria-hidden="true" /> Edit</Link>
+        <Link href={`/notes/${note.id}`} className="nt-btn" data-tone="dark">Open notebook</Link>
+      </div>
+    </header>
   );
 }
 
-/** The picked notebook (≥ lg): cover band, description, its sections, Open. */
-function NotePreview({ note }: { note: LibraryNote }) {
+function Contents({ note, q, all, onToggle }: { note: LibraryNote; q: string; all: boolean; onToggle: () => void }) {
+  const sections = all ? note.sections : note.sections.slice(0, SECTION_LIMIT);
+  const hidden = note.sections.length - SECTION_LIMIT;
   return (
-    <aside aria-label={`Preview: ${note.title}`} className="sticky top-[calc(var(--dock-clearance)+1.5rem)] hidden overflow-hidden rounded-[var(--radius-2xl)] border border-border bg-surface shadow-card lg:block">
-      <div className="relative overflow-hidden px-6 py-6" style={{ backgroundColor: note.coverColor, color: note.coverInk }}>
-        <span aria-hidden="true" className="pointer-events-none absolute -right-6 -bottom-8 rotate-[-12deg] opacity-[0.18] [&_svg]:!text-inherit">
-          <NoteGlyph note={note} className="size-36" />
-        </span>
-        <p className="relative text-2xs font-semibold tracking-[0.12em] uppercase opacity-80">Notebook</p>
-        <h2 className="relative mt-1.5 text-3xl leading-tight font-bold tracking-[-0.03em] [overflow-wrap:anywhere]" style={{ fontFamily: "var(--font-heading)" }}>{note.title}</h2>
-        {note.description ? <p className="relative mt-1.5 line-clamp-3 text-base opacity-90">{note.description}</p> : null}
-      </div>
-      <ol className="flex max-h-80 flex-col overflow-y-auto py-2">
-        {note.sectionTitles.length ? note.sectionTitles.map((title, index) => (
-          <li key={index} className="flex gap-3 border-b border-border px-6 py-2.5 text-base text-text last:border-b-0">
-            <span className="font-mono text-sm text-text-subtle tabular-nums">{String(index + 1).padStart(2, "0")}</span>
-            <span className="min-w-0 truncate">{title}</span>
-          </li>
-        )) : <li className="px-6 py-3 text-base text-text-muted">No sections yet</li>}
-      </ol>
-      <div className="flex items-center justify-between gap-3 border-t border-border px-6 py-4">
-        <span className="text-sm text-text-muted">{plural(note.pageCount, "page")} · {note.updatedLabel}</span>
-        <Link href={`/notes/${note.id}`} className={primaryPill}>Open</Link>
-      </div>
-    </aside>
+    <div className="px-4 py-5 md:px-7 md:py-6">
+      {note.sections.length ? (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(13rem,100%),1fr))] gap-x-7 gap-y-6">
+          {sections.map((section) => (
+            <div key={section.id} className="min-w-0">
+              <h3 className="border-b border-border pb-2 text-lg font-bold break-words text-text" style={{ fontFamily: "var(--font-heading)" }}>{section.title}</h3>
+              {section.pages.length ? (
+                <ul className="pt-1">
+                  {section.pages.map((page) => {
+                    const hit = q !== "" && page.title.toLowerCase().includes(q);
+                    return (
+                      <li key={page.id}>
+                        <Link
+                          href={`/notes/${note.id}#page-${page.id}`}
+                          className={cn("-mx-2 flex min-h-11 items-center rounded-md px-2 py-1.5 text-base text-text transition-colors hover:bg-primary-subtle md:min-h-9", hit && "bg-primary-subtle font-semibold")}
+                        >
+                          <span className="min-w-0 break-words">{page.title}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : <p className="py-2.5 text-base text-text-muted">No pages yet</p>}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-base text-text-muted">Nothing inside yet. <Link href={`/notes/${note.id}/edit`} className="nt-link">Add a section</Link></p>
+      )}
+      {!q && hidden > 0 ? (
+        <button type="button" aria-expanded={all} onClick={onToggle} className="mt-5 min-h-11 w-full cursor-pointer rounded-lg bg-primary-subtle text-base font-semibold text-accent-text transition-colors hover:bg-surface-3">
+          {all ? "Show fewer sections" : `Show ${plural(hidden, "more section")}`}
+        </button>
+      ) : null}
+      <p className="mt-6 text-sm text-text-muted">{plural(note.sections.length, "section")}, {plural(pagesIn(note), "page")}, last edited {note.updatedLabel}</p>
+    </div>
   );
 }

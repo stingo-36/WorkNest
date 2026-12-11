@@ -232,7 +232,7 @@ export function TicketSearch({
       <Field
         label="Add a ticket"
         htmlFor={`${uid}-search`}
-        className="wl-tk-find"
+        className="lg-find"
       >
         <Autocomplete<TicketOption, false, false, true>
           id={`${uid}-search`}
@@ -396,10 +396,10 @@ export function TicketSearch({
       </div>
 
       {chips.length > 0 && !query ? (
-        <div className="wl-chips" role="group" aria-label="Your open tickets">
-          <span className="text-xs font-medium text-text-muted">Your open tickets:</span>
+        <div className="lg-chips" role="group" aria-label="Your open tickets">
+          <span>Your open tickets</span>
           {chips.map((option) => (
-            <button key={option.ticketKey} type="button" className="wl-chip" disabled={attaching} onClick={() => attach({ ticketKey: option.ticketKey })} aria-label={`Add ${option.ticketKey}: ${option.title}`}>
+            <button key={option.ticketKey} type="button" className="lg-chip" disabled={attaching} onClick={() => attach({ ticketKey: option.ticketKey })} aria-label={`Add ${option.ticketKey}: ${option.title}`}>
               <Plus className="size-3" aria-hidden="true" />
               <span className="font-mono">{option.ticketKey}</span>
               <small>{option.title}</small>

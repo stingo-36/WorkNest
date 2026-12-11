@@ -13,7 +13,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "WorkNest",
     short_name: "WorkNest",
     description: "Daily work logs, to-dos, follow-ups, notes and tickets in one place.",
-    start_url: "/tracker",
+    start_url: "/dashboard",
     scope: "/",
     display: "standalone",
     orientation: "any",

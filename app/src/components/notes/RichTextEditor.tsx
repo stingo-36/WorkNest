@@ -8,41 +8,31 @@ import {
   useEditor,
   useEditorState,
 } from "@tiptap/react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  AppWindow,
   Bold,
   Braces,
   Code,
-  CodeXml,
-  Columns3,
   Ellipsis,
-  Eraser,
-  Heading1,
-  Heading2,
-  Heading3,
   Highlighter,
   Italic,
   Link2,
-  Link2Off,
   List,
   ListChecks,
   ListOrdered,
   Minus,
-  Pilcrow,
   Quote,
   Redo2,
-  Rows3,
   Strikethrough,
   Table as TableIcon,
-  Trash2,
   Underline,
   Undo2,
+  type LucideIcon,
 } from "lucide-react";
 import {
-  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -68,17 +58,18 @@ export type RichTextEditorProps = {
   placeholder?: string;
   /** Accessible name of the text area. */
   label?: string;
-  /**
-   * For a narrow panel (the artifact study view): the less-used tools stay behind
-   * "More" at every width, the padding is tighter, and no artifacts can be added.
-   */
+  /** For a narrow panel (the artifact study view): tighter, and no artifacts can be added. */
   compact?: boolean;
+  /** Sits between the tools and the text, lined up with it: the page's title. */
+  header?: ReactNode;
   className?: string;
 };
 
 /* -------------------------------------------------------------------------- */
-/* toolbar primitives                                                          */
+/* toolbar                                                                     */
 /* -------------------------------------------------------------------------- */
+
+const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /**
  * One toolbar control. Everything is a real <button> with an aria-label and,
@@ -87,14 +78,14 @@ export type RichTextEditorProps = {
  */
 function ToolButton({
   label,
-  icon,
+  icon: Icon,
   onClick,
   active,
   disabled,
   pressable = true,
 }: {
   label: string;
-  icon: ReactNode;
+  icon: LucideIcon;
   onClick: () => void;
   active?: boolean;
   disabled?: boolean;
@@ -108,207 +99,120 @@ function ToolButton({
       aria-label={label}
       aria-pressed={pressable ? Boolean(active) : undefined}
       disabled={disabled}
+      // Keep the caret where it is: pressing a tool must not blur the page.
+      onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className={cn(
-        // a touch larger on phones, where the pointer is a fingertip
-        "inline-flex size-[34px] shrink-0 items-center justify-center rounded-full border md:size-[30px]",
-        "transition-colors duration-150",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors duration-150 md:size-8 min-[72rem]:size-9 group-data-[compact]/tools:size-9",
+        focusRing,
         "disabled:pointer-events-none disabled:opacity-40",
-        active
-          ? "border-border bg-surface-2 text-primary"
-          : "border-transparent text-text-muted hover:border-border hover:bg-surface-2 hover:text-text",
+        active ? "bg-primary-subtle text-accent-text" : "text-text-muted hover:bg-surface-2 hover:text-text",
       )}
     >
-      {icon}
+      <Icon aria-hidden="true" className="size-[1.125rem]" />
     </button>
   );
 }
 
-/** A hairline between toolbar groups. Hidden when a group wraps to its own row. */
-function Divider() {
+/** A named tool, for the ones an icon wouldn't explain. */
+function TextTool({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <span
-      aria-hidden="true"
-      className="mx-0.5 hidden h-5 w-px shrink-0 self-center bg-border md:block"
-    />
+    <button
+      type="button"
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onClick}
+      className={cn("inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-lg px-2.5 text-sm font-semibold whitespace-nowrap text-text-muted transition-colors hover:bg-surface-2 hover:text-text md:min-h-8", focusRing)}
+    >
+      {children}
+    </button>
   );
 }
 
 function Group({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-0.5">{children}</div>;
+  return <div className="flex shrink-0 items-center px-1.5 not-first:border-l not-first:border-border">{children}</div>;
 }
 
-/**
- * Thirty controls do not fit on a 375px screen without turning the toolbar
- * into four rows of icons. Below `sm` the less-used groups live behind a
- * "More" toggle; from `sm` up the wrapper becomes `display: contents` and the
- * toolbar is the single flat row it has always been.
- */
-function Advanced({ open, compact, children }: { open: boolean; compact?: boolean; children: ReactNode }) {
-  return (
-    <div className={cn(open ? "contents" : "hidden", !compact && "md:contents")}>
-      {children}
-    </div>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* link editing                                                                */
-/* -------------------------------------------------------------------------- */
+/** A row of extra tools under the main one. */
+const extraRow = "flex items-center gap-1 border-t border-border px-2 py-1.5 max-md:overflow-x-auto md:flex-wrap group-data-[compact]/tools:flex-wrap";
 
 /**
- * An inline popover instead of `window.prompt` — the browser dialog steals
- * focus out of the document, can't be styled, and is blocked outright in some
- * embedded contexts.
+ * The link's address, in its own row under the tools instead of `window.prompt` —
+ * the browser dialog steals focus out of the document and can't be styled.
  */
-function LinkControl({ editor, active }: { editor: Editor; active: boolean }) {
-  const [open, setOpen] = useState(false);
-  const [href, setHref] = useState("");
+function LinkRow({ editor, onClose }: { editor: Editor; onClose: () => void }) {
+  const [href, setHref] = useState(() => (editor.getAttributes("link").href as string) ?? "");
+  const [linked] = useState(() => editor.isActive("link"));
   const inputRef = useRef<HTMLInputElement>(null);
-  const wrapRef = useRef<HTMLDivElement>(null);
   const inputId = useId();
-  const reduceMotion = useReducedMotion();
-
-  const close = useCallback(
-    (refocus = true) => {
-      setOpen(false);
-      if (refocus) editor.chain().focus().run();
-    },
-    [editor],
-  );
 
   useEffect(() => {
-    if (!open) return;
     inputRef.current?.focus();
     inputRef.current?.select();
+  }, []);
 
-    const onPointerDown = (event: MouseEvent) => {
-      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [open]);
-
+  const remove = () => {
+    editor.chain().focus().extendMarkRange("link").unsetLink().run();
+    onClose();
+  };
   const apply = () => {
     const url = href.trim();
-    if (!url) {
-      editor.chain().focus().extendMarkRange("link").unsetLink().run();
-      setOpen(false);
-      return;
-    }
+    if (!url) return remove();
     // a bare "nexa.app" is a URL the user meant, not a relative path
-    const normalised = /^[a-z][a-z0-9+.-]*:|^\//i.test(url)
-      ? url
-      : `https://${url}`;
-    editor
-      .chain()
-      .focus()
-      .extendMarkRange("link")
-      .setLink({ href: normalised })
-      .run();
-    setOpen(false);
+    const normalised = /^[a-z][a-z0-9+.-]*:|^\//i.test(url) ? url : `https://${url}`;
+    const link = { href: normalised };
+    // Nothing selected and no link there: the address itself becomes the linked text.
+    if (editor.state.selection.empty && !linked) editor.chain().focus().insertContent({ type: "text", text: url, marks: [{ type: "link", attrs: link }] }).run();
+    else editor.chain().focus().extendMarkRange("link").setLink(link).run();
+    onClose();
   };
 
   return (
-    <div ref={wrapRef} className="relative flex items-center gap-0.5">
-      <ToolButton
-        label={active ? "Edit link" : "Add link"}
-        active={active}
-        icon={<Link2 aria-hidden="true" className="size-[15px]" />}
-        onClick={() => {
-          if (open) {
-            close();
-            return;
-          }
-          setHref((editor.getAttributes("link").href as string) ?? "");
-          setOpen(true);
+    <div
+      className={cn(extraRow, "max-md:flex-wrap")}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        onClose();
+        editor.chain().focus().run();
+      }}
+    >
+      <label htmlFor={inputId} className="px-2 text-sm font-semibold text-text-muted">Link</label>
+      <Input
+        id={inputId}
+        ref={inputRef}
+        type="url"
+        inputMode="url"
+        placeholder="https://example.com"
+        value={href}
+        onChange={(event) => setHref(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          apply();
         }}
+        className="min-w-0 flex-[1_1_10rem]"
       />
-      <ToolButton
-        label="Remove link"
-        pressable={false}
-        disabled={!active}
-        icon={<Link2Off aria-hidden="true" className="size-[15px]" />}
-        onClick={() =>
-          editor.chain().focus().extendMarkRange("link").unsetLink().run()
-        }
-      />
-
-      <AnimatePresence>
-        {open ? (
-          <motion.div
-            initial={reduceMotion ? false : { opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
-            transition={{ duration: reduceMotion ? 0 : 0.14, ease: [0.22, 1, 0.36, 1] }}
-            className={cn(
-              "absolute left-0 top-[calc(100%+8px)] z-30 w-[min(320px,calc(100vw-3rem))]",
-              "rounded-[12px] bg-surface border border-border p-2.5 shadow-sm",
-            )}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.stopPropagation();
-                close();
-              }
-            }}
-          >
-            <label htmlFor={inputId} className="sr-only">
-              Link address
-            </label>
-            <div className="flex items-center gap-1.5">
-              <Input
-                id={inputId}
-                ref={inputRef}
-                type="url"
-                inputMode="url"
-                placeholder="https://example.com"
-                value={href}
-                onChange={(event) => setHref(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    apply();
-                  }
-                }}
-                className="min-w-0 flex-1 text-sm [&_input]:py-1.5"
-              />
-              <button
-                type="button"
-                onClick={apply}
-                className={cn(
-                  "shrink-0 rounded-full border border-border bg-surface px-3 py-1.5",
-                  "text-xs font-medium text-text transition-colors",
-                  "hover:border-border-strong hover:bg-surface-2",
-                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                )}
-              >
-                Apply
-              </button>
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+      <TextTool onClick={apply}>Apply</TextTool>
+      {linked ? <TextTool onClick={remove}>Remove link</TextTool> : null}
     </div>
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* toolbar                                                                     */
-/* -------------------------------------------------------------------------- */
+const STYLES = [["p", "Text"], ["1", "Heading 1"], ["2", "Heading 2"], ["3", "Heading 3"]] as const;
 
+/**
+ * One row of the tools used all the time; links and the rest open in a row of
+ * their own under it, and a table brings its row and column tools while the caret
+ * is inside one. Phones scroll the row sideways instead of stacking it.
+ */
 function Toolbar({ editor, compact, onAddArtifact }: { editor: Editor; compact?: boolean; onAddArtifact: () => void }) {
-  /** Only consulted below `md` (or when compact); from there up every group is always shown. */
-  const [showAll, setShowAll] = useState(false);
+  const [extra, setExtra] = useState<"link" | "more" | null>(null);
 
   // One subscription for the whole toolbar rather than a re-render per button.
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
-      paragraph: e.isActive("paragraph"),
-      h1: e.isActive("heading", { level: 1 }),
-      h2: e.isActive("heading", { level: 2 }),
-      h3: e.isActive("heading", { level: 3 }),
+      style: String([1, 2, 3].find((level) => e.isActive("heading", { level })) ?? "p"),
       bold: e.isActive("bold"),
       italic: e.isActive("italic"),
       underline: e.isActive("underline"),
@@ -332,285 +236,79 @@ function Toolbar({ editor, compact, onAddArtifact }: { editor: Editor; compact?:
   if (!s) return null;
 
   const chain = () => editor.chain().focus();
+  const toggle = (row: "link" | "more") => setExtra((open) => (open === row ? null : row));
 
   return (
     <div
       role="toolbar"
       aria-label="Formatting"
       aria-orientation="horizontal"
-      className={cn(
-        // Sticks just under the note's save bar (NoteForm publishes where it
-        // ends as --note-bar-bottom) so the tools stay in reach on a long page.
-        "sticky top-[var(--note-bar-bottom,0px)] z-20 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1",
-        "rounded-t-[13px] border-b border-border-strong bg-surface/95 px-1.5 py-1.5 backdrop-blur",
-        "md:px-2 md:py-2",
-      )}
+      data-compact={compact ? "" : undefined}
+      // Sticks under whatever the page keeps at the top (--note-bar-bottom), so the
+      // tools stay in reach on a long page.
+      className="group/tools sticky top-[var(--note-bar-bottom,0px)] z-20 min-w-0 rounded-t-[inherit] border-b border-border bg-surface"
     >
-      <Group>
-        <ToolButton
-          label="Paragraph"
-          active={s.paragraph}
-          icon={<Pilcrow aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().setParagraph().run()}
-        />
-        <ToolButton
-          label="Heading 1"
-          active={s.h1}
-          icon={<Heading1 aria-hidden="true" className="size-[16px]" />}
-          onClick={() => chain().toggleHeading({ level: 1 }).run()}
-        />
-        <ToolButton
-          label="Heading 2"
-          active={s.h2}
-          icon={<Heading2 aria-hidden="true" className="size-[16px]" />}
-          onClick={() => chain().toggleHeading({ level: 2 }).run()}
-        />
-        <ToolButton
-          label="Heading 3"
-          active={s.h3}
-          icon={<Heading3 aria-hidden="true" className="size-[16px]" />}
-          onClick={() => chain().toggleHeading({ level: 3 }).run()}
-        />
-      </Group>
-
-      <Divider />
-
-      <Group>
-        <ToolButton
-          label="Bold"
-          active={s.bold}
-          icon={<Bold aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().toggleBold().run()}
-        />
-        <ToolButton
-          label="Italic"
-          active={s.italic}
-          icon={<Italic aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().toggleItalic().run()}
-        />
-        <ToolButton
-          label="Underline"
-          active={s.underline}
-          icon={<Underline aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().toggleUnderline().run()}
-        />
-        <ToolButton
-          label="Strikethrough"
-          active={s.strike}
-          icon={<Strikethrough aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().toggleStrike().run()}
-        />
-        <ToolButton
-          label="Highlight"
-          active={s.highlight}
-          icon={<Highlighter aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().toggleHighlight().run()}
-        />
-      </Group>
-
-      <Divider />
-
-      <Group>
-        <ToolButton
-          label="Bullet list"
-          active={s.bulletList}
-          icon={<List aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().toggleBulletList().run()}
-        />
-        <ToolButton
-          label="Numbered list"
-          active={s.orderedList}
-          icon={<ListOrdered aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().toggleOrderedList().run()}
-        />
-        <ToolButton
-          label="Checklist"
-          active={s.taskList}
-          icon={<ListChecks aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().toggleTaskList().run()}
-        />
-        <ToolButton
-          label="Blockquote"
-          active={s.blockquote}
-          icon={<Quote aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().toggleBlockquote().run()}
-        />
-      </Group>
-
-      <Advanced open={showAll} compact={compact}>
-      <Divider />
-
-      <Group>
-        <ToolButton
-          label="Inline code"
-          active={s.code}
-          icon={<Code aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().toggleCode().run()}
-        />
-        <ToolButton
-          label="Code block"
-          active={s.codeBlock}
-          icon={<Braces aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().toggleCodeBlock().run()}
-        />
-        <LinkControl editor={editor} active={s.link} />
-      </Group>
-
-      <Divider />
-
-      <Group>
-        <ToolButton
-          label="Align left"
-          active={!s.alignCenter && !s.alignRight}
-          icon={<AlignLeft aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().setTextAlign("left").run()}
-        />
-        <ToolButton
-          label="Align center"
-          active={s.alignCenter}
-          icon={<AlignCenter aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().setTextAlign("center").run()}
-        />
-        <ToolButton
-          label="Align right"
-          active={s.alignRight}
-          icon={<AlignRight aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().setTextAlign("right").run()}
-        />
-      </Group>
-
-      <Divider />
-
-      <Group>
-        <ToolButton
-          label="Insert table"
-          pressable={false}
-          icon={<TableIcon aria-hidden="true" className="size-[15px]" />}
-          onClick={() =>
-            chain()
-              .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
-              .run()
-          }
-        />
-        <ToolButton
-          label="Add row below"
-          pressable={false}
-          disabled={!s.inTable}
-          icon={<Rows3 aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().addRowAfter().run()}
-        />
-        <ToolButton
-          label="Add column after"
-          pressable={false}
-          disabled={!s.inTable}
-          icon={<Columns3 aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().addColumnAfter().run()}
-        />
-        <ToolButton
-          label="Delete row"
-          pressable={false}
-          disabled={!s.inTable}
-          icon={
-            <span aria-hidden="true" className="text-2xs font-semibold leading-none">
-              −R
-            </span>
-          }
-          onClick={() => chain().deleteRow().run()}
-        />
-        <ToolButton
-          label="Delete column"
-          pressable={false}
-          disabled={!s.inTable}
-          icon={
-            <span aria-hidden="true" className="text-2xs font-semibold leading-none">
-              −C
-            </span>
-          }
-          onClick={() => chain().deleteColumn().run()}
-        />
-        <ToolButton
-          label="Delete table"
-          pressable={false}
-          disabled={!s.inTable}
-          icon={<Trash2 aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().deleteTable().run()}
-        />
-      </Group>
-
-      <Divider />
-
-      <Group>
-        <ToolButton
-          label="Horizontal rule"
-          pressable={false}
-          icon={<Minus aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().setHorizontalRule().run()}
-        />
-        <ToolButton
-          label="Clear formatting"
-          pressable={false}
-          icon={<Eraser aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().unsetAllMarks().clearNodes().run()}
-        />
-      </Group>
-      </Advanced>
-
-      <Divider />
-
-      {compact ? null : (
-        <>
-          {/* Named, not just an icon: nobody would guess what this one is. */}
-          <button
-            type="button"
-            onClick={onAddArtifact}
-            className={cn(
-              "inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-full border border-primary/40 bg-primary-subtle px-3 md:h-[30px]",
-              "text-xs font-semibold text-accent-text transition-colors hover:border-primary",
-              "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-            )}
+      <div className={cn("flex items-center gap-y-1 px-2 py-2", compact ? "flex-wrap" : "max-md:overflow-x-auto md:flex-wrap")}>
+        <Group>
+          <select
+            aria-label="Text style"
+            value={s.style}
+            onChange={(event) => {
+              const level = Number(event.target.value);
+              if (level) chain().setHeading({ level: level as 1 | 2 | 3 }).run();
+              else chain().setParagraph().run();
+            }}
+            className={cn("h-11 cursor-pointer rounded-lg border border-border bg-surface px-2.5 text-base font-semibold text-text hover:border-border-strong max-md:text-lg md:h-9", focusRing)}
           >
-            <CodeXml aria-hidden="true" className="size-[15px]" />
-            Add artifact
-          </button>
-          <Divider />
-        </>
-      )}
+            {STYLES.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+          </select>
+        </Group>
+        <Group>
+          <ToolButton label="Bold" active={s.bold} icon={Bold} onClick={() => chain().toggleBold().run()} />
+          <ToolButton label="Italic" active={s.italic} icon={Italic} onClick={() => chain().toggleItalic().run()} />
+          <ToolButton label="Underline" active={s.underline} icon={Underline} onClick={() => chain().toggleUnderline().run()} />
+          <ToolButton label="Strikethrough" active={s.strike} icon={Strikethrough} onClick={() => chain().toggleStrike().run()} />
+          <ToolButton label="Highlight" active={s.highlight} icon={Highlighter} onClick={() => chain().toggleHighlight().run()} />
+        </Group>
+        <Group>
+          <ToolButton label="Bullet list" active={s.bulletList} icon={List} onClick={() => chain().toggleBulletList().run()} />
+          <ToolButton label="Numbered list" active={s.orderedList} icon={ListOrdered} onClick={() => chain().toggleOrderedList().run()} />
+          <ToolButton label="Checklist" active={s.taskList} icon={ListChecks} onClick={() => chain().toggleTaskList().run()} />
+          <ToolButton label="Quote" active={s.blockquote} icon={Quote} onClick={() => chain().toggleBlockquote().run()} />
+        </Group>
+        <Group>
+          <ToolButton label={s.link ? "Edit link" : "Add link"} active={s.link || extra === "link"} icon={Link2} onClick={() => toggle("link")} />
+          <ToolButton label="Code block" active={s.codeBlock} icon={Braces} onClick={() => chain().toggleCodeBlock().run()} />
+          <ToolButton label="Insert table" pressable={false} icon={TableIcon} onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} />
+          <ToolButton label="Divider line" pressable={false} icon={Minus} onClick={() => chain().setHorizontalRule().run()} />
+          {compact ? null : <ToolButton label="Add Claude artifact" pressable={false} icon={AppWindow} onClick={onAddArtifact} />}
+        </Group>
+        <Group>
+          <ToolButton label="Undo" pressable={false} disabled={!s.canUndo} icon={Undo2} onClick={() => chain().undo().run()} />
+          <ToolButton label="Redo" pressable={false} disabled={!s.canRedo} icon={Redo2} onClick={() => chain().redo().run()} />
+          <ToolButton label="More tools" active={extra === "more"} icon={Ellipsis} onClick={() => toggle("more")} />
+        </Group>
+      </div>
 
-      <Group>
-        <ToolButton
-          label="Undo"
-          pressable={false}
-          disabled={!s.canUndo}
-          icon={<Undo2 aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().undo().run()}
-        />
-        <ToolButton
-          label="Redo"
-          pressable={false}
-          disabled={!s.canRedo}
-          icon={<Redo2 aria-hidden="true" className="size-[15px]" />}
-          onClick={() => chain().redo().run()}
-        />
-
-        {/* the escape hatch for the groups folded away on small screens */}
-        <button
-          type="button"
-          aria-label={showAll ? "Fewer formatting tools" : "More formatting tools"}
-          aria-expanded={showAll}
-          onClick={() => setShowAll((open) => !open)}
-          className={cn(
-            "inline-flex size-[34px] shrink-0 items-center justify-center rounded-full border",
-            !compact && "md:hidden",
-            "transition-colors duration-150",
-            "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-            showAll
-              ? "border-border bg-surface-2 text-primary"
-              : "border-transparent text-text-muted hover:border-border hover:bg-surface-2 hover:text-text",
-          )}
-        >
-          <Ellipsis aria-hidden="true" className="size-[16px]" />
-        </button>
-      </Group>
+      {extra === "link" ? <LinkRow editor={editor} onClose={() => setExtra(null)} /> : null}
+      {extra === "more" ? (
+        <div className={extraRow}>
+          <ToolButton label="Align left" active={!s.alignCenter && !s.alignRight} icon={AlignLeft} onClick={() => chain().setTextAlign("left").run()} />
+          <ToolButton label="Align center" active={s.alignCenter} icon={AlignCenter} onClick={() => chain().setTextAlign("center").run()} />
+          <ToolButton label="Align right" active={s.alignRight} icon={AlignRight} onClick={() => chain().setTextAlign("right").run()} />
+          <ToolButton label="Inline code" active={s.code} icon={Code} onClick={() => chain().toggleCode().run()} />
+          <TextTool onClick={() => chain().unsetAllMarks().clearNodes().run()}>Clear formatting</TextTool>
+        </div>
+      ) : null}
+      {s.inTable ? (
+        <div className={extraRow} role="group" aria-label="Table">
+          <TextTool onClick={() => chain().addRowAfter().run()}>Add row</TextTool>
+          <TextTool onClick={() => chain().addColumnAfter().run()}>Add column</TextTool>
+          <TextTool onClick={() => chain().deleteRow().run()}>Delete row</TextTool>
+          <TextTool onClick={() => chain().deleteColumn().run()}>Delete column</TextTool>
+          <TextTool onClick={() => chain().deleteTable().run()}>Delete table</TextTool>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -619,12 +317,16 @@ function Toolbar({ editor, compact, onAddArtifact }: { editor: Editor; compact?:
 /* editor                                                                      */
 /* -------------------------------------------------------------------------- */
 
+/** The white sheet's side margins, the same as the reader's `.nt-sheet`. */
+const SHEET = "px-[clamp(1.125rem,4vw,4rem)]";
+
 export function RichTextEditor({
   value,
   onChange,
   placeholder = "Start writing… markdown works: # heading, - list, > quote, ``` code",
   label = "Note body",
   compact,
+  header,
   className,
 }: RichTextEditorProps) {
   // onChange changes identity on most parents; keep it in a ref so the editor
@@ -643,7 +345,7 @@ export function RichTextEditor({
         placeholder,
         codeBlockNodeView: ReactNodeViewRenderer(CodeBlock),
         artifactNodeView: ReactNodeViewRenderer(ArtifactBlock),
-        // the editor sits under the form's h2s — page headings start at h3
+        // the editor sits under the notebook's h1 and the page's title
         headingOffset: 2,
       }),
     [placeholder],
@@ -663,13 +365,13 @@ export function RichTextEditor({
         "aria-label": label,
       },
     },
-    // A page that starts with an artifact opens with it selected, and the first
-    // toolbar press would replace it. Start in the text instead.
+    // Start at the top, in text: a page that begins with an artifact opens with it
+    // selected, and the first toolbar press would replace it.
     onCreate: ({ editor: e }) => {
-      const { doc, selection } = e.state;
-      if (!(selection instanceof NodeSelection)) return;
-      const text = Selection.findFrom(doc.resolve(selection.to), 1, true);
-      if (text) e.commands.setTextSelection(text.from);
+      const { doc } = e.state;
+      let start = Selection.atStart(doc);
+      if (start instanceof NodeSelection) start = Selection.findFrom(doc.resolve(start.to), 1, true) ?? start;
+      if (!(start instanceof NodeSelection)) e.commands.setTextSelection(start.from);
     },
     onUpdate: ({ editor: e }) => {
       const json = e.getJSON();
@@ -721,7 +423,8 @@ export function RichTextEditor({
         className,
       )}
     >
-      {editor ? <Toolbar editor={editor} compact={compact} onAddArtifact={addArtifact} /> : <div className="h-[46px]" />}
+      {editor ? <Toolbar editor={editor} compact={compact} onAddArtifact={addArtifact} /> : <div className="h-[3.25rem] border-b border-border" />}
+      {header ? <div className={cn(SHEET, "pt-6 md:pt-7")}>{header}</div> : null}
       <ArtifactContext.Provider value={artifacts}>
         <EditorContent
           editor={editor}
@@ -731,13 +434,11 @@ export function RichTextEditor({
           }}
           className={cn(
             "cursor-text",
-            compact ? "min-h-40 px-4 py-4" : "min-h-[260px] px-3 py-3.5 md:min-h-[320px] md:px-6 md:py-5 lg:px-8 lg:py-6",
+            compact ? "min-h-40 px-4 py-4" : cn(SHEET, "min-h-80 pt-3 pb-12"),
             // `.note-prose` caps itself at 72ch for the read-only viewer; while
             // editing the box is the measure, so the body fills the width it was
             // given — tables and code blocks are the ones that need it
             "[&_.note-prose]:max-w-none",
-            // the shared prose size is tuned for the viewer; ease it down on phones
-            "[&_.note-prose]:text-base md:[&_.note-prose]:text-base",
           )}
         />
       </ArtifactContext.Provider>

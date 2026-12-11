@@ -119,8 +119,8 @@ function NoteDocument({ doc, onOpenArtifact }: { doc: JSONContent; onOpenArtifac
       buildNoteExtensions({
         codeBlockNodeView: ReactNodeViewRenderer(CodeBlock),
         artifactNodeView: ReactNodeViewRenderer(ArtifactBlock),
-        // the reader's topic title is an h3 — page headings start at h4
-        headingOffset: 3,
+        // the reader's page title is an h2 — headings inside a page start at h3
+        headingOffset: 2,
       }),
     [],
   );

@@ -58,6 +58,22 @@ export function parseReport(markdown: string): ParsedReport {
   return report;
 }
 
+/** One line of a report's thumbnail: what it stands for, and how wide to draw it (%). */
+export type ReportLine = { kind: "title" | "section" | "group" | "bullet"; width: number };
+
+/** The top of a report as lines, for its small page on the desk. */
+export function reportOutline(markdown: string, max = 22): ReportLine[] {
+  const lines: ReportLine[] = [{ kind: "title", width: 62 }];
+  for (const section of parseReport(markdown).sections) {
+    lines.push({ kind: "section", width: 100 });
+    for (const group of section.groups) {
+      if (group.title) lines.push({ kind: "group", width: Math.min(90, 30 + group.title.length) });
+      for (const bullet of group.bullets) lines.push({ kind: "bullet", width: Math.min(100, 45 + (bullet.length % 56)) });
+    }
+  }
+  return lines.slice(0, max);
+}
+
 function pushSection(report: ParsedReport, heading: string) {
   const section = { heading, groups: [] };
   report.sections.push(section);

@@ -1,10 +1,9 @@
 "use client";
 
-import { ArrowUpRight, Check, Clipboard, Mail, Pencil, Star, Trash2 } from "lucide-react";
+import { ArrowUpRight, Check, Clipboard, Pencil, Star, Trash2 } from "lucide-react";
 import Autocomplete from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
-import { isToday } from "date-fns";
-import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { createResource, deleteResource, toggleResourceFavorite, updateResource } from "@/actions/content";
@@ -20,11 +19,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { TypeIcon } from "@/components/resources/type-icon";
 import { MarkdownContent, MarkdownEditor } from "@/components/work-log/markdown-editor";
-import { guessResourceType, guessTitleFromUrl, isWebLink, resourceDate, resourceTypeKey, typeMeta, typeTone } from "@/lib/resource-types";
+import { guessResourceType, guessTitleFromUrl, isWebLink, resourceTypeKey, typeMeta } from "@/lib/resource-types";
 
 /**
- * The pieces both Resources screens share (split out of resource-library.tsx on
- * 2026-11-17): the resource shape, the link and code cards, and the add/edit popup.
+ * The pieces the Resources screens share (split out of resource-library.tsx on
+ * 2026-11-17): the resource shape, a folder's rows and sheets (2026-12-10), and the
+ * add/edit popup.
  */
 
 export type ResourceItem = {
@@ -57,10 +57,10 @@ export const URL_TYPES = new Set(["Website", "App", "Link", "Tool", "Documentati
 export const CODE_TYPES = new Set(["Command", "Snippet"].map(resourceTypeKey));
 
 /** Add a resource (starting from a pasted link or command), or edit one when `resource` is given — in a popup. */
-export function ResourceComposer({ initialType, resource, knownTags, typeOptions, onClose, onSaved }: { initialType: string; resource?: ResourceItem; knownTags: string[]; typeOptions: string[]; onClose: () => void; onSaved: () => void }) {
+export function ResourceComposer({ initialType, initialSource = "", resource, knownTags, typeOptions, onClose, onSaved }: { initialType: string; /** A link pasted into the page's search box. */ initialSource?: string; resource?: ResourceItem; knownTags: string[]; typeOptions: string[]; onClose: () => void; onSaved: () => void }) {
   // `initialType` is already the canonical spelling when editing, so saving merges a stray one.
-  const [type, setType] = useState<string>(initialType);
-  const [title, setTitle] = useState(resource?.title ?? "");
+  const [type, setType] = useState<string>(() => guessResourceType(initialSource, typeOptions) ?? initialType);
+  const [title, setTitle] = useState(resource?.title ?? guessTitleFromUrl(initialSource));
   // Non-code types used to have a second "Notes or details" box; its text is
   // folded into Description here so editing an old resource loses nothing.
   const [description, setDescription] = useState(() => {
@@ -77,16 +77,16 @@ export function ResourceComposer({ initialType, resource, knownTags, typeOptions
   // Adding starts from what you paste (2026-11-20): a link or a command. The
   // title and type are guessed until you change them yourself.
   const linkFirst = !resource;
-  const [source, setSource] = useState("");
+  const [source, setSource] = useState(initialSource);
   const [titleTouched, setTitleTouched] = useState(false);
   const [typeTouched, setTypeTouched] = useState(false);
   const sourceIsLink = isWebLink(source);
   const sourceIsCode = source.trim() !== "" && !sourceIsLink;
   // The native <dialog> moves focus to its Close button on open; put it where typing starts.
   useEffect(() => {
-    const timer = window.setTimeout(() => document.getElementById(linkFirst ? "resource-source" : "resource-title")?.focus(), 0);
+    const timer = window.setTimeout(() => document.getElementById(linkFirst && !initialSource ? "resource-source" : "resource-title")?.focus(), 0);
     return () => window.clearTimeout(timer);
-  }, [linkFirst]);
+  }, [linkFirst, initialSource]);
 
   function changeSource(next: string) {
     setSource(next);
@@ -323,188 +323,77 @@ function DeleteButton({ resource, onClick, pending, className }: { resource: Res
   );
 }
 
-/** Five Ocean tones for the initials tiles, picked from the title so a resource keeps its colour. */
-const TILE_TONES = ["rs-tone-0", "rs-tone-1", "rs-tone-2", "rs-tone-3", "rs-tone-4"];
-export function tileTone(title: string) {
-  let hash = 0;
-  for (const char of title) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return TILE_TONES[hash % TILE_TONES.length];
-}
-
-/**
- * A link / doc / app card: initials tile, title (opens the URL, ↗) + site in mono,
- * the star; description; tags; edit/delete on hover (md+).
- */
-export function ResourceCard({ resource, onEdit }: { resource: ResourceItem; onEdit: () => void }) {
+/** What a resource is for (Copy or Open), then star, edit and delete. */
+function ResourceActions({ resource, onEdit }: { resource: ResourceItem; onEdit: () => void }) {
   const { remove, pending, dialog } = useRemove(resource);
-  const host = resource.url ? safeHost(resource.url) : undefined;
-  const reveal = "md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100";
+  const code = codeOf(resource);
   return (
-    <li className={cn("rs-card group", isNewImport(resource) && "rs-card-new")}>
-      <div className="flex min-w-0 items-start gap-3">
-        <span aria-hidden="true" className={cn("rs-fav size-10 text-sm", tileTone(resource.title))}>{initials(resource.title)}</span>
-        <h3 className="flex min-w-0 flex-1 flex-col">
-          {resource.url ? (
-            <a href={resource.url} target="_blank" rel="noreferrer" className="truncate text-md font-semibold text-text decoration-2 underline-offset-4 after:absolute after:inset-0 hover:underline">
-              {resource.title}
-              <ArrowUpRight className="ml-1 inline size-[0.9em] align-[-0.1em]" strokeWidth={2.2} aria-hidden="true" />
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-          ) : (
-            <span className="truncate text-md font-semibold text-text">{resource.title}</span>
-          )}
-          <span className="truncate font-mono text-xs text-text-muted">{host ?? typeMeta(resource.type).label.toLowerCase()}</span>
-        </h3>
-        <FavoriteButton resource={resource} className="-mt-1 -mr-1.5 size-9" />
-      </div>
-      {/* Formatted (links, images, files); relative z-10 keeps its links clickable above the
-          card-wide title link; capped so one long description can't take over the grid. */}
-      {resource.description ? <MarkdownContent value={resource.description} className="relative z-10 line-clamp-3 text-sm text-text-muted" /> : null}
-      <div className="mt-auto flex min-w-0 items-end gap-2">
-        {resource.tags.length ? (
-          <p className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-            {resource.tags.map((tag) => <span key={tag} className="rs-chip">#{tag}</span>)}
-          </p>
-        ) : <span className="flex-1" />}
-        {isNewImport(resource) ? <span className="rs-new"><Mail className="size-3.5" aria-hidden="true" />New · from Gmail</span> : null}
-        <span className="-mr-1.5 -mb-1 flex shrink-0 items-center">
-          <EditButton resource={resource} onClick={onEdit} className={cn("size-9", reveal)} />
-          <DeleteButton resource={resource} onClick={remove} pending={pending} className={cn("size-9", reveal)} />
-        </span>
-      </div>
-      {dialog}
-    </li>
-  );
-}
-
-/** A command / snippet on a dark card: title, kind, Copy, the code, description, tags, actions. */
-export function CodeCard({ resource, onEdit }: { resource: ResourceItem; onEdit: () => void }) {
-  const { remove, pending, dialog } = useRemove(resource);
-  const code = resource.content || resource.url || "";
-  const isCommand = resourceTypeKey(resource.type) === resourceTypeKey("Command");
-  return (
-    <li className="rs-term group">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <h3 className="min-w-0 text-md font-semibold [overflow-wrap:anywhere] text-white">{resource.title}</h3>
-        <span className="rs-kind">{typeMeta(resource.type).label}</span>
-        <span className="ml-auto flex items-center gap-1">
-          {code ? <CopyButton value={code} /> : null}
-        </span>
-      </div>
+    <div className="rf-actions">
       {code ? (
-        <pre className="rs-code">{isCommand ? <span className="rs-prompt" aria-hidden="true">$ </span> : null}{code}</pre>
-      ) : null}
-      {resource.description ? <MarkdownContent value={resource.description} className="rs-term-desc relative z-10 text-sm" /> : null}
-      <div className="mt-auto flex min-w-0 items-end gap-2">
-        {resource.tags.length ? (
-          <p className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-            {resource.tags.map((tag) => <span key={tag} className="rs-chip rs-chip-dark">#{tag}</span>)}
-          </p>
-        ) : <span className="flex-1" />}
-        <span className="rs-term-actions -mr-1.5 -mb-1 flex shrink-0 items-center">
-          <EditButton resource={resource} onClick={onEdit} className="size-9" />
-          <DeleteButton resource={resource} onClick={remove} pending={pending} className="size-9" />
-          <FavoriteButton resource={resource} className="size-9" />
-        </span>
-      </div>
-      {dialog}
-    </li>
-  );
-}
-
-/** What a resource is for, in one tap: Copy for commands / snippets, Open for links. */
-export function ResourceQuickActions({ resource, className }: { resource: ResourceItem; className?: string }) {
-  const code = CODE_TYPES.has(resourceTypeKey(resource.type)) ? resource.content : "";
-  return (
-    <span className={cn("flex shrink-0 items-center gap-0.5", className)}>
-      {code ? (
-        <CopyButton value={code} light label={`Copy ${resource.title}`} />
+        <CopyButton value={code} label={`Copy ${resource.title}`} />
       ) : resource.url ? (
-        <a href={resource.url} target="_blank" rel="noreferrer" className="rs-act inline-flex h-11 shrink-0 items-center gap-1.5 text-xs font-semibold md:h-8" aria-label={`Open ${resource.title} (new tab)`}>
-          <ArrowUpRight className="size-3.5" strokeWidth={2.2} aria-hidden="true" />Open
+        <a href={resource.url} target="_blank" rel="noreferrer" className="rf-open" aria-label={`Open ${resource.title} (new tab)`}>
+          <ArrowUpRight aria-hidden="true" />Open
         </a>
       ) : null}
-      <FavoriteButton resource={resource} className="size-9 md:size-8" />
-    </span>
+      <FavoriteButton resource={resource} className="rf-icon" />
+      <EditButton resource={resource} onClick={onEdit} className="rf-icon" />
+      <DeleteButton resource={resource} onClick={remove} pending={pending} className="rf-icon" />
+      {dialog}
+    </div>
   );
 }
 
-/**
- * Shared resource row with Copy / Open, star, edit and delete. The Drupal list
- * shows the email or added date in place of the search result's type chip.
- */
-export function ResourceRow({ resource, onEdit, inTypeList = false }: { resource: ResourceItem; onEdit: () => void; inTypeList?: boolean }) {
-  const { remove, pending, dialog } = useRemove(resource);
-  const code = CODE_TYPES.has(resourceTypeKey(resource.type)) ? resource.content : "";
-  const newImport = inTypeList && isNewImport(resource);
-  const date = resourceDate(resource);
+const codeOf = (resource: ResourceItem) => (CODE_TYPES.has(resourceTypeKey(resource.type)) ? resource.content : "");
+
+function Code({ resource }: { resource: ResourceItem }) {
+  const code = codeOf(resource);
+  return code ? <pre className="rf-code">{code}</pre> : null;
+}
+
+function Tags({ tags }: { tags: string[] }) {
+  if (!tags.length) return null;
+  return <p className="rf-tags">{tags.map((tag) => <span key={tag}>#{tag}</span>)}</p>;
+}
+
+/** One line of a white sheet: a module in a day, or a search result (`folder` = its type, in its colour). */
+export function FolderRow({ resource, folder, onEdit }: { resource: ResourceItem; folder?: { label: string; tone: string }; onEdit: () => void }) {
   return (
-    <li className={cn("rs-row", inTypeList && "rs-type-row", newImport && "bg-primary-subtle")}>
-      {code ? (
-        <span aria-hidden="true" className={cn("rt-tile size-9", typeTone(resource.type))}><TypeIcon type={resource.type} className="size-4" /></span>
-      ) : (
-        <span aria-hidden="true" className={cn("rs-fav size-9 text-xs", tileTone(resource.title))}>{initials(resource.title)}</span>
-      )}
-      <div className="min-w-0">
-        <p className="flex min-w-0 items-center gap-2">
-          {resource.url && !inTypeList ? (
-            <a href={resource.url} target="_blank" rel="noreferrer" className="truncate text-base font-semibold text-text hover:underline">
-              {resource.title}
-              <ArrowUpRight className="ml-1 inline size-[0.9em] align-[-0.1em]" strokeWidth={2.2} aria-hidden="true" />
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-          ) : (
-            <span className={cn("text-base font-semibold text-text", inTypeList ? "[overflow-wrap:anywhere]" : "truncate")}>{resource.title}</span>
-          )}
-          {!inTypeList ? <span className={cn("rt-chip shrink-0", typeTone(resource.type))}>{typeMeta(resource.type).label}</span> : null}
-        </p>
-        {code ? <pre className="rs-code rs-code-row">{resourceTypeKey(resource.type) === resourceTypeKey("Command") ? <span className="rs-prompt" aria-hidden="true">$ </span> : null}{code}</pre>
-          : resource.url ? <p className="truncate font-mono text-xs text-text-muted">{safeHost(resource.url)}</p> : null}
-        {resource.description ? <p className="mt-1 line-clamp-1 text-sm text-text-muted">{plainText(resource.description)}</p> : null}
-        {resource.tags.length || newImport ? (
-          <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            {resource.tags.map((tag) => <span key={tag} className="rs-chip">#{tag}</span>)}
-            {newImport ? <span className="rs-new"><Mail className="size-3.5" aria-hidden="true" />New · from Gmail</span> : null}
-          </p>
+    <li>
+      <div className="min-w-0 flex-1">
+        <h4>{resource.title}</h4>
+        {folder ? (
+          <p className="rf-where"><span data-folder={folder.tone}>{folder.label}</span>{resource.url ? safeHost(resource.url) : null}</p>
         ) : null}
+        <Code resource={resource} />
+        {resource.description ? <p className="line-clamp-3">{plainText(resource.description)}</p> : null}
       </div>
-      {inTypeList ? (
-        <p className="rs-row-added text-sm whitespace-nowrap text-text-muted">
-          {date ? (
-            <>
-              <span className="md:sr-only">{resource.source === "gmail" ? "Email date " : "Added "}</span>
-              <ResourceDate date={date} includeYear />
-            </>
-          ) : (
-            <>
-              <span aria-hidden="true">—</span>
-              <span className="sr-only">Email date unavailable</span>
-            </>
-          )}
-        </p>
-      ) : null}
-      <span className="rs-row-actions flex items-center">
-        <ResourceQuickActions resource={resource} />
-        <EditButton resource={resource} onClick={onEdit} className="size-9 md:size-8" />
-        <DeleteButton resource={resource} onClick={remove} pending={pending} className="size-9 md:size-8" />
-      </span>
-      {dialog}
+      <ResourceActions resource={resource} onEdit={onEdit} />
     </li>
   );
 }
 
-const subscribeToDate = () => () => {};
-
-export function ResourceDate({ date, includeYear = false }: { date: string; includeYear?: boolean }) {
-  // The server renders UTC. Once hydrated, use the browser's calendar date as Gmail does.
-  const hydrated = useSyncExternalStore(subscribeToDate, () => true, () => false);
-  const label = new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: includeYear ? "numeric" : undefined,
-    timeZone: hydrated ? undefined : "UTC",
-  }).format(new Date(date));
-  return <time dateTime={date}>{label}</time>;
+/** A resource as its own sheet of paper, for folders with a few things in them. */
+export function FolderSheet({ resource, date, onEdit }: { resource: ResourceItem; date: string; onEdit: () => void }) {
+  const title = <h3>{resource.title}</h3>;
+  return (
+    <li className="rf-sheet">
+      {resource.url ? (
+        <a href={resource.url} target="_blank" rel="noreferrer" className="rf-sheet-top">
+          {title}
+          <span>{safeHost(resource.url)}</span>
+          <span className="sr-only">(opens in a new tab)</span>
+        </a>
+      ) : <div className="rf-sheet-top">{title}</div>}
+      <Code resource={resource} />
+      {resource.description ? <MarkdownContent value={resource.description} className="line-clamp-4 text-md" /> : null}
+      <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-3">
+        <p className="text-sm text-text-muted">{date}</p>
+        <Tags tags={resource.tags} />
+      </div>
+      <ResourceActions resource={resource} onEdit={onEdit} />
+    </li>
+  );
 }
 
 /** Markdown description as one plain line (links and images reduced to their text). */
@@ -512,16 +401,7 @@ function plainText(markdown: string) {
   return markdown.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`#>]/g, "").replace(/\s+/g, " ").trim();
 }
 
-/** "UI Skills" → "UI", "Awesome DESIGN.md" → "AD", "Figma" → "FI". */
-export function initials(title: string) {
-  const words = title.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "?";
-  if (words[0].length <= 2) return words[0].toUpperCase();
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return (words[0][0] + words[1][0]).toUpperCase();
-}
-
-function CopyButton({ value, light = false, label = "Copy to clipboard" }: { value: string; light?: boolean; label?: string }) {
+function CopyButton({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
@@ -534,8 +414,8 @@ function CopyButton({ value, light = false, label = "Copy to clipboard" }: { val
     window.setTimeout(() => setCopied(false), 1600);
   }
   return (
-    <button type="button" onClick={copy} aria-label={label} className={cn(light ? "rs-act" : "rs-copy rounded-lg px-2.5 md:h-8", "inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 text-xs font-semibold transition-colors duration-150", light && copied && "is-done")}>
-      {copied ? <Check className="size-3.5" aria-hidden="true" /> : <Clipboard className="size-3.5" aria-hidden="true" />}
+    <button type="button" onClick={copy} aria-label={label} className="rf-open">
+      {copied ? <Check aria-hidden="true" /> : <Clipboard aria-hidden="true" />}
       {copied ? "Copied" : "Copy"}
     </button>
   );
@@ -543,11 +423,6 @@ function CopyButton({ value, light = false, label = "Copy to clipboard" }: { val
 
 export function safeHost(url: string) {
   try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
-}
-
-/** Added by Gmail import today — marked "New" until midnight. */
-export function isNewImport(resource: ResourceItem) {
-  return resource.source === "gmail" && isToday(new Date(resource.createdAt));
 }
 
 /**
@@ -571,7 +446,7 @@ export function GmailUndoButton({ messageId, added, className }: { messageId: st
   }
   return (
     <>
-      <button type="button" disabled={pending} onClick={() => setAsking(true)} className={cn("cursor-pointer font-semibold text-accent-text underline underline-offset-4 disabled:opacity-60", className)}>
+      <button type="button" disabled={pending} onClick={() => setAsking(true)} className={cn("cursor-pointer font-semibold text-inherit underline underline-offset-4 disabled:opacity-60", className)}>
         Undo last email
       </button>
       <ConfirmationDialog

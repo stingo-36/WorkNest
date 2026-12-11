@@ -5,8 +5,6 @@ import InputBase from "@mui/material/InputBase";
 import OutlinedInput from "@mui/material/OutlinedInput";
 import * as React from "react";
 
-import { cn } from "@/components/cn";
-
 /**
  * Text field — MUI OutlinedInput themed in `ui/mui-provider.tsx` (teal focus
  * border, token colours). Keeps the native `<input>` prop surface so call
@@ -20,17 +18,6 @@ import { cn } from "@/components/cn";
  *
  * Labels stay external via `<Field>` — never placeholder-only (a11y).
  */
-
-/** Legacy native-input classes, still used by the Notes forms' `inputClass`. */
-export const inputBase = cn(
-  "w-full rounded-lg border border-border-strong bg-surface text-text",
-  "font-medium placeholder:text-text-subtle",
-  "transition-[color,background-color,border-color] duration-150 ease-standard",
-  "hover:border-primary/60",
-  "focus:border-primary focus:bg-surface",
-  "aria-invalid:border-danger aria-invalid:hover:border-danger",
-  "disabled:cursor-not-allowed disabled:bg-surface-2 disabled:opacity-60",
-);
 
 export type InputProps = React.ComponentProps<"input"> & {
   bare?: boolean;

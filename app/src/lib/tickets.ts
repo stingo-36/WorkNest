@@ -3,6 +3,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma/client";
 import { TicketStatus as StoredTicketStatus } from "@/generated/prisma/enums";
+import { newestFirst } from "@/lib/ticket-days";
 import { touchWorkLog } from "@/lib/worklogs";
 import {
   normalizeTicketStatus,
@@ -152,7 +153,7 @@ export async function createTicket(
   }
 }
 
-/** Tickets table: id, title, status, latest update, last updated, # work logs. */
+/** The Tickets board (and the work log's ticket search): each ticket with its newest update. */
 export async function listTickets(
   userId: string,
   options: ListTicketsOptions = {},
@@ -176,13 +177,15 @@ export async function listTickets(
     where,
     orderBy: { updatedAt: "desc" },
     include: {
-      _count: { select: { updates: true } },
       updates: {
+        orderBy: [{ workLog: { date: "desc" } }, { createdAt: "desc" }],
+        take: 1,
+        select: { id: true, description: true, status: true, createdAt: true, workLog: { select: { date: true } } },
+      },
+      historyEntries: {
         orderBy: { createdAt: "desc" },
         take: 1,
-        include: {
-          workLog: { select: { id: true, title: true, date: true } },
-        },
+        select: { id: true, body: true, createdAt: true },
       },
     },
   });
@@ -192,10 +195,13 @@ export async function listTickets(
     .filter((ticket) => !status || ticket.status === status);
   return {
     total: normalized.length,
-    items: normalized.slice(skip, skip + take).map((t) => ({
-      ...t,
-      latestUpdate: t.updates[0] ?? null,
-      workLogCount: t._count.updates,
+    items: normalized.slice(skip, skip + take).map(({ updates, historyEntries, ...ticket }) => ({
+      ...ticket,
+      /** The newest update, whether it came from a work log or from /tickets. */
+      lastUpdate: [
+        ...updates.map((update) => ({ id: update.id, body: update.description, createdAt: update.createdAt.toISOString(), logDate: update.workLog.date.toISOString() })),
+        ...historyEntries.map((entry) => ({ id: entry.id, body: entry.body, createdAt: entry.createdAt.toISOString(), logDate: null })),
+      ].sort(newestFirst)[0] ?? null,
     })),
   };
 }
@@ -331,6 +337,11 @@ export type TicketWorkUpdateInput = {
   ticketId: string;
   description: string;
   status: WorkflowStatus;
+  /**
+   * Leave the ticket's own status alone and only record the day's. For writes to
+   * an older day, whose status is history by now (`lib/day-write.ts`).
+   */
+  keepTicketStatus?: boolean;
 };
 
 /**
@@ -389,7 +400,7 @@ export async function addTicketWorkUpdate(
     // Spec 21 step 6 — the ticket's CURRENT status follows the newest update.
     const ticketRow = await tx.ticket.update({
       where: { id: ticket.id },
-      data: { status: toStoredTicketStatus(input.status) },
+      data: input.keepTicketStatus ? { updatedAt: new Date() } : { status: toStoredTicketStatus(input.status) },
     });
 
     return { update, ticketRow };
@@ -402,12 +413,6 @@ export async function addTicketWorkUpdate(
     ticket: normalizeTicketRecord(ticketRow),
   };
 }
-
-/**
- * Alias kept because both names appear in the spec discussion.
- * Same function, same semantics — see `addTicketWorkUpdate`.
- */
-export const saveTicketWorkUpdate = addTicketWorkUpdate;
 
 // ---------------------------------------------------------------------------
 // Spec 9 — remove a ticket from a work log
@@ -553,15 +558,6 @@ export async function deleteTicketHistoryEntry(
   const result = await prisma.ticketHistoryEntry.deleteMany({
     where: { id: entryId, ticketId, userId },
   });
-  return result.count > 0;
-}
-
-/**
- * Delete a ticket and its entire history. Destructive and deliberate —
- * this is NOT what "remove from work log" does.
- */
-export async function deleteTicket(userId: string, ticketId: string) {
-  const result = await prisma.ticket.deleteMany({ where: { id: ticketId, userId } });
   return result.count > 0;
 }
 

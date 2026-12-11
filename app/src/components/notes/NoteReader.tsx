@@ -2,93 +2,143 @@
 
 import type { JSONContent } from "@tiptap/core";
 import { useReducedMotion } from "framer-motion";
-import { ChevronRight, List, Maximize2, Minimize2, Pencil, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Maximize2, Minimize2, Pencil, Search, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { deleteNote, toggleNoteFavorite } from "@/actions/notes";
 import { cn } from "@/components/cn";
 import { ArtifactStudy } from "@/components/notes/ArtifactStudy";
 import type { ArtifactAttrs } from "@/components/notes/editor-extensions";
 import { NoteViewer } from "@/components/notes/NoteViewer";
+import { SectionTabs } from "@/components/notes/SectionTabs";
 import { isJumping, NOTE_SCROLL_END, smoothScrollTo } from "@/components/notes/smooth-scroll";
-import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
+import { rememberLastPage } from "@/lib/notes";
 
 export type ReaderPage = { id: string; title: string; content: unknown };
 export type ReaderSection = { id: string; title: string; pages: ReaderPage[] };
 
-const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
-export const pageAnchor = (id: string) => `page-${id}`;
-export const sectionAnchor = (id: string) => `section-${id}`;
-const pad = (n: number) => String(n).padStart(2, "0");
+const pageAnchor = (id: string) => `page-${id}`;
+const sectionAnchor = (id: string) => `section-${id}`;
+
+/** How far below the top of the screen a heading counts as "the one you're reading". */
+const READING_LINE = 180;
+/** Where a jumped-to page title lands: just below the phone header, or the top edge from lg. */
+const landingOffset = () => (window.matchMedia("(min-width: 64rem)").matches ? 24 : 80);
 
 /**
- * Where a heading counts as "the one you're reading": just below the app
- * header (64px) and the sticky reader bar (56px), with a little slack.
- */
-const READING_LINE = 64 + 56 + 24;
-/** Where a jumped-to heading lands: flush under the bar. */
-const LANDING_OFFSET = 64 + 56 + 16;
-
-/**
- * Reading view for one note, shaped like documentation rather than a stack of
- * cards: every section and page open, one continuous reading column, a chapter
- * list on the left with every topic listed, and a sticky bar that always names
- * the section (› page) you are in, with the note's actions. Page bodies mount
- * lazily (see NoteViewer), so a 30-page notebook stays quick even though
- * everything is "open".
+ * Reading view for one notebook (2026-12-10): a bar in its language's colour, its
+ * sections as tabs, and every page of the open section one after another on one
+ * white sheet. The list beside it finds any page in the notebook and follows the
+ * one on screen. Page bodies mount lazily (see NoteViewer).
+ *
+ * `#page-…` and `#section-…` links open the right section first, from anywhere.
  */
 export function NoteReader({
   note,
   icon,
-  accent,
+  cover,
   iconColor,
   sections,
 }: {
   note: { id: string; title: string; description: string | null; favorite: boolean; updatedLabel: string };
   icon: ReactNode;
-  accent: string;
+  /** `noteCover()` */
+  cover: Record<string, string>;
   iconColor: string;
   sections: ReaderSection[];
 }) {
-  const reduceMotion = useReducedMotion();
-  const pageTotal = sections.reduce((sum, s) => sum + s.pages.length, 0);
-  const firstPage = sections.find((s) => s.pages.length)?.pages[0];
-  const [activeId, setActiveId] = useState<string | null>(firstPage ? pageAnchor(firstPage.id) : null);
-  const [contentsOpen, setContentsOpen] = useState(false);
-  const tocRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = Boolean(useReducedMotion());
+  const [sectionId, setSectionId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  /** The page last jumped to: at the end of a section it may be too short to reach the reading line. */
+  const aimed = useRef<string | null>(null);
+  const bookRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const fullscreen = useNoteFullscreen();
   const { study, edited, openers, onStudyEdit, closeStudy } = useArtifactStudy(sections, fullscreen);
 
-  /*
-    Which heading you are reading: the last one whose top has crossed the
-    reading line. Measured from scroll position once per frame — an
-    IntersectionObserver band only reports on enter/leave, so with long pages
-    it lagged a topic behind (the bar said "Topic 5" with Topic 6 on screen).
-  */
+  const index = Math.max(0, sections.findIndex((row) => row.id === sectionId));
+  const section = sections[index] as ReaderSection | undefined;
+  const next = sections[index + 1] as ReaderSection | undefined;
+  const active = section?.pages.find((page) => page.id === activeId) ?? section?.pages[0];
+
   useEffect(() => {
-    const ids = sections.flatMap((s) => [sectionAnchor(s.id), ...s.pages.map((p) => pageAnchor(p.id))]);
+    if (active) rememberLastPage(note.id, active.id);
+  }, [note.id, active]);
+
+  /** Opens a page wherever it is, and scrolls to it once its section is drawn. */
+  const openPage = useCallback(
+    (inSection: string, pageId: string, smooth = true) => {
+      setSectionId(inSection);
+      setActiveId(pageId);
+      setQuery("");
+      aimed.current = pageId;
+      window.history.replaceState(null, "", `#${pageAnchor(pageId)}`);
+      window.setTimeout(() => {
+        const target = document.getElementById(pageAnchor(pageId));
+        if (target) smoothScrollTo(target, { offset: landingOffset(), reduceMotion: reduceMotion || !smooth });
+      }, 60);
+    },
+    [reduceMotion],
+  );
+
+  const openSection = useCallback((id: string, toTop = false) => {
+    setSectionId(id);
+    setActiveId(null);
+    setQuery("");
+    aimed.current = null;
+    window.history.replaceState(null, "", `#${sectionAnchor(id)}`);
+    if (toTop) window.setTimeout(() => window.scrollTo({ top: (bookRef.current?.getBoundingClientRect().top ?? 0) + window.scrollY - landingOffset() - 48 }), 60);
+  }, []);
+
+  // Links from the list, Ask and "Continue reading" name a page or section in the hash.
+  useEffect(() => {
+    const follow = () => {
+      const [, kind, id] = /^#(page|section)-(.+)$/.exec(window.location.hash) ?? [];
+      const home = sections.find((row) => (kind === "section" ? row.id === id : row.pages.some((page) => page.id === id)));
+      if (!home) return;
+      if (kind === "page") openPage(home.id, id, false);
+      else openSection(home.id);
+    };
+    // Back out of an artifact also changes the hash; that must not move the page.
+    const onHash = (event: HashChangeEvent) => {
+      if (!event.oldURL.includes("#artifact-")) follow();
+    };
+    const first = window.requestAnimationFrame(follow);
+    window.addEventListener("hashchange", onHash);
+    return () => {
+      window.cancelAnimationFrame(first);
+      window.removeEventListener("hashchange", onHash);
+    };
+    // Only when another notebook opens: new props for this one must not scroll it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [note.id]);
+
+  // Which page is on screen: the last one whose top has crossed the reading line,
+  // measured once per frame (an IntersectionObserver lags behind on long pages).
+  useEffect(() => {
+    const ids = section?.pages.map((page) => page.id) ?? [];
     if (ids.length === 0) return;
     let frame = 0;
     const measure = () => {
       frame = 0;
-      // Mid-jump the heading you clicked is already marked; re-rendering the
-      // whole reader for every heading it flies past is what made jumps stutter.
       if (isJumping()) return;
-      let current = ids[0];
-      for (const id of ids) {
-        const el = document.getElementById(id);
-        if (!el) continue;
-        if (el.getBoundingClientRect().top - READING_LINE <= 0) current = id;
-        else break;
-      }
-      setActiveId((previous) => (previous === current ? previous : current));
+      let current = 0;
+      ids.forEach((id, at) => {
+        const el = document.getElementById(pageAnchor(id));
+        if (el && el.getBoundingClientRect().top <= READING_LINE) current = at;
+      });
+      const atEnd = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      const target = aimed.current ? ids.indexOf(aimed.current) : -1;
+      if (atEnd) current = target >= current ? target : ids.length - 1;
+      setActiveId(ids[current]);
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(measure);
     };
-    measure();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     window.addEventListener(NOTE_SCROLL_END, onScroll);
@@ -98,279 +148,117 @@ export function NoteReader({
       window.removeEventListener(NOTE_SCROLL_END, onScroll);
       cancelAnimationFrame(frame);
     };
-  }, [sections]);
+  }, [section]);
 
-  const activeSectionIndex = Math.max(
-    0,
-    sections.findIndex((s) => sectionAnchor(s.id) === activeId || s.pages.some((p) => pageAnchor(p.id) === activeId)),
-  );
-  const activeSection = sections[activeSectionIndex];
-  const activePage = activeSection?.pages.find((p) => pageAnchor(p.id) === activeId);
-
-  // Keep the highlighted topic visible inside the chapter list by scrolling
-  // ONLY that list (scrollIntoView would also nudge the page mid-read).
+  // Keep the highlighted page visible by scrolling only the list, never the page.
   useEffect(() => {
-    const box = tocRef.current;
-    const item = box?.querySelector<HTMLElement>(`[data-toc="${activeId}"]`);
+    const box = listRef.current;
+    const item = box?.querySelector<HTMLElement>('[aria-current="location"]');
     if (!box || !item) return;
-    const boxRect = box.getBoundingClientRect();
-    const itemRect = item.getBoundingClientRect();
-    const margin = 56; // clears the pinned section name above the topics
-    if (itemRect.top < boxRect.top + margin || itemRect.bottom > boxRect.bottom - 8) {
-      box.scrollTo({ top: box.scrollTop + itemRect.top - boxRect.top - boxRect.height / 3, behavior: reduceMotion ? "auto" : "smooth" });
-    }
-  }, [activeId, reduceMotion]);
+    const from = box.getBoundingClientRect();
+    const at = item.getBoundingClientRect();
+    if (at.top < from.top || at.bottom > from.bottom) box.scrollTo({ top: box.scrollTop + at.top - from.top - from.height / 3 });
+  }, [active]);
 
-  /*
-    Smooth jump to a heading. Pages on the way may still be mounting (lazy
-    editors) and move the target while we travel; smoothScrollTo follows it
-    frame by frame instead of re-aiming with a snap at the end.
-  */
-  const jumpTo = useCallback(
-    (event: MouseEvent<HTMLAnchorElement>, id: string) => {
-      const target = document.getElementById(id);
-      if (!target) return;
-      event.preventDefault();
-      setContentsOpen(false);
-      setActiveId(id);
-      smoothScrollTo(target, { offset: LANDING_OFFSET, reduceMotion: Boolean(reduceMotion) });
-      window.history.replaceState(null, "", `#${id}`);
-    },
-    [reduceMotion],
+  const q = query.trim().toLowerCase();
+  const found = q
+    ? sections.flatMap((row) => row.pages.filter((page) => page.title.toLowerCase().includes(q) || row.title.toLowerCase().includes(q)).map((page) => ({ page, section: row })))
+    : (section?.pages.map((page) => ({ page, section })) ?? []);
+
+  // Memoised: the active page changes while scrolling, and the sheet holds every editor.
+  const sheet = useMemo(
+    () =>
+      section?.pages.map((page, at) => (
+        <article key={page.id} id={pageAnchor(page.id)} aria-labelledby={`${pageAnchor(page.id)}-title`} className={cn("min-w-0", at > 0 && "mt-10 border-t border-border pt-9")}>
+          <h2 id={`${pageAnchor(page.id)}-title`} className="mb-4 text-3xl leading-tight font-bold text-balance break-words text-text" style={{ fontFamily: "var(--font-heading)" }}>
+            {page.title}
+          </h2>
+          <NoteViewer content={edited[page.id] ?? page.content} priority={at < 2} onOpenArtifact={openers[page.id]} />
+        </article>
+      )),
+    [section, edited, openers],
   );
-
-  const chapters = (
-    <nav aria-label="Contents">
-      <ol className="flex flex-col gap-3">
-        {sections.map((section, index) => {
-          const current = index === activeSectionIndex;
-          return (
-            <li key={section.id}>
-              {/* Pinned to the top of the list while its topics scroll under it. */}
-              <a
-                href={`#${sectionAnchor(section.id)}`}
-                data-toc={sectionAnchor(section.id)}
-                onClick={(event) => jumpTo(event, sectionAnchor(section.id))}
-                aria-current={current ? "true" : undefined}
-                className={cn(
-                  "sticky top-0 z-10 flex min-h-10 items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors duration-150",
-                  current ? "bg-sidebar text-sidebar-fg" : "bg-surface text-text-muted hover:bg-surface-2 hover:text-text",
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "grid size-6 shrink-0 place-items-center rounded-md text-2xs font-bold tabular-nums transition-colors duration-150",
-                    current ? "bg-surface text-text" : "border border-border bg-surface text-text-muted",
-                  )}
-                >
-                  {index + 1}
-                </span>
-                <span className="min-w-0 flex-1 leading-snug">{section.title}</span>
-                <span className="shrink-0 text-xs font-medium text-text-subtle tabular-nums">{section.pages.length}</span>
-              </a>
-
-              {section.pages.length ? (
-                <ul className="mt-1 ml-[1.4rem] flex flex-col border-l border-border pl-3">
-                  {section.pages.map((page) => {
-                    const active = pageAnchor(page.id) === activeId;
-                    return (
-                      <li key={page.id}>
-                        <a
-                          href={`#${pageAnchor(page.id)}`}
-                          data-toc={pageAnchor(page.id)}
-                          aria-current={active ? "location" : undefined}
-                          onClick={(event) => jumpTo(event, pageAnchor(page.id))}
-                          className={cn(
-                            "-ml-[calc(0.75rem+1px)] flex min-h-9 items-center rounded-r-md border-l-2 py-1.5 pr-2 pl-3 text-sm leading-snug transition-colors duration-150",
-                            active
-                              ? "border-primary bg-primary-subtle font-semibold text-accent-text"
-                              : "border-transparent text-text-muted hover:border-border-strong hover:text-text",
-                          )}
-                        >
-                          {page.title}
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : null}
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
-  );
-
-
-  /*
-    The reading column, memoised: the active heading changes on every scroll
-    step, and re-rendering 200+ pages (and their editors) for that was the
-    main cost of scrolling a long note.
-  */
-  const pages = useMemo(() => {
-    let pageNumber = 0;
-    // Full width of the reading column — the "On this page" rail was removed (2026-11-02).
-    return (
-      <div className="min-w-0">
-        {sections.map((section, sectionIndex) => (
-          <section key={section.id} aria-labelledby={`${sectionAnchor(section.id)}-title`}>
-            {/* Section opener */}
-            {/* A soft sky→aqua band behind each section's title (Ocean, 2026-11-01). */}
-            <header id={sectionAnchor(section.id)} className={cn("note-band", sectionIndex === 0 ? "mt-4" : "mt-10 md:mt-14")}>
-              <p className="text-2xs font-bold tracking-[0.08em] text-accent-text uppercase">
-                Section {sectionIndex + 1} of {sections.length} · {plural(section.pages.length, "page")}
-              </p>
-              <h2 id={`${sectionAnchor(section.id)}-title`} className="mt-2 text-3xl font-bold tracking-[-0.04em] text-balance text-text md:text-4xl" style={{ fontFamily: "var(--font-heading)" }}>
-                {section.title}
-              </h2>
-              {sectionIndex === 0 && note.description ? (
-                <p className="mt-3 hidden max-w-[65ch] text-base text-pretty text-text-muted lg:block">{note.description}</p>
-              ) : null}
-            </header>
-
-            {section.pages.length === 0 ? (
-              <p className="border-b-2 border-border-strong py-8 text-sm text-text-muted">No pages in this section.</p>
-            ) : (
-              section.pages.map((page) => {
-                // Only what is plausibly on screen at load mounts its editor eagerly.
-                const eager = pageNumber++ < 2;
-                return (
-                  <article key={page.id} id={pageAnchor(page.id)} aria-labelledby={`${pageAnchor(page.id)}-title`} className="border-b-2 border-border-strong py-8 md:py-12">
-                    {/* No "1.1"-style numbers (owner, 2026-11-25): the title alone. */}
-                    <h3 id={`${pageAnchor(page.id)}-title`} className="mb-5 text-2xl font-semibold tracking-[-0.02em] text-balance text-text md:text-3xl">
-                      {page.title}
-                    </h3>
-                    <NoteViewer
-                      content={edited[page.id] ?? page.content}
-                      priority={eager}
-                      onOpenArtifact={openers[page.id]}
-                    />
-                  </article>
-                );
-              })
-            )}
-          </section>
-        ))}
-        <p className="py-10 text-center text-base text-text-muted">
-          End of <span className="font-semibold text-text">{note.title}</span> · Updated {note.updatedLabel}
-        </p>
-      </div>
-    );
-  }, [sections, edited, openers, note.description, note.title, note.updatedLabel]);
 
   return (
     <>
-    <div inert={study !== null} style={{ "--note": accent } as CSSProperties} data-note-fullscreen={fullscreen.on ? "" : undefined} className="grid min-w-0 gap-8 lg:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)] xl:gap-12">
-      {/* Chapter list — the note's identity and every section with all its topics. */}
-      <aside className="hidden lg:block">
-        <div className="sticky top-[calc(var(--dock-clearance)+1.5rem)] flex max-h-[calc(100dvh-var(--dock-clearance)-3rem)] flex-col gap-4 rounded-2xl border border-border bg-surface p-3">
-          <div className="flex items-start gap-3 px-1 pt-1">
-            <span aria-hidden="true" style={{ color: iconColor }} className="grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-surface">
-              {icon}
-            </span>
-            <div className="min-w-0">
-              <Link href="/notes" className="text-xs font-semibold text-accent-text hover:underline">Notes</Link>
-              {/* The page h1 at lg+ (the phone header below holds the h1 under lg; only one is ever displayed). */}
-              <h1 className="text-md leading-snug font-semibold text-balance text-text">{note.title}</h1>
-              <p className="mt-0.5 text-xs text-text-muted tabular-nums">{plural(sections.length, "section")} · {plural(pageTotal, "page")}</p>
-            </div>
+      <div inert={study !== null} data-note-fullscreen={fullscreen.on ? "" : undefined} className="min-w-0">
+        <header style={cover as CSSProperties} className="nt-cover flex flex-wrap items-center gap-3 rounded-2xl p-3.5 md:flex-nowrap md:gap-4 md:px-5 md:py-4">
+          <Link href="/notes" aria-label="All notes" title="All notes" className="nt-icon" data-filled=""><ArrowLeft aria-hidden="true" /></Link>
+          <span aria-hidden="true" style={{ color: iconColor }} className="nt-tile">{icon}</span>
+          <div className="min-w-0 flex-[1_1_9rem]">
+            <h1 className="nt-name text-2xl leading-tight font-bold break-words md:text-3xl">{note.title}</h1>
+            {note.description ? <p className="mt-0.5 line-clamp-2 text-base">{note.description}</p> : null}
           </div>
-
-          <div ref={tocRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{chapters}</div>
-        </div>
-      </aside>
-
-      <div className="min-w-0">
-        {/* Where am I + actions — solid, so headings never show through as they pass under it. */}
-        <div className="sticky top-[var(--dock-clearance)] z-20 -mx-4 border-b border-border bg-bg px-4 md:-mx-5 md:px-5 lg:mx-0 lg:px-0">
-          <div className="flex h-14 items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setContentsOpen((open) => !open)}
-              aria-expanded={contentsOpen}
-              aria-controls="note-contents"
-              className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-strong bg-surface text-text lg:hidden"
-              aria-label="Contents"
-            >
-              <List className="size-4" aria-hidden="true" />
-            </button>
-            {activeSection ? (
-              <>
-                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-sidebar text-xs font-bold text-sidebar-fg tabular-nums">
-                  {pad(activeSectionIndex + 1)}
-                </span>
-                {/* Re-keyed on change so the new location fades in rather than snapping. */}
-                <p key={activeId ?? "none"} className="note-crumb-in flex min-w-0 flex-1 flex-col md:flex-row md:items-center md:gap-2">
-                  <span className="truncate text-md font-semibold text-text">{activeSection.title}</span>
-                  {activePage ? (
-                    <>
-                      <ChevronRight className="hidden size-4 shrink-0 text-text-subtle md:block" aria-hidden="true" />
-                      <span className="truncate text-xs text-text-muted md:text-md">{activePage.title}</span>
-                    </>
-                  ) : null}
-                </p>
-              </>
-            ) : (
-              <span className="min-w-0 flex-1 truncate text-md font-semibold text-text">{note.title}</span>
-            )}
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              iconOnly
-              onClick={fullscreen.toggle}
-              aria-pressed={fullscreen.on}
-              aria-label={fullscreen.on ? "Exit full screen" : "Full screen"}
-              title={fullscreen.on ? "Exit full screen (Esc)" : "Full screen"}
-              className="shrink-0 text-text"
-            >
-              {fullscreen.on ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
-            </Button>
-            <div className="hidden shrink-0 lg:block"><NoteActions note={note} compact /></div>
-          </div>
-          {contentsOpen ? (
-            <div id="note-contents" className="t-sheet mb-3 max-h-[60dvh] overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-md lg:hidden">
-              {chapters}
-            </div>
-          ) : null}
-        </div>
-
-        {/* Note header — phones and tablets (desktop shows it in the sidebar). */}
-        <header className="border-b border-border pt-6 pb-6 lg:hidden">
-          <div className="flex items-center gap-3">
-            <span aria-hidden="true" style={{ color: iconColor }} className="grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-surface">
-              {icon}
-            </span>
-            <div className="min-w-0">
-              <h1 className="text-2xl font-semibold tracking-[-0.02em] text-balance text-text">{note.title}</h1>
-              <p className="text-xs text-text-muted tabular-nums">{plural(sections.length, "section")} · {plural(pageTotal, "page")} · Updated {note.updatedLabel}</p>
-            </div>
-          </div>
-          {note.description ? <p className="mt-3 text-base text-pretty text-text-muted">{note.description}</p> : null}
-          <div className="mt-4"><NoteActions note={note} /></div>
+          <NoteActions note={note} pageId={active?.id} fullscreen={fullscreen} />
         </header>
 
-        {sections.length === 0 ? (
-          <p className="mt-10 rounded-2xl border border-dashed border-border-strong bg-card px-6 py-12 text-center text-sm text-text-muted">
-            This note has no sections yet. <Link href={`/notes/${note.id}/edit`} className="font-semibold text-accent-text hover:underline">Add one</Link>
-          </p>
+        {section ? (
+          <>
+            <SectionTabs sections={sections.map((row) => ({ id: row.id, title: row.title, pages: row.pages.length }))} currentId={section.id} onPick={(id) => openSection(id)} />
+            <div ref={bookRef} className="nt-book">
+              <section aria-label={section.title} className="nt-sheet max-md:order-last">
+                {section.pages.length ? sheet : (
+                  <p className="text-base text-text-muted">No pages in this section yet. <Link href={`/notes/${note.id}/edit#section-${section.id}`} className="nt-link">Add one</Link></p>
+                )}
+                {next ? (
+                  <button type="button" onClick={() => openSection(next.id, true)} className="mt-11 flex w-full cursor-pointer items-center justify-between gap-4 rounded-xl bg-primary-subtle px-5 py-4 text-left text-text transition-colors hover:bg-surface-3">
+                    <span className="min-w-0">
+                      <span className="block text-sm text-text-muted">Next section</span>
+                      <span className="block truncate text-lg font-semibold">{next.title}</span>
+                    </span>
+                    <ArrowRight aria-hidden="true" className="size-5 shrink-0" />
+                  </button>
+                ) : (
+                  <p className="mt-11 text-sm text-text-muted">End of {note.title}, updated {note.updatedLabel}</p>
+                )}
+              </section>
+
+              <aside aria-label="Find a page" className="nt-rail">
+                <div>
+                  <label className="nt-find">
+                    <Search aria-hidden="true" className="size-4 shrink-0" />
+                    <span className="sr-only">Search this notebook</span>
+                    <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search this notebook" />
+                  </label>
+                  <p className="mt-4 mb-1.5 text-sm break-words text-text-muted">{q ? "Matching pages" : `Pages in ${section.title}`}</p>
+                  <div ref={listRef} className="wl-scroll min-h-0 overflow-y-auto max-md:max-h-60">
+                    <ul className="flex flex-col gap-1">
+                      {found.map(({ page, section: home }) => (
+                        <li key={page.id}>
+                          <button
+                            type="button"
+                            onClick={() => openPage(home.id, page.id)}
+                            aria-current={!q && page === active ? "location" : undefined}
+                            className="min-h-11 w-full cursor-pointer rounded-lg px-3 py-2 text-left text-base break-words text-text transition-colors hover:bg-[var(--c-bg)] aria-[current]:bg-primary-subtle aria-[current]:font-semibold"
+                          >
+                            {page.title}
+                            {q ? <span className="block text-sm font-normal text-text-muted">{home.title}</span> : null}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  {q && found.length === 0 ? <p role="status" className="px-3 text-base text-text-muted">No page matches. <button type="button" onClick={() => setQuery("")} className="nt-link">Clear search</button></p> : null}
+                </div>
+              </aside>
+            </div>
+          </>
         ) : (
-          pages
+          <p className="mt-5 rounded-2xl bg-surface px-6 py-14 text-center text-base text-text-muted">
+            This notebook has no sections yet. <Link href={`/notes/${note.id}/edit`} className="nt-link">Add one</Link>
+          </p>
         )}
       </div>
-
-    </div>
-    {study ? (
-      <ArtifactStudy
-        noteId={note.id}
-        page={{ ...study.page, content: edited[study.page.id] ?? study.page.content }}
-        artifact={study.artifact}
-        fullscreen={fullscreen}
-        onEdit={onStudyEdit}
-        onClose={closeStudy}
-      />
-    ) : null}
+      {study ? (
+        <ArtifactStudy
+          noteId={note.id}
+          page={{ ...study.page, content: edited[study.page.id] ?? study.page.content }}
+          artifact={study.artifact}
+          fullscreen={fullscreen}
+          onEdit={onStudyEdit}
+          onClose={closeStudy}
+        />
+      ) : null}
     </>
   );
 }
@@ -470,38 +358,31 @@ function useNoteFullscreen() {
   return { on, toggle };
 }
 
-function NoteActions({ note, compact }: { note: { id: string; title: string; favorite: boolean }; compact?: boolean }) {
+function NoteActions({ note, pageId, fullscreen }: { note: { id: string; title: string; favorite: boolean }; pageId?: string; fullscreen: { on: boolean; toggle: () => void } }) {
   const [confirmTrash, setConfirmTrash] = useState(false);
   const trashForm = useRef<HTMLFormElement>(null);
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-1 max-md:w-full">
       {/* Forms, not links: favouriting and trashing are writes. */}
       <form action={toggleNoteFavorite}>
         <input type="hidden" name="id" value={note.id} />
-        <Button
-          type="submit"
-          size="sm"
-          variant={compact ? "ghost" : "secondary"}
-          iconOnly={compact}
-          className={cn(compact && "text-text")}
-          aria-pressed={note.favorite}
-          aria-label={compact ? (note.favorite ? "Unstar note" : "Star note") : undefined}
-          title={note.favorite ? "Starred" : "Star"}
-        >
-          <Star aria-hidden="true" className={cn(note.favorite && "fill-warning text-warning")} />
-          {compact ? null : note.favorite ? "Starred" : "Star"}
-        </Button>
+        <button type="submit" className="nt-icon" aria-pressed={note.favorite} aria-label="Star this notebook" title={note.favorite ? "Starred" : "Star"}>
+          <Star aria-hidden="true" className={cn(note.favorite && "fill-current")} />
+        </button>
       </form>
-      <Link href={`/notes/${note.id}/edit`} className={buttonVariants({ size: "sm" })}>
-        <Pencil aria-hidden="true" />
-        Edit
-      </Link>
-      <form ref={trashForm} action={deleteNote} className={cn(!compact && "ml-auto")}>
+      <button type="button" onClick={fullscreen.toggle} aria-pressed={fullscreen.on} aria-label={fullscreen.on ? "Exit full screen" : "Full screen"} title={fullscreen.on ? "Exit full screen (Esc)" : "Full screen"} className="nt-icon">
+        {fullscreen.on ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+      </button>
+      <form ref={trashForm} action={deleteNote}>
         <input type="hidden" name="id" value={note.id} />
-        <Button type="button" onClick={() => setConfirmTrash(true)} size="sm" variant="ghost" iconOnly className="text-danger hover:bg-danger-subtle hover:text-danger" aria-label={`Move ${note.title} to trash`} title="Move to trash">
+        <button type="button" onClick={() => setConfirmTrash(true)} aria-label={`Move ${note.title} to trash`} title="Move to trash" className="nt-icon">
           <Trash2 aria-hidden="true" />
-        </Button>
+        </button>
       </form>
+      {/* Opens the editor on the page being read. */}
+      <Link href={`/notes/${note.id}/edit${pageId ? `#page-${pageId}` : ""}`} className="nt-btn ml-1.5 max-md:ml-auto" data-tone="white">
+        <Pencil aria-hidden="true" /> Edit
+      </Link>
       <ConfirmationDialog
         open={confirmTrash}
         title={`Move “${note.title}” to trash?`}

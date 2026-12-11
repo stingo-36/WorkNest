@@ -1,7 +1,7 @@
 "use client";
 
 import { format } from "date-fns";
-import { CircleAlert, RefreshCw, Sparkles } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -14,7 +14,7 @@ import { MarkdownContent } from "@/components/work-log/markdown-editor";
 /**
  * Detail-page summary card, AI only (OpenRouter). Generated once automatically —
  * the first time the log is viewed with something in it — then only on
- * "Regenerate". If AI isn't set up or a request fails, nothing is generated: the
+ * "Update". If AI isn't set up or a request fails, nothing is generated: the
  * card says why instead.
  */
 export function WorkLogSummary({
@@ -83,54 +83,35 @@ export function WorkLogSummary({
   }, [summary, canSummarise, aiOn, refreshIfStale, stale]);
 
   return (
-    <section aria-labelledby="summary-heading" aria-busy={pending} className="wl-card overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 md:px-6">
-        <h2 id="summary-heading" className="flex items-center gap-2 text-lg font-semibold tracking-[-0.015em] text-text">
-          <Sparkles className="size-4 text-accent-text" aria-hidden="true" />AI summary
-        </h2>
+    <section aria-labelledby="summary-heading" aria-busy={pending} className="lg-panel lg-ai">
+      <div className="lg-head">
+        <h2 id="summary-heading">AI summary</h2>
         {aiOn ? (
-          <button
-            type="button"
-            onClick={() => generate(false)}
-            disabled={pending || !canSummarise}
-            className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-border-strong bg-surface px-4 text-sm font-semibold text-text transition-colors duration-150 hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60 md:h-10"
-          >
-            <RefreshCw className={pending ? "size-4 motion-safe:animate-spin" : "size-4"} aria-hidden="true" />
-            {pending ? "Generating…" : summary ? "Regenerate" : "Generate summary"}
+          <button type="button" onClick={() => generate(false)} disabled={pending || !canSummarise}>
+            <RefreshCw className={pending ? "motion-safe:animate-spin" : undefined} aria-hidden="true" />
+            {pending ? "Writing…" : summary ? "Update" : "Write summary"}
           </button>
         ) : null}
       </div>
-      <div className="flex flex-col gap-3 px-4 py-4 md:px-6" aria-live="polite">
+      <div aria-live="polite">
         {error ? (
-          <p role="alert" className="flex items-start gap-2 rounded-xl border border-border-strong bg-surface-2 px-3 py-2.5 text-sm text-text">
-            <CircleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden="true" />
-            <span>
-              {error}
-              {/Profile/.test(error) ? <> <Link href="/profile?section=ai" className="font-semibold text-accent-text hover:underline">Open AI settings</Link></> : null}
-            </span>
+          <p role="alert" className="lg-alert">
+            {error}
+            {/Profile/.test(error) ? <> <Link href="/profile?section=ai">Open AI settings</Link></> : null}
           </p>
         ) : null}
         {summary ? (
-          <div>
-            <MarkdownContent value={summary} className="text-text" />
-            <p className="mt-3 text-xs text-text-muted">
+          <>
+            <MarkdownContent value={summary} />
+            {stale ? <p className="lg-alert">The log or its to-dos changed after this was written.</p> : null}
+            <small>
               {model}
-              {generatedAt ? <> · <time dateTime={generatedAt}>{format(new Date(generatedAt), "d MMM yyyy, h:mm a")}</time></> : null}
-              {stale ? <span className="font-semibold text-text"> · The log or its to-dos changed since — regenerate to include the latest.</span> : null}
-            </p>
-          </div>
-        ) : pending ? (
-          <p className="text-sm text-text-muted">Writing a summary of this day…</p>
-        ) : !aiOn ? (
-          <p className="text-sm text-text-muted">
-            AI isn’t set up, so no summary is generated. Add your OpenRouter key in{" "}
-            <Link href="/profile?section=ai" className="font-semibold text-accent-text hover:underline">Profile → AI</Link>.
-          </p>
-        ) : !error ? (
-          <p className="text-sm text-text-muted">
-            {canSummarise ? "No summary yet." : "Nothing to summarise yet — add tickets, meeting notes, work done or to-dos first."}
-          </p>
-        ) : null}
+              {generatedAt ? <>, <time dateTime={generatedAt} suppressHydrationWarning>{format(new Date(generatedAt), "d MMM yyyy, h:mm a")}</time></> : null}
+            </small>
+          </>
+        ) : pending ? <p>Writing a summary of this day…</p> : !aiOn ? (
+          <p>AI isn’t set up, so no summary is written. Add your OpenRouter key in <Link href="/profile?section=ai">Profile, AI</Link>.</p>
+        ) : !error ? <p>{canSummarise ? "No summary yet." : "Nothing to summarise yet. Add tickets, meeting notes, work done or to-dos first."}</p> : null}
       </div>
     </section>
   );

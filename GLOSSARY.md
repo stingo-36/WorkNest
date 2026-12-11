@@ -176,6 +176,19 @@ _Avoid_: link, bookmark, asset
 A certification, course or award on the **Owner**'s timeline, with its certificate.
 _Avoid_: badge, credential
 
+**Contribution**:
+One open-source fix the **Owner** is getting merged, with six steps: fixed locally, committed
+and pushed, merge request opened, comment posted, got a reply, merged.
+_Avoid_: patch, issue (that's the drupal.org page it fixes), ticket
+
+**Mac check**:
+The script on the **Owner**'s Mac that reports which **Contributions** are fixed and pushed.
+_Avoid_: sync, scanner, agent
+
+**Repository**:
+A GitHub repository the **Owner** can see through a connected token. WorkNest only lists it.
+_Avoid_: repo (in UI copy), project
+
 **Favourites**:
 The one place that gathers everything **Pinned** across WorkNest.
 _Avoid_: starred, bookmarks

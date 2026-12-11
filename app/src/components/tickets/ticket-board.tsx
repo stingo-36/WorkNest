@@ -1,666 +1,290 @@
 "use client";
 
 import { format } from "date-fns";
-import { ArrowLeft, ArrowRight, Building2, CalendarDays, History, Loader2, Pencil, Plus, Search, Ticket as TicketIcon, Trash2 } from "lucide-react";
-import Link from "next/link";
+import { Plus, Search, Ticket as TicketIcon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from "react";
 
-import { appendTicketHistoryEntry, createTicket, deleteTicketHistoryEntry, getTicket, updateTicket } from "@/actions/tickets";
-import { cn } from "@/components/cn";
-import { SearchPill, UnderlineTabs } from "@/components/shell/page-head";
-import { MarkdownContent, MarkdownEditor } from "@/components/work-log/markdown-editor";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
+import { appendTicketHistoryEntry, deleteTicketHistoryEntry, updateTicket } from "@/actions/tickets";
+import { NewTicketPanel, StatusGlyph, TicketPanel, type TicketItem } from "@/components/tickets/ticket-panel";
+import { plain } from "@/components/work-log/day-summary";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { ProjectInput } from "@/components/ui/project-input";
-import { TICKET_STATUS_DOT, TICKET_STATUS_LABELS, TICKET_STATUS_ORDER, TicketStatusBadge } from "@/components/ui/ticket-status-badge";
+import { TICKET_STATUS_LABELS } from "@/components/ui/ticket-status-badge";
 import { toast } from "@/components/ui/toast";
+import { dayOf, newestFirst, stampDay, ticketAge } from "@/lib/ticket-days";
 import type { WorkflowStatus } from "@/lib/workflow-status";
 
-export type TicketBoardItem = {
-  id: string;
-  ticketId: string;
-  title: string;
-  projectName: string | null;
-  status: WorkflowStatus;
-  updatedAt: string;
-  createdAt: string;
-  workLogCount: number;
-  latestUpdate: {
-    description: string;
-    createdAt: string;
-    workLog: { id: string; title: string; date: string } | null;
-  } | null;
-};
+/** Done is the dark strip under the columns, not a column. */
+const COLUMNS: WorkflowStatus[] = ["InProgress", "Blocked", "SentToQA", "ReadyForProduction", "Released"];
+const DONE_SHOWN = 5;
 
-type TicketDetail = {
-  historyEntries: Array<{ id: string; body: string; status: WorkflowStatus; createdAt: string }>;
-  updates: Array<{
-    id: string;
-    description: string;
-    status: WorkflowStatus;
-    createdAt: string;
-    workLog: { id: string; title: string; date: string } | null;
-  }>;
-};
+const byNewest = (a: TicketItem, b: TicketItem) =>
+  newestFirst(a.lastUpdate ?? { createdAt: a.createdAt, logDate: null }, b.lastUpdate ?? { createdAt: b.createdAt, logDate: null });
+const lastDay = (ticket: TicketItem) => (ticket.lastUpdate ? stampDay(ticket.lastUpdate) : dayOf(ticket.createdAt));
+/** Under 1280px the open ticket covers the board instead of sitting beside it. */
+const coversBoard = () => window.matchMedia("(width < 80rem)").matches;
 
-type StatusFilter = "All" | WorkflowStatus;
-
-export function TicketBoard({ initialTickets, loadError, daysOff = [] }: { initialTickets: TicketBoardItem[]; loadError?: string; daysOff?: string[] }) {
+/**
+ * Tickets as a board (2026-12-10): a column per status that has tickets, a slim
+ * strip for each that hasn't, Done along the bottom, and the open ticket beside it.
+ * Dragging a card changes its status; the pills in the panel do the same by keyboard.
+ */
+export function TicketBoard({ initialTickets, loadError, daysOff: daysOffList = [] }: { initialTickets: TicketItem[]; loadError?: string; daysOff?: string[] }) {
   const [tickets, setTickets] = useState(initialTickets);
-  const [selectedId, setSelectedId] = useState("");
-  const [query, setQuery] = useState("");
-  // Open on the work in flight; "All" is one click away.
-  const [status, setStatus] = useState<StatusFilter>("InProgress");
+  const daysOff = useMemo(() => new Set(daysOffList), [daysOffList]);
+  // Start on the newest ticket in flight, so the panel is never an empty box.
+  const [openId, setOpenId] = useState(() => [...initialTickets].sort(byNewest).find((ticket) => ticket.status === "InProgress")?.id ?? "");
   const [creating, setCreating] = useState(false);
-  const [newKey, setNewKey] = useState("");
-  const [newTitle, setNewTitle] = useState("");
-  const [newProject, setNewProject] = useState("");
-  const [createError, setCreateError] = useState("");
-  const [createSaving, setCreateSaving] = useState(false);
-  // Under xl the open ticket covers the list full screen; Back (or Esc) returns to it.
-  const [phoneOpen, setPhoneOpen] = useState(false);
+  /** Set once the user opens something: the panel may then cover the board on small screens. */
+  const [onTop, setOnTop] = useState(false);
+  const [query, setQuery] = useState("");
+  const [allDone, setAllDone] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [dragId, setDragId] = useState("");
+  const [over, setOver] = useState<WorkflowStatus | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
 
-  const visibleTickets = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase();
-    return tickets.filter((ticket) => {
-      const matchesStatus = status === "All" || ticket.status === status;
-      const matchesQuery = !needle || ticket.ticketId.toLocaleLowerCase().includes(needle) || ticket.title.toLocaleLowerCase().includes(needle) || (ticket.projectName ?? "").toLocaleLowerCase().includes(needle);
-      return matchesStatus && matchesQuery;
-    });
-  }, [query, status, tickets]);
-
-  // `?ticket=<id>` (links from Ask) selects that ticket, whatever its status.
+  // `?ticket=<id>` (links from Ask) opens that ticket.
   const linkedId = useSearchParams().get("ticket");
   const linked = linkedId && tickets.some((ticket) => ticket.id === linkedId) ? linkedId : null;
   const [handledLink, setHandledLink] = useState<string | null>(null);
   if (linked !== handledLink) {
     setHandledLink(linked);
     if (linked) {
-      setStatus("All");
       setQuery("");
-      setSelectedId(linked);
-      setPhoneOpen(true);
+      setCreating(false);
+      setOpenId(linked);
+      setOnTop(true);
     }
   }
   useEffect(() => {
     if (linkedId) window.history.replaceState(null, "", "/tickets");
   }, [linkedId]);
 
-  // Never open on an empty detail panel: fall back to the first ticket in the list.
-  const selectedTicket = visibleTickets.find((ticket) => ticket.id === selectedId) ?? visibleTickets[0] ?? null;
-
-  function replaceTicket(ticketId: string, patch: Partial<Pick<TicketBoardItem, "ticketId" | "title" | "projectName" | "status" | "updatedAt">>) {
-    setTickets((current) => current.map((ticket) => ticket.id === ticketId ? { ...ticket, ...patch } : ticket));
-  }
-
-  const counts = useMemo(() => {
-    const next = Object.fromEntries(TICKET_STATUS_ORDER.map((option) => [option, 0])) as Record<WorkflowStatus, number>;
-    for (const ticket of tickets) next[ticket.status] += 1;
-    return next;
-  }, [tickets]);
-
   useEffect(() => {
-    if (!phoneOpen) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setPhoneOpen(false); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [phoneOpen]);
-
-  function select(ticketId: string) {
-    setSelectedId(ticketId);
-    setPhoneOpen(true);
-    // From xl the detail sits beside the list — bring its top into view.
-    requestAnimationFrame(() => document.getElementById("ticket-drawer")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
-  }
-
-  async function saveNewTicket() {
-    if (createSaving) return;
-    if (!newKey.trim() || !newTitle.trim()) {
-      setCreateError(!newKey.trim() ? "Enter a ticket number." : "Enter a ticket title.");
-      return;
-    }
-    setCreateSaving(true);
-    setCreateError("");
-    const result = await createTicket({ ticketKey: newKey, title: newTitle, projectName: newProject.trim(), status: "InProgress" });
-    setCreateSaving(false);
-    if (!result.ok) {
-      setCreateError(result.error.message);
-      return;
-    }
-    const created: TicketBoardItem = {
-      id: result.data.id,
-      ticketId: result.data.ticketId,
-      title: result.data.title,
-      projectName: result.data.projectName,
-      status: result.data.status,
-      createdAt: result.data.createdAt.toISOString(),
-      updatedAt: result.data.updatedAt.toISOString(),
-      workLogCount: 0,
-      latestUpdate: null,
-    };
-    setTickets((current) => [created, ...current]);
-    setSelectedId(created.id);
-    setStatus("All");
-    setQuery("");
-    setNewKey(""); setNewTitle(""); setNewProject(""); setCreating(false);
-    toast.success("Ticket created");
-  }
-
-
-  // Only statuses that have tickets (plus the one being viewed), so the row stays short (2026-11-20).
-  const statusTabs = [
-    { key: "All", label: "All", count: tickets.length },
-    ...TICKET_STATUS_ORDER.filter((option) => counts[option] > 0 || option === status).map((option) => ({ key: option, label: TICKET_STATUS_LABELS[option], count: counts[option] })),
-  ];
-
-  // Status groups in workflow order, only those with tickets after filtering.
-  const groups = TICKET_STATUS_ORDER.map((option) => ({ status: option, items: visibleTickets.filter((ticket) => ticket.status === option) })).filter((group) => group.items.length);
-
-  return (
-    // Ocean v2 list + detail (2026-11-02): a filterable list grouped by status
-    // beside the open ticket (status steps, add an update, history). Under xl the
-    // open ticket covers the list full screen.
-    <div className="tkt tk-focus flex w-full min-w-0 flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <div className="min-w-0">
-          <p className="text-2xs font-semibold tracking-[0.12em] text-text-muted uppercase">{tickets.length} {tickets.length === 1 ? "ticket" : "tickets"} · your own key scheme</p>
-          <h1 className="tkt-title mt-1">Tickets</h1>
-        </div>
-        <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:items-center">
-          <SearchPill id="ticket-search" label="Search tickets" value={query} placeholder="Search key, title, project" onChange={setQuery} shortcut className="w-full md:w-80" />
-          <Button size="lg" onClick={() => setCreating(true)}><Plus aria-hidden="true" />New ticket</Button>
-        </div>
-      </header>
-
-      {creating ? (
-        <section aria-labelledby="new-ticket-heading" className="tkt-card p-4 md:p-5">
-          <div className="flex items-center justify-between gap-3"><h2 id="new-ticket-heading" className="text-xl font-bold text-text">New ticket</h2><Button variant="ghost" onClick={() => setCreating(false)} disabled={createSaving}>Cancel</Button></div>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <Field label="Ticket number" htmlFor="new-ticket-key"><Input id="new-ticket-key" value={newKey} maxLength={64} autoFocus disabled={createSaving} onChange={(event) => { setNewKey(event.target.value); setCreateError(""); }} /></Field>
-            <Field label="Title" htmlFor="new-ticket-title"><Input id="new-ticket-title" value={newTitle} maxLength={300} disabled={createSaving} onChange={(event) => { setNewTitle(event.target.value); setCreateError(""); }} /></Field>
-            <Field label="Project / site" htmlFor="new-ticket-project" className="md:col-span-2"><ProjectInput id="new-ticket-project" value={newProject} disabled={createSaving} onValueChange={(value) => { setNewProject(value); setCreateError(""); }} /></Field>
-          </div>
-          <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between"><p role="alert" className="text-sm font-medium text-danger">{createError}</p><Button loading={createSaving} onClick={() => void saveNewTicket()}>Create ticket</Button></div>
-        </section>
-      ) : null}
-
-      {loadError ? (
-        <div role="alert" className="rounded-xl border border-danger bg-danger-subtle p-4 text-md font-medium text-danger">
-          Tickets could not be loaded. {loadError}
-        </div>
-      ) : null}
-
-      {tickets.length === 0 && !loadError ? (
-        <EmptyState
-          icon={TicketIcon}
-          title="No tickets yet"
-          description="Create your first ticket from a work log, then manage its updates here."
-          action={<Link href="/work-logs" className={buttonVariants({ variant: "primary" })}>Open work logs</Link>}
-        />
-      ) : tickets.length ? (
-        <>
-        <UnderlineTabs label="Filter by status" items={statusTabs} current={status} onSelect={(key) => setStatus(key as StatusFilter)} />
-        <div className="tkt-split">
-          <nav aria-label="Tickets" className="tkt-list tkt-card">
-            {visibleTickets.length === 0 ? (
-              <div className="p-4">
-                <EmptyState
-                  icon={Search}
-                  title="No matching tickets"
-                  description="Try another ticket ID, title, or status."
-                  action={<Button variant="secondary" onClick={() => { setQuery(""); setStatus("All"); }}>Clear filters</Button>}
-                />
-              </div>
-            ) : groups.map((group) => (
-              <section key={group.status} aria-label={TICKET_STATUS_LABELS[group.status]}>
-                <h2 className="tkt-group">
-                  <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", TICKET_STATUS_DOT[group.status])} />
-                  {TICKET_STATUS_LABELS[group.status]} · <span className="tabular-nums">{group.items.length}</span>
-                </h2>
-                <ul>
-                  {group.items.map((ticket) => {
-                    const selected = ticket.id === selectedTicket?.id;
-                    return (
-                      <li key={ticket.id}>
-                        <button type="button" aria-pressed={selected} onClick={() => select(ticket.id)} className="tkt-row">
-                          <span className="tkt-key">{ticket.ticketId}</span>
-                          <span className="line-clamp-2 text-md leading-snug font-semibold text-text">{ticket.title}</span>
-                          <span className="flex min-w-0 flex-wrap gap-x-2.5 text-xs text-text-muted">
-                            <span className="truncate">{ticket.projectName ?? "No project"}</span>
-                            <span>{ticket.workLogCount} {ticket.workLogCount === 1 ? "log" : "logs"}</span>
-                            <time dateTime={ticket.updatedAt}>{format(new Date(ticket.updatedAt), "d MMM")}</time>
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))}
-          </nav>
-
-          <div id="ticket-drawer" data-open={phoneOpen || undefined} className="tkt-detail min-w-0 scroll-mt-[calc(var(--dock-clearance)+1rem)]">
-            {selectedTicket ? (
-              <>
-                <button type="button" onClick={() => setPhoneOpen(false)} className="tkt-back"><ArrowLeft className="size-4" aria-hidden="true" />All tickets</button>
-                <TicketDetailPanel key={selectedTicket.id} ticket={selectedTicket} daysOff={daysOff} onChange={replaceTicket} />
-              </>
-            ) : (
-              <p className="tkt-card p-8 text-center text-md text-text-muted">Pick a ticket to see its history.</p>
-            )}
-          </div>
-        </div>
-        </>
-      ) : null}
-    </div>
-  );
-}
-
-function TicketDetailPanel({ ticket, daysOff, onChange }: {
-  ticket: TicketBoardItem;
-  /** Holiday / Leave days (YYYY-MM-DD) — not counted as working days. */
-  daysOff: string[];
-  onChange: (ticketId: string, patch: Partial<Pick<TicketBoardItem, "ticketId" | "title" | "projectName" | "status" | "updatedAt">>) => void;
-}) {
-  const [detail, setDetail] = useState<TicketDetail | null>(null);
-  const [loadError, setLoadError] = useState("");
-  const [status, setStatus] = useState(ticket.status);
-  const [body, setBody] = useState("");
-  const [saving, setSaving] = useState<"body" | null>(null);
-  const [message, setMessage] = useState("");
-  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
-  const [editingDetails, setEditingDetails] = useState(false);
-  const [ticketKey, setTicketKey] = useState(ticket.ticketId);
-  const [title, setTitle] = useState(ticket.title);
-  const [projectName, setProjectName] = useState(ticket.projectName ?? "");
-  const [detailsError, setDetailsError] = useState("");
-  const [savingDetails, setSavingDetails] = useState(false);
-  const statusChanged = status !== ticket.status;
-
-  useEffect(() => {
-    let cancelled = false;
-    void getTicket(ticket.id).then((result) => {
-      if (cancelled) return;
-      if (!result.ok) {
-        setLoadError(result.error.message);
-        return;
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchRef.current?.focus();
       }
-      setDetail({
-        historyEntries: result.data.historyEntries.map((entry) => ({ id: entry.id, body: entry.body, status: entry.status, createdAt: entry.createdAt.toISOString() })),
-        updates: result.data.updates.map((update) => ({
-          id: update.id,
-          description: update.description,
-          status: update.status,
-          createdAt: update.createdAt.toISOString(),
-          workLog: update.workLog ? { id: update.workLog.id, title: update.workLog.title, date: update.workLog.date.toISOString() } : null,
-        })),
-      });
-    });
-    return () => { cancelled = true; };
-  }, [ticket.id]);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
-  const timeline = useMemo(() => {
-    if (!detail) return [];
-    return [
-      ...detail.historyEntries.map((entry) => ({ id: entry.id, kind: "ticket" as const, body: entry.body, status: entry.status, createdAt: entry.createdAt, workLog: null })),
-      ...detail.updates.map((entry) => ({ id: entry.id, kind: "worklog" as const, body: entry.description, status: entry.status, createdAt: entry.createdAt, workLog: entry.workLog })),
-    ].sort((first, second) => new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime());
-  }, [detail]);
+  const opened = tickets.find((ticket) => ticket.id === openId) ?? null;
+  const needle = query.trim().toLocaleLowerCase();
+  const found = useMemo(
+    () => tickets
+      .filter((ticket) => !needle || `${ticket.ticketId} ${ticket.title} ${ticket.projectName ?? ""}`.toLocaleLowerCase().includes(needle))
+      .sort(byNewest),
+    [tickets, needle],
+  );
+  const done = found.filter((ticket) => ticket.status === "Done");
+  const doneShown = allDone || needle ? done : done.slice(0, DONE_SHOWN);
+  const doneCount = tickets.filter((ticket) => ticket.status === "Done").length;
 
-  const journey = useMemo(() => (detail ? ticketJourney(ticket, detail, new Set(daysOff)) : null), [detail, ticket, daysOff]);
-
-  function cancelDetailsEdit() {
-    setTicketKey(ticket.ticketId);
-    setTitle(ticket.title);
-    setProjectName(ticket.projectName ?? "");
-    setDetailsError("");
-    setEditingDetails(false);
+  function patch(id: string, change: Partial<TicketItem>) {
+    setTickets((current) => current.map((ticket) => (ticket.id === id ? { ...ticket, ...change } : ticket)));
   }
 
-  async function saveDetails() {
-    if (savingDetails) return;
-    const nextKey = ticketKey.trim();
-    const nextTitle = title.trim();
-    if (!nextKey || !nextTitle) {
-      setDetailsError(!nextKey ? "Enter a ticket number." : "Enter a ticket title.");
-      return;
-    }
-    setSavingDetails(true);
-    setDetailsError("");
-    const result = await updateTicket({
+  function open(id: string) {
+    setCreating(false);
+    setOpenId(id);
+    setOnTop(true);
+    if (coversBoard()) requestAnimationFrame(() => { panelRef.current?.scrollTo(0, 0); panelRef.current?.focus(); });
+  }
+
+  function close() {
+    setOnTop(false);
+    if (creating) setCreating(false);
+    // Beside the board the panel goes away; over it, the board is simply uncovered.
+    else if (!coversBoard()) setOpenId("");
+    if (openId) document.getElementById(`ticket-${openId}`)?.focus();
+  }
+
+  /** One history entry plus the status it sets. A move with no text says so itself. */
+  async function record(ticket: TicketItem, body: string, status: WorkflowStatus) {
+    const result = await appendTicketHistoryEntry({
       ticketId: ticket.id,
-      ticketKey: nextKey,
-      title: nextTitle,
-      projectName: projectName.trim(),
+      body: body || `Status changed from ${TICKET_STATUS_LABELS[ticket.status]} to ${TICKET_STATUS_LABELS[status]}.`,
+      status,
     });
-    setSavingDetails(false);
     if (!result.ok) {
-      setDetailsError(result.error.message);
-      toast.error("Ticket details were not saved", { description: result.error.message });
-      return;
-    }
-    onChange(ticket.id, {
-      ticketId: result.data.ticketId,
-      title: result.data.title,
-      projectName: result.data.projectName,
-      updatedAt: result.data.updatedAt.toISOString(),
-    });
-    setTicketKey(result.data.ticketId);
-    setTitle(result.data.title);
-    setProjectName(result.data.projectName ?? "");
-    setEditingDetails(false);
-    toast.success("Ticket details updated");
-  }
-
-  /**
-   * The one save: writes the update (if any) with the chosen status, or — with
-   * no text — just changes the status. Adding a history entry also sets the
-   * ticket's status, so the text + status case is a single call.
-   */
-  async function saveUpdate() {
-    const nextBody = body.trim();
-    if ((!nextBody && !statusChanged) || saving) return;
-    setSaving("body");
-    setMessage(nextBody ? "Saving update…" : "Saving status…");
-
-    // A status-only change is still recorded in the history, so every timeline
-    // (here and in work logs) shows when the status moved.
-    const entryBody = nextBody || `Status changed from ${TICKET_STATUS_LABELS[ticket.status]} to ${TICKET_STATUS_LABELS[status]}.`;
-    const result = await appendTicketHistoryEntry({ ticketId: ticket.id, body: entryBody, status });
-    setSaving(null);
-    if (!result.ok) {
-      setMessage(result.error.message);
       toast.error("Ticket update was not saved", { description: result.error.message });
-      return;
+      return null;
     }
-    const entry = result.data.entry;
-    setDetail((current) => current ? {
-      ...current,
-      historyEntries: [{ id: entry.id, body: entry.body, status: entry.status, createdAt: entry.createdAt.toISOString() }, ...current.historyEntries],
-    } : current);
-    setBody("");
-    setStatus(result.data.ticket.status);
-    onChange(ticket.id, { status: result.data.ticket.status, updatedAt: result.data.ticket.updatedAt.toISOString() });
-    setMessage(nextBody ? "Update saved to ticket history. Work logs are unchanged." : "Status changed and recorded in the history.");
-    toast.success(nextBody ? "Update saved" : "Status updated");
+    const { entry } = result.data;
+    patch(ticket.id, { status: result.data.ticket.status, lastUpdate: { id: entry.id, body: entry.body, createdAt: entry.createdAt.toISOString(), logDate: null } });
+    return entry.id;
   }
 
-  async function deleteHistoryEntry() {
-    if (!deleteTargetId) return;
-    const result = await deleteTicketHistoryEntry({ ticketId: ticket.id, entryId: deleteTargetId });
-    if (!result.ok) {
-      setMessage(result.error.message);
-      toast.error("Ticket update was not deleted", { description: result.error.message });
+  async function drop(status: WorkflowStatus) {
+    const ticket = tickets.find((item) => item.id === dragId);
+    setDragId("");
+    setOver(null);
+    if (!ticket || ticket.status === status) return;
+    patch(ticket.id, { status }); // at once; put back if saving fails
+    const entryId = await record(ticket, "", status);
+    if (!entryId) {
+      patch(ticket.id, { status: ticket.status });
       return;
     }
-    setDetail((current) => current ? {
-      ...current,
-      historyEntries: current.historyEntries.filter((entry) => entry.id !== deleteTargetId),
-    } : current);
-    setDeleteTargetId(null);
-    setMessage("Ticket update deleted. Work-log history is unchanged.");
-    toast.success("Ticket update deleted");
+    // A drop is easy to get wrong, and it writes history, so it can be taken back.
+    toast.success(`${ticket.ticketId} moved to ${TICKET_STATUS_LABELS[status]}`, {
+      action: { label: "Undo", onClick: () => void undoMove(ticket, entryId) },
+    });
   }
+
+  async function undoMove(before: TicketItem, entryId: string) {
+    const restored = await updateTicket({ ticketId: before.id, status: before.status });
+    const removed = restored.ok ? await deleteTicketHistoryEntry({ ticketId: before.id, entryId }) : restored;
+    if (restored.ok) patch(before.id, { status: before.status, ...(removed.ok ? { lastUpdate: before.lastUpdate } : {}) });
+    if (!removed.ok) toast.error("The move was not undone", { description: removed.error.message });
+  }
+
+  const dropZone = (status: WorkflowStatus) => ({
+    "data-over": (dragId && over === status) || undefined,
+    onDragOver: (event: DragEvent) => {
+      if (!dragId) return;
+      event.preventDefault();
+      if (over !== status) setOver(status);
+    },
+    onDragLeave: (event: DragEvent) => {
+      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(null);
+    },
+    onDrop: (event: DragEvent) => {
+      event.preventDefault();
+      void drop(status);
+    },
+  });
+
+  // Cards are links: they drag in every browser and can be opened in a new tab.
+  const cardProps = (ticket: TicketItem) => ({
+    id: `ticket-${ticket.id}`,
+    href: `/tickets?ticket=${ticket.id}`,
+    draggable: true,
+    "aria-current": (!creating && ticket.id === openId) || undefined,
+    onClick: (event: MouseEvent) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+      event.preventDefault();
+      open(ticket.id);
+    },
+    onDragStart: (event: DragEvent) => {
+      event.dataTransfer.effectAllowed = "move";
+      setDragId(ticket.id);
+    },
+    onDragEnd: () => { setDragId(""); setOver(null); },
+  });
 
   return (
-    <article aria-labelledby={`ticket-heading-${ticket.id}`} className="tkt-card min-w-0 overflow-hidden">
-      <header className="px-5 pt-5 pb-4 md:px-7 md:pt-6">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="tkt-key">{ticket.ticketId}</span>
-            <TicketStatusBadge status={ticket.status} />
-            {ticket.projectName ? <span className="inline-flex items-center gap-1.5 rounded-lg bg-surface-2 px-2 py-0.5 text-xs font-semibold text-text-muted"><Building2 className="size-3.5" aria-hidden="true" />{ticket.projectName}</span> : null}
-            <Button variant="outline" size="sm" className="ml-auto" onClick={() => setEditingDetails(true)}>
-              <Pencil className="size-4" aria-hidden="true" /> Edit ticket details
-            </Button>
-          </div>
-          <h2 id={`ticket-heading-${ticket.id}`} className="tkt-detail-title mt-2.5 text-text [overflow-wrap:anywhere]">{ticket.title}</h2>
-          <p className="mt-1 text-sm text-text-muted">
-            {ticket.workLogCount} {ticket.workLogCount === 1 ? "work log" : "work logs"} · <time dateTime={ticket.updatedAt}>updated {formatTicketDate(ticket.updatedAt)}</time>
-          </p>
+    <div className="tkb">
+      <header className="tkb-head">
+        <div className="min-w-0 flex-1">
+          <h1 className="dw-title">Tickets</h1>
+          <p className="text-text-muted">{tickets.length - doneCount} open, {doneCount} finished</p>
         </div>
-        {editingDetails ? (
-          <div className="mt-6 grid gap-4 border-t border-border pt-5 md:grid-cols-2">
-            <Field label="Ticket number" htmlFor={`ticket-key-${ticket.id}`}>
-              <Input id={`ticket-key-${ticket.id}`} value={ticketKey} maxLength={80} disabled={savingDetails} onChange={(event) => { setTicketKey(event.target.value); setDetailsError(""); }} />
-            </Field>
-            <Field label="Title" htmlFor={`ticket-title-${ticket.id}`}>
-              <Input id={`ticket-title-${ticket.id}`} value={title} maxLength={300} disabled={savingDetails} onChange={(event) => { setTitle(event.target.value); setDetailsError(""); }} />
-            </Field>
-            <Field label="Project / site" htmlFor={`ticket-project-${ticket.id}`} className="md:col-span-2">
-              <ProjectInput id={`ticket-project-${ticket.id}`} value={projectName} disabled={savingDetails} onValueChange={(value) => { setProjectName(value); setDetailsError(""); }} />
-            </Field>
-            <div className="flex flex-col gap-3 md:col-span-2 md:flex-row md:items-center md:justify-between">
-              <p role="alert" className="text-sm font-medium text-danger">{detailsError}</p>
-              <div className="flex justify-end gap-2">
-                <Button variant="ghost" disabled={savingDetails} onClick={cancelDetailsEdit}>Cancel</Button>
-                <Button loading={savingDetails} onClick={() => void saveDetails()}>Save details</Button>
-              </div>
-            </div>
-          </div>
-        ) : null}
+        <label className="dw-search">
+          <Search className="size-4 shrink-0" aria-hidden="true" />
+          <span className="sr-only">Search tickets</span>
+          <input ref={searchRef} type="search" value={query} autoComplete="off" placeholder="Search number, title, project" onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") setQuery(""); }} />
+        </label>
+        <button type="button" onClick={() => { setCreating(true); setOnTop(true); }} className="dw-btn"><Plus className="size-4" aria-hidden="true" />New ticket</button>
       </header>
 
-      <StatusSteps current={ticket.status} picked={status} journey={journey} disabled={saving !== null} onPick={(next) => { setStatus(next); setMessage(""); }} />
-
-      <div className="flex min-w-0 flex-col gap-7 px-5 pt-2 pb-6 md:px-7 md:pb-7">
-        {timeline[0] ? (
-          <section aria-labelledby={`latest-update-heading-${ticket.id}`} className="rounded-xl border border-primary/30 bg-primary-subtle p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2"><History className="size-4 text-accent-text" aria-hidden="true" /><h3 id={`latest-update-heading-${ticket.id}`} className="text-md font-bold text-text">Latest update</h3><TicketStatusBadge status={timeline[0].status} /></div>
-              <time dateTime={timeline[0].createdAt} className="text-sm text-text-muted">{formatTimelineDate(timeline[0].createdAt)}</time>
-            </div>
-            {timeline[0].body.trim() ? <MarkdownContent value={timeline[0].body} className="mt-2 text-md leading-6 text-text" /> : <p className="mt-2 text-sm italic text-text-muted">No written update.</p>}
-          </section>
-        ) : null}
-        <section aria-labelledby={`add-update-heading-${ticket.id}`}>
-          {/* Same shape as a ticket on the day page (2026-11-20): one line of help, a compact field. */}
-          <h3 id={`add-update-heading-${ticket.id}`} className="tkt-label">Add an update</h3>
-          <p className="mt-1 text-sm text-text-muted">Write what changed, pick a status above, or both — then Save. Each save is added to the history below.</p>
-          <div className="mt-3">
-            <label htmlFor={`ticket-body-${ticket.id}`} className="sr-only">Update details</label>
-            <MarkdownEditor
-              id={`ticket-body-${ticket.id}`}
-              compact
-              value={body}
-              onChange={(value) => { setBody(value); setMessage(""); }}
-              ariaLabel="Ticket update details"
-              placeholder="What changed?"
-              minHeight="min-h-20"
-            />
-          </div>
-          <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <p role="status" aria-live="polite" className="text-base text-text-muted">
-              {message || (statusChanged ? `Status will change: ${TICKET_STATUS_LABELS[ticket.status]} → ${TICKET_STATUS_LABELS[status]}` : `Current status: ${TICKET_STATUS_LABELS[ticket.status]}`)}
-            </p>
-            <Button className="md:min-w-40" disabled={(!body.trim() && !statusChanged) || saving !== null} loading={saving !== null} onClick={() => void saveUpdate()}>
-              Save
-            </Button>
-          </div>
-        </section>
-
-        <section aria-labelledby={`history-heading-${ticket.id}`} className="border-t border-border pt-6">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2"><History className="size-4 text-accent-text" aria-hidden="true" /><h3 id={`history-heading-${ticket.id}`} className="tkt-label">Ticket history</h3></div>
-            {detail ? <span className="text-base text-text-muted">{timeline.length} {timeline.length === 1 ? "entry" : "entries"}</span> : null}
-          </div>
-
-          {loadError ? (
-            <div role="alert" className="mt-4 rounded-xl border border-danger bg-danger-subtle p-4 text-sm font-medium text-danger">History could not be loaded. {loadError}</div>
-          ) : !detail ? (
-            <div className="mt-4 flex min-h-32 items-center justify-center rounded-xl bg-surface text-sm text-text-muted"><Loader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />Loading history…</div>
-          ) : timeline.length === 0 ? (
-            <div className="mt-4 rounded-xl bg-surface p-5 text-sm text-text-muted">No history yet. Add the first update above.</div>
-          ) : (
-            <ol className="mt-5 space-y-5">
-              {timeline.map((entry, index) => (
-                <li key={`${entry.kind}-${entry.id}`} className="relative grid grid-cols-[1rem_minmax(0,1fr)] gap-3">
-                  <div className="relative flex justify-center">
-                    {index < timeline.length - 1 ? <span className="absolute top-4 bottom-[-1.25rem] w-px bg-border" aria-hidden="true" /> : null}
-                    <span className={cn("relative mt-1.5 size-2.5 rounded-full ring-4 ring-surface", entry.kind === "ticket" ? "bg-primary" : "bg-text-subtle")} aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0 rounded-xl border border-border bg-surface p-4">
-                    <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold uppercase tracking-wide text-text-muted">{entry.kind === "ticket" ? "Ticket update" : "Work log"}</span>
-                        <TicketStatusBadge status={entry.status} />
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <time dateTime={entry.createdAt} className="text-sm text-text-muted">{formatTimelineDate(entry.createdAt)}</time>
-                        {entry.kind === "ticket" ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-danger hover:bg-danger-subtle hover:text-danger"
-                            aria-label={`Delete ticket update from ${formatTimelineDate(entry.createdAt)}`}
-                            onClick={() => setDeleteTargetId(entry.id)}
-                          >
-                            <Trash2 aria-hidden="true" />
-                            Delete
-                          </Button>
-                        ) : null}
-                      </div>
-                    </div>
-                    {entry.body.trim() ? <MarkdownContent value={entry.body} className="mt-3 text-md leading-6 text-text" /> : <p className="mt-3 text-md italic text-text-muted">No written update.</p>}
-                    {entry.workLog ? (
-                      <Link href={`/work-logs/${entry.workLog.id}`} className="mt-3 inline-flex min-h-11 items-center gap-2 text-md font-semibold text-accent-text hover:underline">
-                        <CalendarDays className="size-4" aria-hidden="true" />
-                        {entry.workLog.title} · {formatTicketDate(entry.workLog.date)}
-                        <ArrowRight className="size-4" aria-hidden="true" />
-                      </Link>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-      </div>
-
-      <ConfirmationDialog
-        open={deleteTargetId !== null}
-        title="Delete this ticket update?"
-        description="This direct ticket update will be permanently removed. The current ticket status and work-log entries will not change."
-        confirmLabel="Delete update"
-        destructive
-        onConfirm={deleteHistoryEntry}
-        onCancel={() => setDeleteTargetId(null)}
-      />
-    </article>
-  );
-}
-
-function formatTicketDate(value: string) {
-  return format(new Date(value), "d MMM yyyy");
-}
-
-function formatTimelineDate(value: string) {
-  return format(new Date(value), "d MMM yyyy, h:mm a");
-}
-
-
-// ---------------------------------------------------------------------------
-// Ticket timeline — when each stage was first reached and how long it took.
-// ---------------------------------------------------------------------------
-
-type Journey = {
-  stages: Array<{ status: WorkflowStatus; date: Date | null }>;
-  start: Date;
-  end: Date;
-  done: boolean;
-  workingDays: number;
-  /** Holiday / Leave days inside the span that were not counted. */
-  daysOffSkipped: number;
-};
-
-function dayOf(value: string | Date) {
-  const date = new Date(value);
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-/** Weekdays from start to end (inclusive), minus days marked Holiday / Leave. */
-function countWorkingDays(start: Date, end: Date, daysOff: Set<string>) {
-  let working = 0;
-  let skipped = 0;
-  for (let day = new Date(start); day <= end; day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)) {
-    if (day.getDay() === 0 || day.getDay() === 6) continue;
-    if (daysOff.has(format(day, "yyyy-MM-dd"))) skipped += 1;
-    else working += 1;
-  }
-  return { working, skipped };
-}
-
-/**
- * Start = the first time the ticket was In Progress (else when it was created);
- * end = the first time it reached Done (else today, still open). Work-log
- * updates count on their work log's date; direct updates on when they were written.
- */
-function ticketJourney(ticket: TicketBoardItem, detail: TicketDetail, daysOff: Set<string>): Journey {
-  const events = [
-    ...detail.updates.map((entry) => ({ status: entry.status, date: dayOf(entry.workLog?.date ?? entry.createdAt) })),
-    ...detail.historyEntries.map((entry) => ({ status: entry.status, date: dayOf(entry.createdAt) })),
-  ].sort((a, b) => a.date.getTime() - b.date.getTime());
-
-  const firstReached = (status: WorkflowStatus) => events.find((event) => event.status === status)?.date ?? null;
-  const created = dayOf(ticket.createdAt);
-  const start = firstReached("InProgress") ?? created;
-  const doneAt = events.find((event) => event.status === "Done" && event.date >= start)?.date ?? null;
-  const end = doneAt ?? dayOf(new Date());
-
-  const { working, skipped } = countWorkingDays(start, end, daysOff);
-  return {
-    stages: TICKET_STATUS_ORDER.map((status) => ({ status, date: status === "InProgress" ? start : firstReached(status) })),
-    start,
-    end,
-    done: doneAt !== null,
-    workingDays: working,
-    daysOffSkipped: skipped,
-  };
-}
-
-/**
- * The status picker as six steps (2026-11-02): each shows when the ticket first
- * reached it; reached steps are tinted, the picked one is solid. Clicking a step
- * only picks the status — Save below applies it. Replaces the Status select and
- * the separate timeline strip.
- */
-function StatusSteps({ current, picked, journey, disabled, onPick }: { current: WorkflowStatus; picked: WorkflowStatus; journey: Journey | null; disabled: boolean; onPick: (status: WorkflowStatus) => void }) {
-  return (
-    <section aria-label="Status" className="px-5 pb-4 md:px-7">
-      <div role="radiogroup" aria-label="Status" className="tkt-steps">
-        {TICKET_STATUS_ORDER.map((option) => {
-          const date = journey?.stages.find((stage) => stage.status === option)?.date ?? null;
-          return (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={picked === option}
-              data-reached={date ? "" : undefined}
-              data-current={current === option ? "" : undefined}
-              disabled={disabled}
-              onClick={() => onPick(option)}
-              className="tkt-step"
-            >
-              <span className="flex items-center gap-1.5"><span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", TICKET_STATUS_DOT[option])} />{TICKET_STATUS_LABELS[option]}</span>
-              <span className="tkt-step-date tabular-nums">{date ? format(date, "d MMM") : "—"}</span>
-            </button>
-          );
-        })}
-      </div>
-      {journey ? (
-        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-muted">
-          <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", journey.done ? "bg-status-completed-bg text-status-completed-fg ring-1 ring-inset ring-status-completed/50" : "bg-status-progress-bg text-status-progress-fg ring-1 ring-inset ring-status-progress/40")}>
-            {journey.done ? "Done in" : "Open for"} {journey.workingDays} {journey.workingDays === 1 ? "day" : "days"}
-          </span>
-          Started {format(journey.start, "EEE d MMM")} {journey.done ? `· Done ${format(journey.end, "EEE d MMM")}` : "· not done yet"}
-          {journey.daysOffSkipped > 0 ? ` · ${journey.daysOffSkipped} holiday/leave ${journey.daysOffSkipped === 1 ? "day" : "days"} not counted` : ""}
-        </p>
+      {loadError ? <p role="alert" className="mt-5 font-medium text-danger">Tickets could not be loaded. {loadError}</p> : null}
+      {needle && !found.length ? (
+        <p role="status" className="dw-notice">No ticket matches “{query.trim()}”.<button type="button" onClick={() => setQuery("")} className="dw-link cursor-pointer">Clear search</button></p>
       ) : null}
-    </section>
+
+      <div className="tkb-split">
+        {tickets.length === 0 && !loadError ? (
+          <div className="min-w-0 flex-1">
+            <EmptyState icon={TicketIcon} title="No tickets yet" description="Create one here, or type its number in a work log." action={<button type="button" onClick={() => { setCreating(true); setOnTop(true); }} className="dw-btn">New ticket</button>} />
+          </div>
+        ) : (
+          <div className="tkb-board">
+            <div className="tkb-cols">
+              {COLUMNS.map((status) => {
+                const items = found.filter((ticket) => ticket.status === status);
+                return (
+                  <section key={status} aria-label={TICKET_STATUS_LABELS[status]} data-slim={!items.length || undefined} className="tkb-col" {...dropZone(status)}>
+                    <h2><StatusGlyph status={status} /><span>{TICKET_STATUS_LABELS[status]}</span><span className="tkb-count">{items.length}</span></h2>
+                    {items.length ? (
+                      <ul>
+                        {items.map((ticket) => {
+                          const age = ticketAge(ticket.lastUpdate, ticket.createdAt, daysOff);
+                          const last = ticket.lastUpdate ? plain(ticket.lastUpdate.body).trim() : "";
+                          return (
+                            <li key={ticket.id}>
+                              <a {...cardProps(ticket)} className="tkb-card">
+                                <span className="tkb-key">{ticket.ticketId}</span>
+                                <b>{ticket.title}</b>
+                                {last ? <span className="tkb-last">{last}</span> : null}
+                                <span className={age.quiet ? "tkb-quiet" : "tkb-age"} suppressHydrationWarning>{age.label}</span>
+                              </a>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : null}
+                  </section>
+                );
+              })}
+            </div>
+
+            <section aria-label="Done" className="tkb-done" {...dropZone("Done")}>
+              <h2>Done <span>{done.length}</span></h2>
+              {done.length ? (
+                <ul>
+                  {doneShown.map((ticket) => (
+                    <li key={ticket.id}>
+                      <a {...cardProps(ticket)}>
+                        <span className="tkb-key">{ticket.ticketId}</span>
+                        <span className="min-w-0 flex-1 truncate font-medium">{ticket.title}</span>
+                        <time dateTime={format(lastDay(ticket), "yyyy-MM-dd")} suppressHydrationWarning>{format(lastDay(ticket), "d MMM")}</time>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {done.length > doneShown.length || (allDone && !needle && done.length > DONE_SHOWN) ? (
+                <button type="button" aria-expanded={allDone} onClick={() => setAllDone(!allDone)} className="tkb-more">{allDone ? "Show fewer" : `Show all ${done.length}`}</button>
+              ) : null}
+            </section>
+          </div>
+        )}
+
+        {creating || opened ? (
+          <aside
+            ref={panelRef}
+            tabIndex={-1}
+            aria-label={creating ? "New ticket" : `${opened?.ticketId} ${opened?.title}`}
+            data-open={onTop || undefined}
+            className="tkb-panel"
+            onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented && coversBoard() && !(event.target as Element).closest("dialog")) close(); }}
+          >
+            {creating ? (
+              <NewTicketPanel
+                onClose={close}
+                onCreated={(ticket) => { setTickets((current) => [ticket, ...current]); setQuery(""); open(ticket.id); }}
+              />
+            ) : opened ? (
+              <TicketPanel
+                key={opened.id}
+                ticket={opened}
+                daysOff={daysOff}
+                draft={drafts[opened.id] ?? ""}
+                onDraft={(text) => setDrafts((current) => ({ ...current, [opened.id]: text }))}
+                onRecord={async (body, status) => (await record(opened, body, status)) !== null}
+                onChange={(change) => patch(opened.id, change)}
+                onClose={close}
+              />
+            ) : null}
+          </aside>
+        ) : null}
+      </div>
+    </div>
   );
 }

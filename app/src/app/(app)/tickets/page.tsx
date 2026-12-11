@@ -29,22 +29,8 @@ export default async function TicketsPage() {
               title: ticket.title,
               projectName: ticket.projectName,
               status: ticket.status,
-              updatedAt: ticket.updatedAt.toISOString(),
               createdAt: ticket.createdAt.toISOString(),
-              workLogCount: ticket.workLogCount,
-              latestUpdate: ticket.latestUpdate
-                ? {
-                    description: ticket.latestUpdate.description,
-                    createdAt: ticket.latestUpdate.createdAt.toISOString(),
-                    workLog: ticket.latestUpdate.workLog
-                      ? {
-                          id: ticket.latestUpdate.workLog.id,
-                          title: ticket.latestUpdate.workLog.title,
-                          date: ticket.latestUpdate.workLog.date.toISOString(),
-                        }
-                      : null,
-                  }
-                : null,
+              lastUpdate: ticket.lastUpdate,
             }))
           : []
       }

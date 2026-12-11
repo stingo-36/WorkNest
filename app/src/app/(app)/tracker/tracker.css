@@ -1,0 +1,154 @@
+/* Tracker, calm dashboard (2026-12-11): white panels on the graphite page, one blue
+   (the best week, links, the active count), orange only for late. Everything is
+   scoped to `.tkd`; the palette itself comes from [data-area="tracker"] in globals.css. */
+.tkd {
+  --tk-ink: #20262e;
+  --tk-ink-2: #39424d;
+  --tk-line: #dce4ec;           /* panel edge */
+  --tkd-rule: #e7edf3;          /* rules inside a panel */
+  --tkd-soft: #eef2f6;
+  --tkd-late: #a8431a;          /* 6:1 on white */
+  min-width: 0;
+  color: var(--c-text);
+  font-size: var(--text-base);
+}
+.app-shell:has([data-look="graphite"]):has(.tkd) { background: var(--c-wl-page); }
+
+/* Header */
+.tkd-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 1.5rem; margin-bottom: 0.75rem; }
+.tkd-top p { color: var(--c-text-muted); }
+.app-shell .tkd .tk-greeting { font-size: clamp(2rem, 1.6rem + 1.1vw, 2.375rem); font-weight: 600; letter-spacing: -0.03em; }
+.tkd .tkd-search { flex: 0 1 18.5rem; height: 2.875rem; border-color: #c0cbd7; border-radius: 0.875rem; }
+.tkd .tkd-search input { font-size: 1rem; }
+.tkd-tabs { display: flex; gap: 1.5rem; overflow-x: auto; margin-bottom: 1.5rem; border-bottom: 1px solid #d5dde6; scrollbar-width: none; }
+.tkd-tabs button { display: flex; min-height: 3rem; flex: none; cursor: pointer; align-items: center; gap: 0.5rem; padding: 0 0.125rem; color: var(--c-text-muted); font-size: 0.9375rem; font-weight: 600; transition: color 150ms; }
+.tkd-tabs button:hover { color: var(--c-text); }
+.tkd-tabs button:focus-visible { outline-offset: -2px; }
+.tkd-tabs [aria-current] { box-shadow: inset 0 -3px var(--tk-ink); color: var(--c-text); }
+.tkd-count { display: grid; min-width: 1.5rem; height: 1.5rem; padding: 0 0.375rem; place-items: center; border-radius: 0.5rem; background: var(--c-surface-2); color: var(--c-text); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.tkd-tabs [aria-current] .tkd-count { background: var(--c-primary); color: var(--c-primary-fg); }
+
+/* Add bar */
+.tkd-add { margin-bottom: 1.25rem; border: 1px solid #d5dde6; border-radius: 1.125rem; background: var(--c-surface); }
+.tkd-add:focus-within { border-color: var(--c-primary); box-shadow: 0 0 0 1px var(--c-primary); }
+.app-shell .tkd .tk-add { align-items: center; gap: 0.25rem; padding: 0.5rem 0.5rem 0.5rem 1.125rem; border: 0; }
+.tkd .tk-add input { font-size: 1.0625rem; }
+.tkd .tk-add button[type="submit"] { border-radius: 0.75rem; background: var(--tk-ink); }
+.tkd .tk-add button[type="submit"]:hover { background: var(--tk-ink-2); }
+.app-shell .tkd :is(.tk-add, .tk-field) button.text-warning { color: var(--c-text-muted); }
+.app-shell .tkd :is(.tk-add, .tk-field) button.text-warning[aria-pressed="true"] { color: var(--c-text); }
+
+/* Shared parts */
+.tkd-panel { min-width: 0; border: 1px solid var(--tk-line); border-radius: 1.5rem; background: var(--c-surface); }
+.app-shell main .tkd-panel :is(h2, h3) { font-family: var(--font-heading); font-size: 1.25rem; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
+.tkd-head { display: flex; min-height: 2.75rem; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.tkd-head p { color: var(--c-text-muted); }
+.tkd-link { min-height: 2.75rem; flex: none; cursor: pointer; margin: 0 -0.625rem; padding: 0 0.625rem; border-radius: 0.75rem; color: var(--c-accent-text); font-size: 0.9375rem; font-weight: 600; white-space: nowrap; transition: background-color 150ms; }
+.tkd-link:hover { background: var(--tkd-soft); }
+.tkd-link:disabled { cursor: wait; opacity: 0.6; }
+.tkd-btn, .app-shell .tkd button.rounded-lg.h-10 { display: inline-flex; min-height: 2.75rem; flex: none; cursor: pointer; align-items: center; padding: 0 1rem; border-radius: 0.75rem; font-size: 0.9375rem; font-weight: 600; white-space: nowrap; }
+.tkd-btn { background: var(--tk-ink); color: #ffffff; transition: background-color 150ms; }
+.tkd-btn:hover { background: var(--tk-ink-2); }
+.tkd-title { max-width: 100%; cursor: pointer; font-family: var(--font-heading); font-size: 1.1875rem; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; text-align: left; overflow-wrap: anywhere; }
+.tkd-title:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.25rem; }
+.tkd-title.line-through { text-decoration: line-through; }
+.tkd-status { margin: 0; color: var(--c-text-muted); font-size: 0.9375rem; }
+.tkd .tkd-late { color: var(--tkd-late); font-weight: 600; }
+.tkd-empty { padding: 0.5rem 0 1rem; color: var(--c-text-muted); }
+.tkd-blank { padding: 3rem 1.5rem; border: 1px solid var(--tk-line); border-radius: 1.5rem; background: var(--c-surface); color: var(--c-text-muted); text-align: center; }
+.tkd-avatar { display: grid; width: 2.75rem; height: 2.75rem; flex: none; place-items: center; border-radius: 999px; background: var(--c-surface-2); color: var(--c-text); font-family: var(--font-heading); font-size: 1.0625rem; font-weight: 600; }
+.tkd [role="checkbox"]:where(:not(.todo-tick)) > span { width: 1.5rem; height: 1.5rem; border-width: 2px; border-radius: 0.5rem; }
+.tkd [role="checkbox"]:where(:not(.todo-tick))[aria-checked="false"] > span { border-color: #7d8a99; }
+.tkd [role="checkbox"]:where(:not(.todo-tick))[aria-checked="false"]:hover > span { border-color: var(--c-primary); }
+.tkd button[aria-pressed="true"] > .lucide-star { color: var(--tk-ink); }
+.tkd-bar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.625rem 1rem; margin-bottom: 0.875rem; }
+.tkd-bar-row > p { color: var(--c-text-muted); font-size: 1.0625rem; }
+
+/* Today and Coming up */
+.tkd-cols { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+.tkd-main { padding: 1rem 1rem 0.75rem; }
+.app-shell main .tkd-main h2 { font-size: 1.625rem; }
+.tkd-row { display: grid; min-height: 4.5rem; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.25rem 0.5rem; padding: 0.75rem 0; }
+.tkd-row + .tkd-row { border-top: 1px solid var(--tkd-rule); }
+.tkd-row > [role="checkbox"] { margin: -0.625rem 0 -0.625rem -0.625rem; }
+.tkd-row[data-new] { margin-inline: -0.625rem; padding-inline: 0.625rem; border-radius: 0.875rem; background: var(--c-primary-subtle); }
+.tkd-row .text-md { font-size: 0.9375rem; }
+.tkd-acts { display: flex; grid-column: 2; align-items: center; gap: 0.5rem 0.75rem; }
+.tkd-acts:not(:has(> :not(.tkd-quiet), > [data-on])) { display: none; }
+.tkd-quiet { display: none; }
+.tkd-quiet[data-on] { display: block; order: 1; margin-left: auto; }
+.tkd-when { color: var(--c-text-muted); font-size: 0.9375rem; white-space: nowrap; }
+.tkd-row[data-small] { min-height: 3.75rem; padding: 0.5rem 0; }
+.tkd-row[data-small] .tkd-title { font-family: var(--font-sans); font-size: 1rem; font-weight: 500; letter-spacing: 0; line-height: 1.35; }
+@media (min-width: 48rem) {
+  .tkd-row, .tkd-row[data-small] { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .tkd-acts, .tkd-acts:not(:has(> :not(.tkd-quiet), > [data-on])) { display: flex; grid-column: 3; justify-content: flex-end; }
+  /* They float over the end of the title, so a hidden button takes no room from it. */
+  .tkd-acts { position: relative; min-height: 2.75rem; }
+  .tkd-quiet { position: absolute; top: calc(50% - 1.375rem); right: 100%; display: block; border-radius: 999px; background: var(--c-surface); opacity: 0; transition: opacity 150ms; }
+  .tkd-quiet:first-child:not([data-on], :only-child, :has(+ :not(.tkd-quiet))) { right: calc(100% + 2.75rem); }
+  .tkd-quiet[data-on] { position: static; order: 0; margin: 0; background: none; }
+  .tkd-quiet[data-on], .tkd-row:is(:hover, :focus-within) .tkd-quiet { opacity: 1; }
+}
+
+/* Follow-ups */
+.tkd-lanes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; align-items: start; }
+.tkd-lane { padding: 1.125rem; }
+.tkd-lane-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.75rem; }
+.app-shell main .tkd-lane-head h2 { font-size: 1.375rem; }
+.tkd-lane-head b { font-family: var(--font-heading); font-size: 2.75rem; font-weight: 600; letter-spacing: -0.04em; line-height: 0.9; font-variant-numeric: tabular-nums; }
+.tkd-lane ol { display: grid; gap: 0.625rem; }
+.tkd-thread { display: grid; min-width: 0; justify-items: start; gap: 0.75rem; padding: 1rem; border-radius: 1.25rem; background: var(--tkd-soft); }
+.tkd-thread > :first-child { width: 100%; }
+.tkd-thread .tkd-avatar { background: var(--c-surface); }
+
+/* Personal */
+.tkd-mines { overflow: hidden; }
+.tkd-mines > li + li { border-top: 1px solid var(--tkd-rule); }
+.tkd-mine { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0 0.25rem; padding: 0.5rem 0.75rem 0.5rem 0.5rem; }
+.tkd-mine > [role="checkbox"] { margin-top: 0.125rem; }
+.tkd-mine > div { padding: 0.625rem 0; }
+.tkd-mine-acts { display: flex; grid-column: 2; margin-left: -0.75rem; }
+
+/* Minutes */
+.tkd-filter { display: flex; max-width: 100%; gap: 0.25rem; overflow-x: auto; padding: 0.1875rem; border-radius: 0.875rem; background: var(--c-surface-2); scrollbar-width: none; }
+.tkd-filter button { min-height: 2.75rem; flex: none; cursor: pointer; padding: 0 1rem; border-radius: 0.75rem; font-size: 0.9375rem; font-weight: 600; }
+.tkd-filter button[aria-pressed="true"] { background: var(--tk-ink); color: #ffffff; }
+.tkd-filter button:focus-visible { outline-offset: -2px; }
+.tkd-notes { overflow: hidden; }
+.tkd-notes section + section { border-top: 1px solid var(--tk-line); }
+.app-shell main .tkd-notes h2 { padding: 1.125rem 1rem 0.25rem; color: var(--c-text-muted); font-family: var(--font-sans); font-size: 0.9375rem; letter-spacing: 0; }
+.tkd-note { display: grid; min-height: 3.75rem; grid-template-columns: 4rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; padding: 0.375rem 0.75rem 0.375rem 1rem; }
+.tkd-note + .tkd-note { border-top: 1px solid var(--tkd-rule); }
+.tkd-note time { color: var(--c-text-muted); font-size: 0.9375rem; white-space: nowrap; }
+.tkd-note time b { display: inline-block; min-width: 1.75rem; color: var(--c-text); font-family: var(--font-heading); font-size: 1.375rem; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.tkd-note .tkd-title { font-size: 1.0625rem; }
+
+/* Archived, and the collapsed finished line under every tab */
+.tkd-archive { display: grid; gap: 0.5rem; padding: 0.5rem 1rem 0.75rem; }
+.app-shell .tkd .tk-item { margin: 0; padding: 0.875rem 0; border: 0; border-top: 1px solid var(--tkd-rule); border-radius: 0; background: none; box-shadow: none; }
+.app-shell .tkd .tk-label { padding-inline: 0; font-family: var(--font-sans); font-size: 0.9375rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.app-shell .tkd .tk-item .tk-row-title { font-size: 1rem; }
+
+@media (min-width: 48rem) {
+  .tkd-main { padding: 1.125rem 1.375rem 0.75rem; }
+  .tkd-mine { grid-template-columns: auto minmax(0, 1fr) auto; padding: 0.5rem 0.875rem; }
+  .tkd-mine-acts { grid-column: 3; margin: 0; }
+  .tkd-note { grid-template-columns: 5rem minmax(0, 1fr) auto; padding: 0.375rem 0.875rem 0.375rem 1.375rem; }
+  .app-shell main .tkd-notes h2 { padding-inline: 1.375rem; }
+  .tkd-archive { padding-inline: 1.375rem; }
+}
+@media (min-width: 64rem) {
+  .tkd-cols { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+}
+@media (min-width: 80rem) {
+  .tkd-lanes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tkd-lane { min-height: 18.75rem; }
+}
+@media (max-width: 47.99rem) {
+  .tkd .tkd-search { flex: 1 1 100%; }
+  .tkd-tabs { margin-bottom: 1.125rem; }
+  .app-shell .tkd .tk-add { flex-wrap: wrap; padding-left: 1rem; }
+  .tkd .tk-add > label { flex-basis: 100%; }
+  .tkd .tk-add button[type="submit"] { margin-left: auto; padding-inline: 1.75rem; }
+}

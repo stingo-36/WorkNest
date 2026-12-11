@@ -1,31 +1,36 @@
 import { format } from "date-fns";
-import { ArrowRight, ArrowUpRight, FileText, Star } from "lucide-react";
+import { ArrowUpRight, FileText } from "lucide-react";
 import Link from "next/link";
 
+import { UnstarButton } from "@/components/favourites/unstar-button";
 import { NoteIcon } from "@/components/notes/NoteIcon";
-import { PageHead, UnderlineTabs, outlinePill } from "@/components/shell/page-head";
 import { OPEN_ON_LISTS } from "@/lib/follow-ups";
-import { isLightColor, noteAccent } from "@/lib/note-colors";
+import { noteAccent, noteCover } from "@/lib/note-colors";
 import { prisma } from "@/lib/prisma";
 import { markdownPreview } from "@/lib/rich-text";
 import { requireUserId } from "@/lib/session";
+
+import "./favourites.css";
 
 export const metadata = { title: "Favourites" };
 
 type Show = "all" | "important" | "notes" | "resources";
 const SHOWS = new Set<Show>(["all", "important", "notes", "resources"]);
 
-const KIND = {
-  FollowUp: { label: "Follow-up", href: "/tracker?view=followups" },
-  Task: { label: "To-do", href: "/tracker" },
-  Note: { label: "Note", href: "/tracker?view=notes" },
+const KIND = { FollowUp: "Follow-up", Task: "To-do", Note: "Note" } as const;
+
+/** What each group is called, and where its stars are given. */
+const GROUPS = {
+  important: { title: "Important", from: "Star a to-do, follow-up or note.", href: "/tracker", go: "Open Tracker" },
+  notes: { title: "Notes", from: "Star a notebook you come back to.", href: "/notes", go: "Open Notes" },
+  resources: { title: "Resources", from: "Star a link, command or snippet.", href: "/resources", go: "Open Resources" },
 } as const;
 
 /**
- * Everything you've starred, in one place: underline tabs (All · Important ·
- * Notes · Resources, `?show=`), then one shelf per kind (Ocean redesign,
- * 2026-11-01) — a sideways row of cover tiles. On "All" the shelves stack:
- * Important, Notes, Resources.
+ * Everything you've starred, in one place (Graphite and ice, 2026-12-11): text tabs
+ * (`?show=`), then a white panel per kind. On All, Important leads with Notes and
+ * Resources beside it; a tab shows its one panel in two columns. Titles open the
+ * thing itself, the star takes it off the page (with Undo).
  */
 export default async function FavouritesPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const { show: rawShow } = await searchParams;
@@ -50,188 +55,144 @@ export default async function FavouritesPage({ searchParams }: { searchParams: P
   ]);
   const total = notes.length + resources.length + tracker.length;
 
+  const today = format(new Date(), "yyyy-MM-dd");
+  const items: Record<keyof typeof GROUPS, React.ReactNode[]> = {
+    important: tracker.map((entry) => {
+      // Due dates are calendar days stored at UTC midnight: read the day, not the instant.
+      const day = entry.dueDate?.toISOString().slice(0, 10) ?? null;
+      // A personal to-do keeps its details under its first line.
+      const title = entry.subject.split("\n")[0];
+      return (
+        <Item
+          key={entry.id}
+          href={`/tracker?open=${entry.id}`}
+          star={<UnstarButton kind="entry" id={entry.id} title={title} />}
+          title={title}
+          meta={[KIND[entry.kind], entry.person].filter(Boolean).join(" · ")}
+          due={day ? { text: format(new Date(`${day}T00:00:00`), "EEE d MMM"), late: entry.kind === "Task" && day < today } : null}
+        />
+      );
+    }),
+    notes: notes.map((note) => {
+      return (
+        <Item
+          key={note.id}
+          href={`/notes/${note.id}`}
+          star={<UnstarButton kind="notebook" id={note.id} title={note.title} />}
+          tile={
+            <span className="fv-cover" style={noteCover(noteAccent(note.iconName, note.id)) as React.CSSProperties}>
+              <NoteIcon icon={note.iconLibrary && note.iconName ? { library: note.iconLibrary, name: note.iconName } : null} className="size-5" fallback={<FileText className="size-5" />} />
+            </span>
+          }
+          title={note.title}
+          meta={`${note._count.sections} ${note._count.sections === 1 ? "section" : "sections"} · ${format(note.updatedAt, "d MMM")}`}
+          description={note.description}
+        />
+      );
+    }),
+    resources: resources.map((resource) => {
+      const code = resource.type === "Command" || resource.type === "Snippet";
+      const external = Boolean(resource.url) && !code;
+      return (
+        <Item
+          key={resource.id}
+          href={external ? resource.url! : "/resources"}
+          external={external}
+          star={<UnstarButton kind="resource" id={resource.id} title={resource.title} />}
+          tile={<span className="fv-tile" data-code={code || undefined}>{code ? ">_" : initials(resource.title)}</span>}
+          title={resource.title}
+          meta={external ? host(resource.url!) : resource.type}
+          description={code ? null : markdownPreview(resource.description)}
+          code={code ? resource.content : null}
+        />
+      );
+    }),
+  };
   const tabs = [
     { key: "all", label: "All", count: total, href: "/favourites" },
-    { key: "important", label: "Important", count: tracker.length, href: "/favourites?show=important" },
-    { key: "notes", label: "Notes", count: notes.length, href: "/favourites?show=notes" },
-    { key: "resources", label: "Resources", count: resources.length, href: "/favourites?show=resources" },
+    ...(Object.keys(GROUPS) as Array<keyof typeof GROUPS>).map((key) => ({ key, label: GROUPS[key].title, count: items[key].length, href: `/favourites?show=${key}` })),
   ];
-
-  const importantItems = tracker.map((entry) => {
-    const kind = KIND[entry.kind];
-    // Due dates are calendar days stored at UTC midnight: read the day, not the instant.
-    const due = entry.dueDate ? format(new Date(`${entry.dueDate.toISOString().slice(0, 10)}T00:00:00`), "EEE d MMM") : null;
-    return (
-      <Item
-        key={entry.id}
-        href={kind.href}
-        cover="linear-gradient(140deg, var(--c-sidebar), var(--c-sidebar-3))"
-        disc={<span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/15 text-wl-amber"><Star className="size-5 fill-current" aria-hidden="true" /></span>}
-        meta={[kind.label, entry.person, due].filter(Boolean).join(" · ")}
-        title={entry.subject}
-      />
-    );
-  });
-
-  const noteItems = notes.map((note) => {
-    const accent = noteAccent(note.iconName, note.id);
-    return (
-      <Item
-        key={note.id}
-        href={`/notes/${note.id}`}
-        cover={accent}
-        coverInk={isLightColor(accent) ? "var(--c-text)" : "var(--c-text-inverse)"}
-        disc={
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/20 [&_svg]:!text-inherit">
-            <NoteIcon icon={note.iconLibrary && note.iconName ? { library: note.iconLibrary, name: note.iconName } : null} className="size-6" fallback={<FileText className="size-6" />} />
-          </span>
-        }
-        meta={`Notebook · ${note._count.sections} ${note._count.sections === 1 ? "section" : "sections"} · ${format(note.updatedAt, "d MMM")}`}
-        title={note.title}
-        description={note.description}
-      />
-    );
-  });
-
-  const resourceItems = resources.map((resource) => {
-    const code = resource.type === "Command" || resource.type === "Snippet";
-    const external = Boolean(resource.url) && !code;
-    return (
-      <Item
-        key={resource.id}
-        href={external ? resource.url! : "/resources"}
-        external={external}
-        cover={code ? "var(--c-text)" : "linear-gradient(140deg, var(--c-primary), var(--c-sidebar-3))"}
-        disc={<span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/15 font-mono text-base font-bold">{code ? ">_" : initials(resource.title)}</span>}
-        meta={external ? host(resource.url!) : resource.type}
-        title={resource.title}
-        description={code ? null : markdownPreview(resource.description)}
-        code={code ? resource.content : null}
-      />
-    );
-  });
+  const group = (key: keyof typeof GROUPS) => <Group key={key} {...GROUPS[key]} id={key}>{items[key]}</Group>;
 
   return (
-    <div className="tk-focus flex min-w-0 flex-col gap-10">
-      <PageHead title="Favourites" description="Everything you starred, in one place." />
+    <div className="tk-focus fv">
+      <header>
+        <p>Everything you starred, in one place.</p>
+        <h1>Favourites</h1>
+      </header>
+      <nav aria-label="Favourites" className="fv-tabs">
+        {tabs.map((tab) => (
+          <Link key={tab.key} href={tab.href} aria-current={tab.key === show ? "page" : undefined}>
+            {tab.label}
+            {tab.count ? <span>{tab.count}</span> : null}
+          </Link>
+        ))}
+      </nav>
 
-      <UnderlineTabs label="Favourites" items={tabs} current={show} />
-
-      {show === "all" || show === "important" ? (
-        <Section
-          title="Important"
-          note={`${tracker.length} open in Tracker`}
-          action={<Link href="/tracker" className={outlinePill}>Open Tracker<ArrowRight strokeWidth={2} aria-hidden="true" /></Link>}
-          empty="Star a to-do, follow-up or note in the Tracker to pin it here."
-          go={{ href: "/tracker", label: "Go to Tracker" }}
-        >
-          {importantItems}
-        </Section>
-      ) : null}
-
-      {show === "all" ? (
-        <>
-          <Section title="Notes" count={notes.length} empty="Star a note on the Notes page to pin it here." go={{ href: "/notes", label: "Go to Notes" }}>
-            {noteItems}
-          </Section>
-          <Section title="Resources" count={resources.length} empty="Star a resource on the Resources page to pin it here." go={{ href: "/resources", label: "Go to Resources" }}>
-            {resourceItems}
-          </Section>
-        </>
-      ) : null}
-
-      {show === "notes" ? (
-        <Section title="Notes" count={notes.length} empty="Star a note on the Notes page to pin it here." go={{ href: "/notes", label: "Go to Notes" }}>
-          {noteItems}
-        </Section>
-      ) : null}
-
-      {show === "resources" ? (
-        <Section title="Resources" count={resources.length} empty="Star a resource on the Resources page to pin it here." go={{ href: "/resources", label: "Go to Resources" }}>
-          {resourceItems}
-        </Section>
-      ) : null}
+      {show !== "all" ? <div className="fv-one">{group(show)}</div> : total === 0 ? (
+        <section aria-labelledby="fv-none" className="fv-panel fv-none">
+          <h2 id="fv-none">Nothing starred yet</h2>
+          <p>Press the star on anything you want to keep close and it shows up here.</p>
+          <ul>
+            {Object.values(GROUPS).map((item) => (
+              <li key={item.href}>
+                <h3>{item.title}</h3>
+                <p>{item.from}</p>
+                <Link href={item.href} className="fv-link">{item.go}</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <div className="fv-cols">
+          {group("important")}
+          <div>{group("notes")}{group("resources")}</div>
+        </div>
+      )}
     </div>
   );
 }
 
-/**
- * A shelf: a heading (title + count or a note, optional action on the right),
- * then its items as a sideways row of cover tiles. Empty: a line saying how to
- * fill it and a link there.
- */
-function Section({ title, count, note, action, empty, go, children }: {
-  title: string;
-  count?: number;
-  note?: string;
-  action?: React.ReactNode;
-  empty: string;
-  go: { href: string; label: string };
-  children: React.ReactNode[];
-}) {
+/** One white panel: title, a link to where its stars come from, then its rows. */
+function Group({ id, title, from, href, go, children }: { id: string; title: string; from: string; href: string; go: string; children: React.ReactNode[] }) {
   return (
-    <section aria-label={title} className="flex min-w-0 flex-col gap-5">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3.5 gap-y-1">
-          <h2 className="tk-section">{title}</h2>
-          {count !== undefined ? <span className="text-lg font-medium text-text-muted tabular-nums">{count}</span> : null}
-          {note ? <span className="text-md text-text-muted">{note}</span> : null}
-        </div>
-        {action}
-      </header>
-      {children.length === 0 ? (
-        <div className="-mt-3 flex flex-col items-start gap-3">
-          <p className="text-lg text-text-muted">{empty}</p>
-          <Link href={go.href} className="inline-flex min-h-11 items-center gap-2 text-md font-semibold text-text hover:underline">
-            {go.label}
-            <ArrowRight className="size-4" strokeWidth={2} aria-hidden="true" />
-          </Link>
-        </div>
-      ) : (
-        <ul className="fav-row -mx-1 flex snap-x gap-4 overflow-x-auto px-1 pb-3 md:gap-5">{children}</ul>
-      )}
+    <section aria-labelledby={`fv-${id}`} className="fv-panel">
+      <div className="fv-head"><h2 id={`fv-${id}`}>{title}</h2><Link href={href} className="fv-link">{go}</Link></div>
+      {children.length ? <ul>{children}</ul> : <p className="fv-empty">Nothing here yet. {from}</p>}
     </section>
   );
 }
 
-/** The title link covers the whole item (its ::after). */
-const LINK = "decoration-2 underline-offset-4 after:absolute after:inset-0 group-hover:underline";
-
-/** One starred thing as a cover tile: the cover (disc + star), a meta line, the title (the whole tile is the link), optional text. */
-function Item({ href, external = false, cover, coverInk = "var(--c-text-inverse)", disc, meta, title, description, code }: {
+/** One starred thing: its tile, title (the link covers the row), what it is, and its star. */
+function Item({ href, external = false, star, tile, title, meta, due, description, code }: {
   href: string;
   external?: boolean;
-  cover: string;
-  coverInk?: string;
-  disc: React.ReactNode;
-  meta: string;
+  star: React.ReactNode;
+  tile?: React.ReactNode;
   title: string;
+  meta: string;
+  due?: { text: string; late: boolean } | null;
   description?: string | null;
   code?: string | null;
 }) {
   return (
-    <li className="group relative flex w-[13.5rem] shrink-0 snap-start flex-col gap-2 md:w-60">
-      <div aria-hidden="true" style={{ background: cover, color: coverInk }} className="relative flex h-32 items-end overflow-hidden rounded-2xl p-3.5 shadow-card transition-transform duration-200 group-hover:-translate-y-1 md:h-36">
-        {disc}
-        <Star className="absolute top-3 right-3 size-4 fill-current opacity-90" />
+    <li className="fv-item">
+      {tile ? <span aria-hidden="true">{tile}</span> : null}
+      <div className="min-w-0 flex-1">
+        <h3>
+          {external ? (
+            <a href={href} target="_blank" rel="noreferrer">
+              {title}
+              <ArrowUpRight className="ml-1 inline size-[0.85em]" strokeWidth={2.2} aria-hidden="true" />
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          ) : <Link href={href}>{title}</Link>}
+        </h3>
+        <p>{meta}{due ? <>{" · "}<span data-late={due.late || undefined}>{due.late ? `Late, ${due.text}` : due.text}</span></> : null}</p>
+        {description ? <p className="line-clamp-2">{description}</p> : null}
+        {code ? <div className="fv-code"><code className="line-clamp-2">{code}</code></div> : null}
       </div>
-      <span className="mt-1 min-w-0 truncate text-sm font-medium text-text-muted">{meta}</span>
-      <h3 className="line-clamp-2 text-lg leading-snug font-semibold text-text [overflow-wrap:anywhere]">
-        {external ? (
-          <a href={href} target="_blank" rel="noreferrer" className={LINK}>
-            {title}
-            <ArrowUpRight className="ml-1 inline size-[0.85em] align-[-0.08em] text-text-muted" strokeWidth={2.2} aria-hidden="true" />
-            <span className="sr-only">, {meta} (opens in a new tab)</span>
-          </a>
-        ) : (
-          <Link href={href} className={LINK}>
-            {title}
-            <span className="sr-only">, {meta}</span>
-          </Link>
-        )}
-      </h3>
-      {description ? <p className="line-clamp-2 text-base text-text-muted">{description}</p> : null}
-      {code ? <code className="line-clamp-2 block rounded-xl border border-[var(--c-tk-rule)] bg-surface px-3 py-2 font-mono text-sm text-text">{code}</code> : null}
+      {star}
     </li>
   );
 }

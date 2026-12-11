@@ -101,8 +101,17 @@ export type NoteSummary = {
   favorite: boolean;
   createdAt: Date;
   updatedAt: Date;
-  /** section titles in editor order — the whole of the list preview */
-  sectionTitles: string[];
-  /** total pages across every section (a count — bodies are never loaded) */
-  pageCount: number;
+  /** sections and their pages in editor order: names and ids, never the page bodies */
+  sections: { id: string; title: string; pages: { id: string; title: string }[] }[];
 };
+
+/**
+ * The page last read, as `noteId.pageId` — what "Continue reading" on the list
+ * opens. A cookie (ids only, sent to /notes) so the server can draw the card
+ * with the page instead of it dropping in afterwards.
+ */
+export const LAST_PAGE_COOKIE = "wn_last_note_page";
+
+export function rememberLastPage(noteId: string, pageId: string) {
+  document.cookie = `${LAST_PAGE_COOKIE}=${noteId}.${pageId}; path=/notes; max-age=31536000; samesite=lax`;
+}

@@ -43,6 +43,7 @@ export function NoteIconPicker({
   align = "end",
   placeholder,
   triggerClassName,
+  iconClassName,
 }: {
   value?: NoteIconRef | null;
   onChange: (icon: NoteIconRef | null) => void;
@@ -55,6 +56,8 @@ export function NoteIconPicker({
   /** Shown in the trigger when nothing is chosen (default: an "add image" glyph). */
   placeholder?: React.ReactNode;
   triggerClassName?: string;
+  /** The chosen icon's size and colour in the trigger. */
+  iconClassName?: string;
 }) {
   const reduceMotion = useReducedMotion() ?? false;
 
@@ -263,7 +266,7 @@ export function NoteIconPicker({
         )}
       >
         {value ? (
-          <NoteIcon icon={value} className="size-5 text-text" />
+          <NoteIcon icon={value} className={cn("size-5 text-text", iconClassName)} />
         ) : (
           placeholder ?? <ImagePlus aria-hidden="true" className="size-[18px]" />
         )}

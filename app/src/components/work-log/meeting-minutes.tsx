@@ -22,7 +22,7 @@ const minutesHref = (id: string) => `/tracker?open=${id}`;
 
 /**
  * The meeting card's "Minutes" row: links to full minutes of meeting (MoM),
- * which live in Tracker → Notes (tagged `mom`). Write a new MoM here, or link
+ * which live in Tracker → Minutes (tagged `mom`). Write a new MoM here, or link
  * one that already exists. Unlinking never deletes the note.
  */
 export function MeetingMinutes({
@@ -66,7 +66,7 @@ export function MeetingMinutes({
       if (!result.ok) { toast.error(result.error.message); return; }
       onChange([...meeting.minutes, { id: result.data.id, subject: result.data.subject, archived: false }]);
       setOpen(false);
-      toast.success("Minutes saved to Tracker → Notes and linked");
+      toast.success("Minutes saved to Tracker → Minutes and linked");
     });
   }
 
@@ -100,7 +100,7 @@ export function MeetingMinutes({
             <span className="truncate">{item.subject}</span>
             {item.archived ? <span className="shrink-0 text-xs text-text-subtle">(archived)</span> : null}
           </Link>
-          <button type="button" onClick={() => unlink(item)} disabled={pending} aria-label={`Unlink ${item.subject}`} title="Unlink (the note stays in Tracker)" className="mr-1 grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-text-subtle transition-colors duration-150 hover:bg-surface-3 hover:text-text">
+          <button type="button" onClick={() => unlink(item)} disabled={pending} aria-label={`Unlink ${item.subject}`} title="Unlink (the minutes stay in Tracker)" className="mr-1 grid size-6 shrink-0 cursor-pointer place-items-center rounded-full text-text-subtle transition-colors duration-150 hover:bg-surface-3 hover:text-text">
             <X className="size-3.5" aria-hidden="true" />
           </button>
         </span>
@@ -147,17 +147,17 @@ export function MeetingMinutes({
             <div className="flex flex-col gap-2">
               <label htmlFor="mom-body" className="text-sm font-semibold text-text">Minutes</label>
               <UpdateEditor id="mom-body" label="Minutes" placeholder="Attendees, discussion, decisions, action items…" boxed minHeight="min-h-56" onChange={setBody} onSubmit={saveNew} />
-              <p className="text-xs text-text-subtle">Saved as a note in Tracker → Notes, tagged #mom. Add to it there later.</p>
+              <p className="text-xs text-text-subtle">Saved in Tracker → Minutes. Add to it there later.</p>
             </div>
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            <label htmlFor="mom-search" className="sr-only">Search notes</label>
-            <Input id="mom-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search notes or #tag" startIcon={<Search className="size-4" aria-hidden="true" />} />
+            <label htmlFor="mom-search" className="sr-only">Search minutes</label>
+            <Input id="mom-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search minutes or #tag" startIcon={<Search className="size-4" aria-hidden="true" />} />
             {candidates === null ? (
-              <p className="py-6 text-center text-sm text-text-muted">Loading notes…</p>
+              <p className="py-6 text-center text-sm text-text-muted">Loading minutes…</p>
             ) : shown.length === 0 ? (
-              <p className="py-6 text-center text-sm text-text-muted">{candidates.length ? "No notes match." : "No Tracker notes yet — write new minutes instead."}</p>
+              <p className="py-6 text-center text-sm text-text-muted">{candidates.length ? "No minutes match." : "No minutes yet. Write new ones instead."}</p>
             ) : (
               <ul className="flex flex-col gap-1">
                 {shown.map((item) => {

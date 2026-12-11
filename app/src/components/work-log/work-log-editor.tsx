@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, ClipboardPaste, Eye, Plane, Sun } from "lucide-react";
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, ClipboardPaste, Eye } from "lucide-react";
 import Link from "next/link";
 import { format } from "date-fns";
 import { useRouter } from "next/navigation";
@@ -9,8 +9,6 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { detachTicketFromWorkLog, saveTicketWorkUpdate, updateTicket, upsertTicketForWorkLog } from "@/actions/tickets";
 import { updateWorkLog } from "@/actions/worklog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/components/cn";
 import { DAY_LABEL, DEFAULT_TITLE, type DayType } from "@/components/work-log/day-type";
 import { DayTypeToggle } from "@/components/work-log/day-type-toggle";
 import { useQuickLog } from "@/components/quick-log/quick-log";
@@ -50,13 +48,10 @@ type AdjacentLog = { id: string; label: string } | null;
 /** ‹ / › to the neighbouring work log; a dimmed square when there is none. */
 function AdjacentLink({ log, direction }: { log: AdjacentLog; direction: "previous" | "next" }) {
   const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
-  const box = "grid size-10 shrink-0 place-items-center rounded-xl border bg-surface transition-[border-color,background-color,box-shadow] duration-150";
-  if (!log) {
-    return <span className={cn(box, "border-border text-text-subtle opacity-50")} aria-hidden="true"><Icon className="size-4" /></span>;
-  }
+  if (!log) return <span className="lg-step" aria-hidden="true"><Icon /></span>;
   return (
-    <Link href={`/work-logs/${log.id}/edit`} aria-label={`${direction === "previous" ? "Previous" : "Next"} work log: ${log.label}`} title={log.label} className={cn(box, "border-border-strong text-text shadow-xs hover:border-primary hover:bg-surface-2")}>
-      <Icon className="size-4" aria-hidden="true" />
+    <Link href={`/work-logs/${log.id}/edit`} aria-label={`${direction === "previous" ? "Previous" : "Next"} work log: ${log.label}`} title={log.label} className="lg-step">
+      <Icon aria-hidden="true" />
     </Link>
   );
 }
@@ -199,84 +194,70 @@ export function WorkLogEditor({ workLog, relative, adjacent, ticketsEnabled, day
 
   // The numbered steps (Tickets drops out when tickets are off in Profile).
   const ticketsWritten = tickets.some((ticket) => ticket.draft.description.trim());
-  const steps = [meetingsDone, ...(ticketsEnabled ? [ticketsWritten] : []), learningWritten];
-  const stepsDone = steps.filter(Boolean).length;
+  const steps = [
+    { id: "meetings-heading", label: "Meetings", done: meetingsDone },
+    ...(ticketsEnabled ? [{ id: "tickets-heading", label: "Tickets", done: ticketsWritten }] : []),
+    { id: "learning-heading", label: "Anything else", done: learningWritten },
+  ];
   const anything = meetingsWritten > 0 || ticketsWritten || learningWritten || attachmentCount > 0;
+  const day = <time dateTime={format(workLog.date, "yyyy-MM-dd")}>{format(workLog.date, "EEEE d MMMM")}</time>;
+  const work = dayType === "Work";
 
   return (
     <SaveStatusProvider>
-      <div className="work-logs-page work-log-edit-page wl-day flex w-full min-w-0 flex-col gap-4">
-        {/* Top bar (2026-11-18): back to the sprint, neighbouring days, day type, save state. */}
-        <div role="group" aria-label="Log status" className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
-          <Link href="/work-logs" className="inline-flex h-11 items-center gap-1.5 rounded-full border border-border-strong bg-surface px-4 text-sm font-semibold text-text transition-colors duration-150 hover:bg-surface-2 md:h-10">
-            <ArrowLeft className="size-4" aria-hidden="true" />Back to sprint
-          </Link>
-          <nav aria-label="Other work logs" className="flex shrink-0 items-center gap-1.5">
+      {/* Graphite and ice (2026-12-11): the numbered steps on one white sheet, beside a
+          dark "Your day" panel (what's done, Finish day), files and to-dos. */}
+      <div className="lg lg-edit">
+        <nav aria-label="Other work logs" className="lg-nav">
+          <Link href={`/work-logs?day=${dayTodos.date}`} className="lg-link"><ArrowLeft className="size-4" aria-hidden="true" />Work Logs</Link>
+          <span>
             <AdjacentLink log={adjacent.previous} direction="previous" />
             <AdjacentLink log={adjacent.next} direction="next" />
-          </nav>
-          <span className="flex flex-wrap items-center gap-3 md:ml-auto">
-            <span id="work-log-day-type-label" className="sr-only">Day type</span>
-            <DayTypeToggle name="work-log-day-type" labelledBy="work-log-day-type-label" value={dayType} onChange={changeDayType} disabled={renaming} short />
-            {dayType === "Work" ? <PasteNotesButton date={workLog.date.toISOString().slice(0, 10)} /> : null}
-            <Link href={`/work-logs/${workLog.id}`} className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-border-strong bg-surface px-4 text-sm font-semibold text-text transition-colors duration-150 hover:bg-surface-2 md:h-10">
-              <Eye className="size-4" aria-hidden="true" />View log
-            </Link>
           </span>
-        </div>
+        </nav>
 
-        <article className="wl-steps motion-page-enter min-w-0">
-          <header className="wl-steps-head">
-            <div className="wl-steps-title min-w-0 flex-1">
-              <h1 className="text-2xl font-semibold tracking-[-0.03em] text-text md:text-3xl">
-                {relative === "Today" ? "Today" : <time dateTime={format(workLog.date, "yyyy-MM-dd")}>{format(workLog.date, "EEEE d MMMM")}</time>}
-              </h1>
-              <p className="mt-0.5 text-sm text-text-muted">
-                {relative === "Today" ? <time dateTime={format(workLog.date, "yyyy-MM-dd")}>{format(workLog.date, "EEEE d MMMM")}</time> : relative}
-              </p>
-              <label htmlFor="work-log-title" className="sr-only">Log title (optional)</label>
-              <Input
-                bare
-                id="work-log-title"
-                ref={titleRef}
-                value={title}
-                placeholder={dayType === "Work" ? "Title (optional, written for you if empty)" : "Add a note (optional)"}
-                disabled={renaming}
-                onChange={(event) => setTitle(event.target.value)}
-                onBlur={saveTitle}
-                onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); titleRef.current?.blur(); } }}
-                className="mt-2 h-9 w-full rounded-none border-0 border-b border-transparent bg-transparent px-0 py-0 text-sm font-medium text-text shadow-none transition-colors duration-150 placeholder:font-normal placeholder:text-text-subtle hover:border-border focus:border-primary focus:ring-0"
-              />
-            </div>
-            <div className="wl-steps-meta flex shrink-0 flex-col items-end gap-1.5 text-sm">
-              {dayType === "Work" ? (
-                <span className="wl-progress" aria-label={`${stepsDone} of ${steps.length} steps done`}>
-                  <span className="wl-progress-bars" aria-hidden="true">{steps.map((done, index) => <i key={index} className={cn(done && "is-on")} />)}</span>
-                  {stepsDone} of {steps.length}
-                </span>
-              ) : null}
-              <SaveStatusIndicator />
-            </div>
-          </header>
+        <header className="lg-top">
+          <div className="min-w-0 flex-1">
+            <p>{relative}</p>
+            <h1>{day}</h1>
+            <label htmlFor="work-log-title" className="sr-only">Log title (optional)</label>
+            <input
+              id="work-log-title"
+              ref={titleRef}
+              value={title}
+              placeholder={work ? "Title (optional, written for you if empty)" : "Add a note (optional)"}
+              disabled={renaming}
+              onChange={(event) => setTitle(event.target.value)}
+              onBlur={saveTitle}
+              onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); titleRef.current?.blur(); } }}
+              className="lg-title"
+            />
+          </div>
+          <div className="lg-actions">
+            <span id="work-log-day-type-label" className="sr-only">Day type</span>
+            <DayTypeToggle name="work-log-day-type" labelledBy="work-log-day-type-label" value={dayType} onChange={changeDayType} disabled={renaming} />
+            {work ? <PasteNotesButton date={dayTodos.date} /> : null}
+            <Link href={`/work-logs/${workLog.id}`} className="lg-btn"><Eye aria-hidden="true" />View log</Link>
+          </div>
+        </header>
 
-          {dayType !== "Work" ? (
-            <section aria-label="Day off" className="wl-off flex flex-col items-start gap-3 p-6 md:p-8">
-              <span className="grid size-11 place-items-center rounded-xl bg-sidebar text-sidebar-fg" aria-hidden="true">
-                {dayType === "Holiday" ? <Sun className="size-5" /> : <Plane className="size-5" />}
-              </span>
-              <h2 className="text-xl font-semibold text-text">This day is marked as {DAY_LABEL[dayType].toLowerCase()}.</h2>
-              <p className="max-w-[60ch] text-sm text-text-muted">Nothing to log on a day off. If you did work, switch back. Anything already written is kept.</p>
-              <Button variant="secondary" onClick={() => changeDayType("Work")} loading={renaming}>I worked that day</Button>
-            </section>
-          ) : null}
+        {!work ? (
+          <section aria-label="Day off" className="lg-panel lg-off">
+            <h2>This day is marked as {DAY_LABEL[dayType].toLowerCase()}.</h2>
+            <p>Nothing to log on a day off. If you did work, switch back. Anything already written is kept.</p>
+            <Button onClick={() => changeDayType("Work")} loading={renaming}>I worked that day</Button>
+          </section>
+        ) : null}
 
-          <div className={dayType !== "Work" ? "hidden" : "flex min-w-0 flex-col"}>
-            <MeetingSection workLogId={workLog.id} dateKey={workLog.date.toISOString().slice(0, 10)} meetings={workLog.meetings} step={1} onProgressChange={onMeetingsProgress} />
+        {/* Hidden, not removed, on a day off: what's typed stays. */}
+        <div className="lg-cols" hidden={!work}>
+          <article className="lg-panel lg-steps">
+            <MeetingSection workLogId={workLog.id} dateKey={dayTodos.date} meetings={workLog.meetings} step={1} onProgressChange={onMeetingsProgress} />
 
             {ticketsEnabled ? (
-              <section aria-labelledby="tickets-heading" className="wl-card">
-                <StepHeading id="tickets-heading" step={2} done={ticketsWritten} title="Tickets you worked on" hint="Add only the tickets you touched today, then write a line for each." />
-                <div className="wl-step-body flex flex-col gap-2.5">
+              <section aria-labelledby="tickets-heading">
+                <StepHeading id="tickets-heading" step={2} done={ticketsWritten} title="Tickets you worked on" hint="Add the tickets you touched, then write a line for each." />
+                <div className="flex flex-col gap-3">
                   {tickets.map((ticket) => <TicketWorkCard key={ticket.id} workLogId={workLog.id} ticket={ticket} onSaveWork={saveWork} onDetach={detach} onHistoryLoaded={updateHistory} onSaveProject={saveProject} />)}
                   <TicketSearch attachedKeys={tickets.map((ticket) => ticket.ticketKey)} onAttach={attach} onFocusAttached={(ticketKey) => focusTicket(ticketKey)} />
                 </div>
@@ -284,23 +265,26 @@ export function WorkLogEditor({ workLog, relative, adjacent, ticketsEnabled, day
             ) : null}
 
             <LearningSection workLogId={workLog.id} initialNotes={workLog.learningNotes} step={ticketsEnabled ? 3 : 2} onFilledChange={setLearningWritten} />
-            <AttachmentsSection workLogId={workLog.id} initial={workLog.attachments} onCountChange={setAttachmentCount} />
-            <FinishBar workLogId={workLog.id} canFinish={anything} skipBeaconRef={skipBeaconRef} />
-          </div>
-        </article>
+          </article>
 
-        <DayTodos date={dayTodos.date} todos={dayTodos.todos} compact />
+          <div className="lg-side">
+            <AttachmentsSection workLogId={workLog.id} initial={workLog.attachments} onCountChange={setAttachmentCount} />
+            <YourDay workLogId={workLog.id} steps={steps} canFinish={anything} skipBeaconRef={skipBeaconRef} />
+            <DayTodos date={dayTodos.date} todos={dayTodos.todos} />
+          </div>
+        </div>
       </div>
     </SaveStatusProvider>
   );
 }
 
 /**
- * Finish day: wait for every autosave to land, then open the view page, which
- * refreshes the AI summary and offers Copy. Nothing is stored as "finished" —
- * a log with content already counts as logged on the sprint strip.
+ * What's written so far, the save state and Finish day. Finishing waits for every
+ * autosave to land, then opens the view page, which refreshes the AI summary and
+ * offers Copy. Nothing is stored as "finished": a log with content already counts
+ * as logged on the sprint strip.
  */
-function FinishBar({ workLogId, canFinish, skipBeaconRef }: { workLogId: string; canFinish: boolean; skipBeaconRef: React.RefObject<boolean> }) {
+function YourDay({ workLogId, steps, canFinish, skipBeaconRef }: { workLogId: string; steps: Array<{ id: string; label: string; done: boolean }>; canFinish: boolean; skipBeaconRef: React.RefObject<boolean> }) {
   const router = useRouter();
   const { pendingCount, savingCount, error } = useSaveState();
   const [finishing, setFinishing] = useState(false);
@@ -315,13 +299,27 @@ function FinishBar({ workLogId, canFinish, skipBeaconRef }: { workLogId: string;
     router.push(`/work-logs/${workLogId}?finished=1`);
   }, [finishing, pendingCount, savingCount, error, router, workLogId, skipBeaconRef]);
 
-  const shown = finishing && error ? `Couldn't save: ${error}` : message;
+  const shown = finishing && error ? `Couldn't save: ${error}` : canFinish ? "" : message;
 
   return (
-    <div className="wl-finish">
-      <p className={cn("min-w-0 flex-1 text-sm", shown ? "font-semibold text-danger" : "text-text-muted")} role={shown ? "alert" : undefined}>
-        {shown || "Saved as you type. Finish when you're done to get your standup summary."}
-      </p>
+    <section aria-labelledby="your-day-heading" className="lg-panel lg-ai lg-finish">
+      <div className="lg-head">
+        <h2 id="your-day-heading">Your day</h2>
+        <p>{steps.filter((step) => step.done).length} of {steps.length} written</p>
+      </div>
+      <ol>
+        {steps.map((step) => (
+          <li key={step.id}>
+            <a href={`#${step.id}`} data-done={step.done || undefined}>
+              <span aria-hidden="true">{step.done ? <Check strokeWidth={3} /> : null}</span>
+              {step.label}
+              {step.done ? <span className="sr-only">, written</span> : null}
+            </a>
+          </li>
+        ))}
+      </ol>
+      <SaveStatusIndicator />
+      {shown ? <p role="alert" className="lg-alert">{shown}</p> : null}
       <Button
         size="lg"
         loading={finishing && !error}
@@ -335,7 +333,7 @@ function FinishBar({ workLogId, canFinish, skipBeaconRef }: { workLogId: string;
         Finish day
         <Check aria-hidden="true" />
       </Button>
-    </div>
+    </section>
   );
 }
 
@@ -343,8 +341,8 @@ function FinishBar({ workLogId, canFinish, skipBeaconRef }: { workLogId: string;
 function PasteNotesButton({ date }: { date: string }) {
   const { open } = useQuickLog();
   return (
-    <button type="button" onClick={() => open({ kind: "worklog", date })} className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border-strong bg-surface px-4 text-sm font-semibold text-text transition-colors duration-150 hover:bg-surface-2 md:h-10">
-      <ClipboardPaste className="size-4" aria-hidden="true" />Paste notes instead
+    <button type="button" onClick={() => open({ kind: "worklog", date })} className="lg-btn">
+      <ClipboardPaste aria-hidden="true" />Paste notes
     </button>
   );
 }

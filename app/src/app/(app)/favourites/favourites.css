@@ -1,0 +1,54 @@
+/* Favourites in Graphite and ice (2026-12-11): the Tracker's calm white panels.
+   Scoped to `.fv`; colour comes only from a notebook's own cover, orange from late. */
+.fv { min-width: 0; color: var(--c-text); font-size: var(--text-base); }
+.fv p { color: var(--c-text-muted); }
+.app-shell main .fv h1 { font-size: clamp(2rem, 1.6rem + 1.1vw, 2.375rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; }
+.fv-tabs { display: flex; gap: 1.5rem; overflow-x: auto; margin: 0.75rem 0 1.5rem; border-bottom: 1px solid #d5dde6; scrollbar-width: none; }
+.fv-tabs a { display: flex; min-height: 3rem; flex: none; align-items: center; gap: 0.5rem; padding: 0 0.125rem; color: var(--c-text-muted); font-size: 0.9375rem; font-weight: 600; transition: color 150ms; }
+.fv-tabs a:hover { color: var(--c-text); }
+.fv-tabs a:focus-visible { outline-offset: -2px; }
+.fv-tabs [aria-current] { box-shadow: inset 0 -3px var(--c-text); color: var(--c-text); }
+.fv-tabs span { display: grid; min-width: 1.5rem; height: 1.5rem; padding: 0 0.375rem; place-items: center; border-radius: 0.5rem; background: var(--c-surface-2); color: var(--c-text); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.fv-tabs [aria-current] span { background: var(--c-primary); color: var(--c-primary-fg); }
+
+.fv-cols, .fv-cols > div { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+.fv-panel { min-width: 0; padding: 0.875rem 1rem; border: 1px solid #dce4ec; border-radius: 1.5rem; background: var(--c-surface); }
+.fv-head { display: flex; min-height: 2.75rem; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.app-shell main .fv h2 { font-family: var(--font-heading); font-size: 1.25rem; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; }
+.fv-link { display: inline-flex; min-height: 2.75rem; flex: none; align-items: center; margin: 0 -0.625rem; padding: 0 0.625rem; border-radius: 0.75rem; color: var(--c-accent-text); font-size: 0.9375rem; font-weight: 600; transition: background-color 150ms; }
+.fv-link:hover { background: #eef2f6; }
+.fv-empty { padding: 0.5rem 0 1rem; }
+
+.fv-item { position: relative; display: flex; min-width: 0; min-height: 4.5rem; align-items: center; gap: 0.875rem; padding: 0.75rem 0; border-top: 1px solid #e7edf3; }
+.fv-cols .fv-item:first-child { border-top: 0; }
+.app-shell main .fv-item h3 { font-family: var(--font-heading); font-size: 1.1875rem; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; overflow-wrap: anywhere; }
+.fv-item h3 a::after { position: absolute; inset: 0; content: ""; }
+.fv-item h3 a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.25rem; }
+.fv-item p { font-size: 0.9375rem; overflow-wrap: anywhere; }
+.fv-item [data-late] { color: #a8431a; font-weight: 600; }
+.fv-code { margin-top: 0.375rem; padding: 0.5rem 0.75rem; border-radius: 0.75rem; background: #eef2f6; font-family: var(--font-mono); font-size: 0.875rem; overflow-wrap: anywhere; }
+.fv-cover, .fv-tile { display: grid; width: 2.875rem; height: 3.5rem; place-items: center; border-radius: 0.375rem 0.75rem 0.75rem 0.375rem; }
+.fv-cover { background: var(--cover); color: var(--cover-ink); }
+.fv .fv-cover svg { color: inherit; }
+.fv-tile { height: 2.875rem; border-radius: 0.75rem; background: var(--c-surface-2); font-family: var(--font-heading); font-weight: 600; }
+.fv-tile[data-code] { background: var(--c-text); color: #ffffff; font-family: var(--font-mono); font-size: 0.875rem; }
+.fv-star { position: relative; z-index: 1; display: grid; width: 2.75rem; height: 2.75rem; flex: none; cursor: pointer; place-items: center; margin-right: -0.625rem; border-radius: 999px; color: var(--c-text); transition: background-color 150ms; }
+.fv-star:hover { background: #eef2f6; }
+.fv-star:disabled { cursor: wait; opacity: 0.6; }
+.fv-star svg { width: 1.25rem; height: 1.25rem; fill: currentColor; }
+
+.fv-none { padding: 1.5rem 1rem 1rem; }
+.app-shell main .fv-none h2 { margin-bottom: 0.375rem; font-size: 1.625rem; }
+.fv-none ul { display: grid; gap: 0 2.5rem; margin-top: 1.25rem; }
+.fv-none li { padding: 1rem 0 0.375rem; border-top: 1px solid #e7edf3; }
+.app-shell main .fv-none h3 { font-family: var(--font-heading); font-size: 1.1875rem; font-weight: 600; }
+
+@media (min-width: 48rem) {
+  .fv-panel { padding: 1rem 1.375rem; }
+  .fv-none { padding: 2rem 1.75rem 1.25rem; }
+  .fv-none ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 64rem) {
+  .fv-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fv-one ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; }
+}

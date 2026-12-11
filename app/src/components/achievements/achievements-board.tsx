@@ -1,13 +1,12 @@
 "use client";
 
-import { differenceInCalendarDays, format, parseISO } from "date-fns";
-import { Award, CheckCircle2, CircleDashed, ExternalLink, FileText, Loader2, Paperclip, Pencil, Plus, Trash2, UploadCloud, X } from "lucide-react";
+import { differenceInCalendarDays, format, getDaysInYear, parseISO } from "date-fns";
+import { Award, FileText, Loader2, Paperclip, Plus, UploadCloud, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 
 import { createAchievement, deleteAchievement, deleteAchievementFile, updateAchievement } from "@/actions/achievements";
 import { cn } from "@/components/cn";
-import { PageHead, primaryPill } from "@/components/shell/page-head";
 import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -50,28 +49,72 @@ function durationDays(start: string, end: string) {
   return days > 0 ? days : null;
 }
 
-/** Timeline buckets: in progress first, then by the year it finished (or started). */
-function groupByYear(items: AchievementItem[]) {
-  const groups = new Map<string, AchievementItem[]>();
-  for (const item of items) {
-    const key = item.status === "InProgress" ? "In progress" : (item.endDate || item.startDate).slice(0, 4) || "Undated";
-    groups.set(key, [...(groups.get(key) ?? []), item]);
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** Colours follow the order things happened, so neighbours differ (globals.css, data-tone). */
+const TONES = [0, 2, 3, 5, 4, 1, 6];
+const IMAGE = /\.(png|jpe?g|webp|gif|avif)$/i;
+
+/** One achievement placed on its year: where its bar starts and how wide it is, in % of the year. */
+type Placed = { item: AchievementItem; year: number | null; left: number; width: number; days: number | null; month: string; tone: number; sortKey: string };
+
+/**
+ * Where an achievement sits. With both dates (or a start and still going) the bar is as
+ * long as it took; with one date it fills that month; with none, a month and year in
+ * the title ("Heroes of the month October 2026") place it. Otherwise it has no year.
+ */
+function place(item: AchievementItem, todayKey: string): Omit<Placed, "tone"> {
+  const going = item.status === "InProgress";
+  const end = item.startDate && going ? (todayKey > item.startDate ? todayKey : item.startDate) : item.endDate;
+  const days = durationDays(item.startDate, item.startDate && going ? end : item.endDate);
+  if (item.startDate && end && days) {
+    const year = Number(end.slice(0, 4));
+    const total = getDaysInYear(new Date(year, 0, 1));
+    const at = (key: string) => (differenceInCalendarDays(parseISO(key), new Date(year, 0, 1)) / total) * 100;
+    const right = Math.min(100, at(end) + 100 / total);
+    const left = Math.min(Math.max(0, at(item.startDate)), 94);
+    return { item, year, left, width: Math.max(6, right - left), days, month: MONTHS[Number(end.slice(5, 7)) - 1], sortKey: item.startDate };
   }
-  return [...groups.entries()];
+  let key = (item.endDate || item.startDate).slice(0, 7);
+  if (!key) {
+    const named = item.title.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(20\d\d)\b/i);
+    if (named) key = `${named[2]}-${String(MONTHS.findIndex((month) => month.toLowerCase() === named[1].toLowerCase()) + 1).padStart(2, "0")}`;
+  }
+  if (!key) return { item, year: null, left: 0, width: 0, days: null, month: "", sortKey: "9999" };
+  const month = Number(key.slice(5, 7)) - 1;
+  return { item, year: Number(key.slice(0, 4)), left: (month / 12) * 100, width: 100 / 12, days: null, month: MONTHS[month], sortKey: key };
 }
 
 /**
- * /achievements — certifications, courses and awards as a timeline, each with
- * its certificate. Details save through server actions; files upload to a
- * route handler afterwards (actions cap bodies at 1 MB).
+ * /achievements — each year laid out by month (2026-12-10): a bar per achievement, as
+ * long as it took, and the chosen one open underneath with its certificate. Details
+ * save through server actions; files upload to a route handler afterwards (actions
+ * cap bodies at 1 MB).
  */
 export function AchievementsBoard({ initial }: { initial: AchievementItem[] }) {
   const router = useRouter();
   const [editing, setEditing] = useState<AchievementItem | "new" | null>(null);
   const [deleting, setDeleting] = useState<AchievementItem | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+
+  const todayKey = format(new Date(), "yyyy-MM-dd");
+  const placed: Placed[] = initial
+    .map((item) => place(item, todayKey))
+    .sort((a, b) => a.sortKey.localeCompare(b.sortKey))
+    .map((entry, index) => ({ ...entry, tone: TONES[index % TONES.length] }));
+  // Newest year first; the ones without any date come last.
+  const years = [...new Set(placed.map((entry) => entry.year))].sort((a, b) => (b ?? 0) - (a ?? 0));
+  const newest = placed.filter((entry) => entry.year === years[0]).at(-1);
+  const open = placed.find((entry) => entry.item.id === chosen) ?? newest;
 
   const completed = initial.filter((item) => item.status === "Completed").length;
+  const going = initial.length - completed;
   const days = initial.reduce((total, item) => total + (durationDays(item.startDate, item.endDate) ?? 0), 0);
+
+  function choose(id: string) {
+    setChosen(id);
+    // On a phone the details open below the list, so bring them into view.
+    requestAnimationFrame(() => document.getElementById("achievement-open")?.scrollIntoView({ block: "nearest" }));
+  }
 
   async function confirmDelete() {
     if (!deleting) return;
@@ -83,17 +126,14 @@ export function AchievementsBoard({ initial }: { initial: AchievementItem[] }) {
   }
 
   return (
-    <div className="tk-focus flex w-full min-w-0 flex-col gap-10">
-      <PageHead
-        title="Achievements"
-        description="Certifications, courses and awards — with the certificate to prove it."
-        stats={initial.length ? [
-          { value: completed, label: "completed" },
-          { value: initial.length - completed, label: "in progress" },
-          { value: days, label: "days of effort" },
-        ] : undefined}
-        actions={initial.length > 0 ? <button type="button" className={primaryPill} onClick={() => setEditing("new")}><Plus strokeWidth={2} aria-hidden="true" />Add achievement</button> : null}
-      />
+    <div className="ay tk-focus">
+      <header className="ay-head">
+        <div>
+          <h1>Achievements</h1>
+          <p>{initial.length ? [`${completed} completed`, going ? `${going} in progress` : "", days ? `${plural(days, "day")} of effort` : ""].filter(Boolean).join(", ") : "Certifications, courses and awards, with the certificate to prove it."}</p>
+        </div>
+        {initial.length ? <Button size="lg" onClick={() => setEditing("new")}><Plus aria-hidden="true" />Add achievement</Button> : null}
+      </header>
 
       {initial.length === 0 ? (
         <EmptyState
@@ -103,26 +143,26 @@ export function AchievementsBoard({ initial }: { initial: AchievementItem[] }) {
           action={<Button onClick={() => setEditing("new")}><Plus aria-hidden="true" />Add achievement</Button>}
         />
       ) : (
-        <div className="flex flex-col gap-10">
-          {groupByYear(initial).map(([year, items], groupIndex, groups) => {
-            // Alternate sides across the whole page, not per year.
-            const offset = groups.slice(0, groupIndex).reduce((sum, [, list]) => sum + list.length, 0);
-            return (
-              <section key={year} aria-labelledby={`achievements-${year}`} className="flex flex-col gap-4">
-                <h2 id={`achievements-${year}`} className="flex items-baseline gap-3 lg:justify-center">
-                  <span className="rounded-full bg-sidebar px-4 py-1 text-base font-semibold text-sidebar-fg tabular-nums">{year}</span>
-                  <span className="text-sm font-medium text-text-muted">{plural(items.length, "achievement")}</span>
-                </h2>
-                {/* The rail: on the left from md, in the centre with cards alternating sides from lg. Phones get full-width cards. */}
-                <ol className="relative flex flex-col gap-4 md:gap-5 md:before:absolute md:before:top-2 md:before:bottom-2 md:before:left-6 md:before:w-0.5 md:before:bg-border lg:before:left-1/2 lg:before:-translate-x-1/2" data-reveal-stagger>
-                  {items.map((item, index) => (
-                    <AchievementEntry key={item.id} item={item} side={(offset + index) % 2 === 0 ? "left" : "right"} onEdit={() => setEditing(item)} onDelete={() => setDeleting(item)} />
-                  ))}
+        years.map((year) => (
+          <section key={year ?? "none"} aria-labelledby={`achievements-${year ?? "none"}`} className="ay-year" data-undated={year === null || undefined}>
+            <h2 id={`achievements-${year ?? "none"}`}>{year ?? "No date"}</h2>
+            <div className="ay-grid">
+              {year ? (
+                <ol className="ay-months" aria-hidden="true">
+                  {MONTHS.map((month, index) => <li key={month} data-now={todayKey.startsWith(`${year}-${String(index + 1).padStart(2, "0")}`) || undefined}>{month[0]}<span>{month.slice(1)}</span></li>)}
                 </ol>
-              </section>
-            );
-          })}
-        </div>
+              ) : null}
+              <ul className="ay-bars">
+                {placed.filter((entry) => entry.year === year).map((entry) => (
+                  <li key={entry.item.id}>
+                    <AchievementBar entry={entry} open={entry === open} onOpen={() => choose(entry.item.id)} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {open?.year === year ? <AchievementDetail entry={open} onEdit={() => setEditing(open.item)} onDelete={() => setDeleting(open.item)} /> : null}
+          </section>
+        ))
       )}
 
       {editing ? <AchievementDialog item={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
@@ -140,82 +180,66 @@ export function AchievementsBoard({ initial }: { initial: AchievementItem[] }) {
   );
 }
 
-function AchievementEntry({ item, side, onEdit, onDelete }: { item: AchievementItem; side: "left" | "right"; onEdit: () => void; onDelete: () => void }) {
+function AchievementBar({ entry: { item, left, width, days, month, tone }, open, onOpen }: { entry: Placed; open: boolean; onOpen: () => void }) {
+  // Bars late in the year keep their title on the left, where there's room.
+  const flip = left > 50;
+  const short = (key: string) => format(parseISO(key), "d MMM");
+  const when = item.status === "InProgress" ? "In progress"
+    : item.startDate && item.endDate ? `${short(item.startDate)} – ${short(item.endDate)}`
+    : item.assignedBy ? `From ${item.assignedBy}` : item.type;
+  const style = {
+    "--ay-left": `${left}%`,
+    "--ay-span": `${width}%`,
+    "--ay-before": `${flip ? 100 - left - width : left}%`,
+    "--ay-width": `${(width / (flip ? left + width : 100 - left)) * 100}%`,
+  } as React.CSSProperties;
+  return (
+    <button type="button" aria-pressed={open} onClick={onOpen} data-tone={tone} data-flip={flip || undefined} data-undated={!width || undefined} style={style} className="ay-bar">
+      {width ? <span className="ay-length">{days ? <><b>{days}</b> {days === 1 ? "day" : "days"}</> : <b>{month}</b>}</span> : null}
+      <span className="ay-name"><b>{item.title}</b><span>{when}</span></span>
+    </button>
+  );
+}
+
+function AchievementDetail({ entry: { item, days, tone }, onEdit, onDelete }: { entry: Placed; onEdit: () => void; onDelete: () => void }) {
   const done = item.status === "Completed";
-  const days = durationDays(item.startDate, item.endDate);
   const facts = [
     item.startDate ? { label: "Started", value: fmtDay(item.startDate) } : null,
     item.endDate ? { label: done ? "Finished" : "Due", value: fmtDay(item.endDate) } : null,
-    days ? { label: "Duration", value: plural(days, "day") } : null,
+    days ? { label: done ? "Took" : "So far", value: plural(days, "day") } : null,
     item.assignedBy ? { label: "Assigned by", value: item.assignedBy } : null,
+    { label: "Type", value: item.type },
   ].filter((fact): fact is { label: string; value: string } => fact !== null);
+  const picture = item.files.find((file) => IMAGE.test(file.name));
 
   return (
-    <li className="relative grid md:grid-cols-[3rem_minmax(0,1fr)] md:gap-5 lg:grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)] lg:gap-6">
-      <span
-        aria-hidden="true"
-        className={cn(
-          "relative z-10 mt-4 hidden size-12 place-items-center rounded-full border-2 bg-surface md:grid lg:col-start-2 lg:row-start-1",
-          done ? "border-warning text-warning" : "border-dashed border-border-strong text-text-muted",
-        )}
-      >
-        <Award className="size-6" />
-      </span>
-
-      <article className={cn("group min-w-0 overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-[border-color,box-shadow] duration-150 hover:border-border-strong hover:shadow-sm lg:row-start-1", side === "left" ? "lg:col-start-1" : "lg:col-start-3")}>
-        <div className="flex items-start gap-3 px-5 pt-4 pb-3 md:px-6">
-          <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs font-bold tracking-[0.08em] uppercase">
-              <span className="text-accent-text">{item.type}</span>
-              <span className="text-border-strong" aria-hidden="true">/</span>
-              <span className={cn("inline-flex items-center gap-1", done ? "text-success" : "text-warning")}>
-                {done ? <CheckCircle2 className="size-3.5" aria-hidden="true" /> : <CircleDashed className="size-3.5" aria-hidden="true" />}
-                {done ? "Completed" : "In progress"}
-              </span>
-            </p>
-            <h3 className="mt-1.5 text-lg font-semibold tracking-[-0.01em] text-balance text-text md:text-xl">{item.title}</h3>
-            {item.description ? <MarkdownContent value={item.description} className="mt-1.5 max-w-[65ch] text-md text-text-muted" /> : null}
-          </div>
-          {/* Always visible on touch; on desktop they surface with hover/focus. */}
-          <div className="-mr-2 flex shrink-0 items-center gap-0.5 lg:opacity-0 lg:transition-opacity lg:duration-150 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
-            <Button variant="ghost" size="sm" iconOnly className="text-text" aria-label={`Edit ${item.title}`} title="Edit" onClick={onEdit}><Pencil aria-hidden="true" /></Button>
-            <Button variant="ghost" size="sm" iconOnly className="text-text" aria-label={`Delete ${item.title}`} title="Delete" onClick={onDelete}><Trash2 aria-hidden="true" /></Button>
-          </div>
+    <article id="achievement-open" className="ay-open" data-tone={tone} aria-label={item.title}>
+      {picture ? (
+        <a href={fileHref(picture.id)} target="_blank" rel="noopener noreferrer" className="ay-photo" aria-label={`Open ${picture.name}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a private file served by our own route */}
+          <img src={fileHref(picture.id)} alt="" />
+        </a>
+      ) : (
+        <div className="ay-doc" aria-hidden="true"><span>{item.type}</span><b>{item.title}</b><Award strokeWidth={1.5} /></div>
+      )}
+      <div className="ay-info">
+        <h3>{item.title}</h3>
+        {item.description ? <MarkdownContent value={item.description} className="mt-2 max-w-[65ch] text-md" /> : null}
+        <dl>
+          {facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
+        </dl>
+        <div className="ay-actions">
+          {item.files.map((file) => (
+            <a key={file.id} href={fileHref(file.id)} target="_blank" rel="noopener noreferrer" data-main title={`${file.name}, ${formatBytes(file.size)}`}>
+              <FileText aria-hidden="true" />
+              <span>{item.files.length === 1 ? "View certificate" : file.name}</span>
+            </a>
+          ))}
+          <button type="button" onClick={onEdit} aria-label={`Edit ${item.title}`}>Edit</button>
+          <button type="button" onClick={onDelete} aria-label={`Delete ${item.title}`} data-quiet>Delete</button>
         </div>
-
-        {facts.length > 0 ? (
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border px-5 py-3 md:flex md:flex-wrap md:gap-x-10 md:px-6">
-            {facts.map((fact) => (
-              <div key={fact.label} className="min-w-0">
-                <dt className="text-2xs font-bold tracking-[0.08em] text-text-muted uppercase">{fact.label}</dt>
-                <dd className="mt-0.5 truncate text-sm font-semibold text-text tabular-nums">{fact.value}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : null}
-
-        {item.files.length > 0 ? (
-          <ul className="flex flex-col divide-y divide-border border-t border-border bg-surface">
-            {item.files.map((file) => (
-              <li key={file.id}>
-                <a href={fileHref(file.id)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 px-5 py-2.5 hover:bg-surface-2 md:px-6">
-                  <FileText className="size-4 shrink-0 text-danger" aria-hidden="true" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-text">{file.name}</span>
-                    <span className="block text-xs text-text-muted">{formatBytes(file.size)}</span>
-                  </span>
-                  <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-accent-text">
-                    <span className="hidden md:inline">View certificate</span>
-                    <span className="md:hidden">View</span>
-                    <ExternalLink className="size-3.5" aria-hidden="true" />
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </article>
-    </li>
+      </div>
+    </article>
   );
 }
 

@@ -1,0 +1,119 @@
+/*
+ * The homepage's first screen (2026-12-11): "Keep it all in one place.", and the motion
+ * that shows it. Icons appear all over the screen (kp-fly), gather at four spots and
+ * become four cards (kp-form); the characters rise (kp-up). After that single icons keep
+ * dropping into the cards (kp-drop) and the doodles drift. `--tx`/`--ty` is where an icon
+ * starts (% of the screen), `--cx`/`--cy` is its card's middle. Without motion the cards
+ * are simply there.
+ */
+.kp-main { display: flex; flex: 1; flex-direction: column; gap: min(2rem, 2vh); padding: 0 clamp(1rem, 3vw, 2.5rem) clamp(1rem, 3vw, 2.5rem); }
+.kp-say { position: relative; z-index: 2; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: clamp(1.25rem, 3.5vh, 2.25rem); padding-block: 1rem; text-align: center; }
+.kp-say h1 { margin: 0; font-family: var(--h-serif); font-size: clamp(3.125rem, min(9.2vw, 16vh), 9rem); font-weight: 400; letter-spacing: -0.015em; line-height: 1.08; }
+.kp-line { display: block; white-space: nowrap; }
+.kp-line > span { position: relative; display: inline-block; }
+.kp-all { padding: 0 0.2em 0.06em; border-radius: 0.2em; background: var(--h-dark); color: #ffffff; line-height: 0.98; box-shadow: 0 0 0 0.03em var(--h-bg), 0 0 0 0.045em var(--h-dark); }
+.kp-ring { position: absolute; right: -0.42em; top: 0.02em; width: 1.2em; height: 1.2em; overflow: visible; fill: none; stroke: var(--h-orange); stroke-width: 4; pointer-events: none; }
+.kp-ring-dot { fill: var(--h-orange); stroke: none; }
+
+/* ---------------------------------------------------------------- doodles */
+.kp-doodles { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.kp-doodles .dd-plus { left: 13%; top: 12%; width: 3.4%; color: #ff9f6b; --dd: .25s; }
+.kp-doodles .dd-ring { left: 21%; top: 5%; width: 2.4%; color: #5b92ee; --dd: .7s; --drift: -3s; }
+.kp-doodles .dd-book { left: 88%; top: 8%; width: 5%; color: #39424d; --dd: .45s; --drift: -1s; }
+.kp-doodles .dd-plane { left: 77%; top: 24%; width: 11%; color: #39424d; --dd: .95s; }
+.kp-doodles .dd-bulb { left: 4%; top: 26%; width: 2.8%; color: #39424d; --dd: .15s; --drift: -5s; }
+.kp-doodles .dd-globe { left: 6%; top: 70%; width: 4.4%; color: #39424d; --dd: .85s; --drift: -2s; }
+.kp-doodles .dd-pencil { left: 93%; top: 54%; width: 3.2%; color: #39424d; --dd: .35s; --drift: -6s; }
+.kp-doodles .dd-cross { left: 80%; top: 60%; width: 2.3%; color: #f27aa3; --dd: .6s; --drift: -4s; }
+.kp-doodles .dd-clip { left: 14%; top: 46%; width: 2.1%; color: #174fa8; --dd: .65s; --drift: -3s; }
+.kp-doodles .dd-calendar { left: 86%; top: 76%; width: 3.2%; color: #6d4fd0; --dd: .75s; --drift: -5s; }
+.kp-doodles .dd-star { left: 20%; top: 76%; width: 2.8%; color: #c8551d; --dd: .4s; --drift: -2s; }
+.kp-doodles .dd-check { left: 73%; top: 84%; width: 2.6%; color: #1f8a5b; --dd: .95s; --drift: -6s; }
+.kp-doodles .dd-sparkle { left: 76%; top: 4%; width: 2.4%; color: #bf3a73; --dd: .5s; --drift: -4s; }
+.kp-doodles .dd-dot { width: 0.7%; }
+.kp-doodles .dd-dot-1 { left: 49%; top: 1%; color: #5b92ee; --dd: .8s; }
+.kp-doodles .dd-dot-2 { left: 2%; top: 56%; color: #8f6ee8; --dd: .3s; }
+.kp-doodles .dd-dot-3 { left: 97%; top: 36%; color: #f27aa3; --dd: 1s; }
+
+/* ---------------------------------------------------------------- cards */
+.kp-cards { --lift: 2rem; --card-h: clamp(8.5rem, 22vh, 12rem); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem; margin: 0; padding: 0; list-style: none; }
+.kp-cards li { position: relative; height: var(--card-h); }
+.kp-cards li:nth-child(odd) { --cx: 26; }
+.kp-cards li:nth-child(even) { --cx: 74; }
+.kp-cards li:nth-child(-n + 2) { --cy: 64; }
+.kp-cards li:nth-child(n + 3) { --cy: 87; }
+.kp-cards [data-tone="pink"] { --tone: #f9bcd3; --tone-ink: #6b1a3d; }
+.kp-cards [data-tone="lilac"] { --tone: #d3c4f7; --tone-ink: #3d2785; }
+.kp-cards [data-tone="peach"] { --tone: #ffc2a1; --tone-ink: #5e2508; }
+.kp-cards [data-tone="blue"] { --tone: #b9d3fb; --tone-ink: #153a75; }
+.kp-card { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; border-radius: 1.5rem; background: var(--tone); color: var(--tone-ink); }
+.kp-name { position: absolute; z-index: 1; top: 0.75rem; left: 1rem; font-family: var(--h-serif); font-size: 1.375rem; }
+.kp-card img { width: auto; max-width: 92%; height: 74%; object-fit: contain; object-position: bottom; }
+.kp-bit { position: absolute; top: calc(50% - 1.625rem); left: calc(50% - 1.625rem); display: grid; width: 3.25rem; height: 3.25rem; place-items: center; border-radius: 1rem; background: var(--tone); color: var(--tone-ink); opacity: 0; }
+.kp-bit svg { width: 1.5rem; height: 1.5rem; }
+
+@media (min-width: 48rem) {
+  .kp-cards { --lift: 3.5rem; --card-h: clamp(10rem, min(31vh, 28vw), 20rem); grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+  .kp-cards li:nth-child(n) { --cy: 81; }
+  .kp-cards li:nth-child(1) { --cx: 14; }
+  .kp-cards li:nth-child(2) { --cx: 38; }
+  .kp-cards li:nth-child(3) { --cx: 62; }
+  .kp-cards li:nth-child(4) { --cx: 86; }
+  .kp-card { border-radius: 1.75rem; }
+  .kp-name { top: 1rem; left: 1.25rem; font-size: clamp(1.25rem, 2vw, 1.875rem); }
+  .kp-bit { top: calc(50% - 2rem); left: calc(50% - 2rem); width: 4rem; height: 4rem; border-radius: 1.25rem; }
+  .kp-bit svg { width: 1.75rem; height: 1.75rem; }
+}
+@media (min-width: 48rem) and (max-width: 63.99rem) { .kp-doodles .dd:not(.dd-plane) { scale: 1.5; } }
+/* Phones: few doodles, above and below the headline, never behind it */
+@media (max-width: 47.99rem) {
+  .kp-doodles :is(.dd-book, .dd-plane, .dd-globe, .dd-calendar, .dd-dot-2, .dd-dot-3) { display: none; }
+  .kp-doodles .dd-bulb { left: 4%; top: 2%; width: 6%; }
+  .kp-doodles .dd-plus { left: 24%; top: 6%; width: 7%; }
+  .kp-doodles .dd-ring { left: 44%; top: 2%; width: 5%; }
+  .kp-doodles .dd-sparkle { left: 66%; top: 5%; width: 7%; }
+  .kp-doodles .dd-pencil { left: 88%; top: 2%; width: 8%; }
+  .kp-doodles .dd-clip { left: 4%; top: 78%; width: 6%; }
+  .kp-doodles .dd-star { left: 42%; top: 92%; width: 7%; }
+  .kp-doodles .dd-cross { left: 80%; top: 90%; width: 5%; }
+  .kp-doodles .dd-check { left: 89%; top: 76%; width: 7%; }
+  .kp-doodles .dd-dot { width: 2%; }
+}
+
+/* ---------------------------------------------------------------- motion */
+@keyframes kp-rise { from { opacity: 0; transform: translateY(0.4em); } to { opacity: 1; transform: none; } }
+@keyframes kp-pop { from { opacity: 0; transform: scale(0.4) rotate(-14deg); } to { opacity: 1; transform: none; } }
+@keyframes kp-fly {
+  0% { opacity: 0; transform: translate(var(--fx), var(--fy)) scale(0.2) rotate(-40deg); animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1); }
+  26% { opacity: 1; transform: translate(var(--fx), var(--fy)) rotate(var(--turn)); }
+  46% { opacity: 1; transform: translate(var(--fx), calc(var(--fy) - 1.5vh)) rotate(var(--turn)); animation-timing-function: cubic-bezier(0.6, 0, 0.25, 1); }
+  92% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+@keyframes kp-form { 0% { opacity: 0; transform: scale(0.22) rotate(-8deg); } 25% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes kp-up { from { transform: translateY(102%); } to { transform: none; } }
+@keyframes kp-nod { 0%, 100% { rotate: 0deg; } 50% { rotate: -1.6deg; } }
+@keyframes kp-drop {
+  0% { opacity: 0; transform: translateY(calc(var(--card-h) * -0.5 - var(--lift))) scale(0.3); animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1); }
+  5% { opacity: 1; transform: translateY(calc(var(--card-h) * -0.5 - var(--lift))) rotate(var(--turn)); }
+  11% { opacity: 1; transform: translateY(calc(var(--card-h) * -0.5 - var(--lift) - 0.5rem)) rotate(0deg); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.5); }
+  16%, 100% { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kp-line > span { animation: kp-rise 900ms calc(var(--i) * 110ms + 100ms) var(--h-ease) both; }
+  .kp-line > .kp-all { animation: kp-pop 700ms 350ms var(--h-spring) both; }
+  .kp-ring circle:first-child { stroke-dasharray: 1; stroke-dashoffset: 1; animation: art-draw 1.2s 2.6s var(--h-ease) forwards; }
+  .kp-ring-dot { opacity: 0; animation: art-fade 400ms 3.5s forwards; }
+  .kp-start { animation: kp-rise 900ms 700ms var(--h-ease) backwards; }
+  .kp-doodles .dd { animation: art-pop 700ms var(--dd, 0.4s) var(--h-spring) both, art-drift 9s var(--drift, 0s) ease-in-out infinite alternate; }
+  .kp-doodles .dd-plane { animation: art-pop 700ms var(--dd) var(--h-spring) both; }
+  .kp-bit { --fx: calc((var(--tx) - var(--cx)) * 1vw); --fy: calc((var(--ty) - var(--cy)) * 1vh); --turn: calc((var(--b) - 1) * 12deg + 4deg); animation: kp-fly 2.1s calc(var(--n) * 45ms + 200ms) linear, kp-drop 18s calc(var(--n) * 1.5s + 5s) linear infinite; }
+  .kp-card { animation: kp-form 750ms calc(var(--i) * 90ms + 2.1s) var(--h-spring) both; }
+  .kp-card img { transform-origin: bottom; animation: kp-up 800ms calc(var(--i) * 90ms + 2.45s) var(--h-ease) both, kp-nod 5s calc(var(--i) * -1.3s) ease-in-out infinite; }
+  .kp-name { animation: kp-rise 600ms calc(var(--i) * 90ms + 2.6s) var(--h-ease) both; }
+}
+/* Phones: the lower two cards sit right under the upper ones, so nothing drops into them */
+@media (max-width: 47.99rem) and (prefers-reduced-motion: no-preference) {
+  .kp-cards li:nth-child(n + 3) .kp-bit { animation: kp-fly 2.1s calc(var(--n) * 45ms + 200ms) linear; }
+}

@@ -1,6 +1,9 @@
 import {
+  LayoutDashboard,
   LibraryBig,
   FileText,
+  FolderGit2,
+  GitPullRequest,
   ListChecks,
   NotebookPen,
   Star,
@@ -18,11 +21,14 @@ export type NavItem = {
 
 /** The focused build exposes only the active workspace tools. */
 export const PRIMARY_NAV: NavItem[] = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/work-logs", label: "Work Logs", icon: NotebookPen },
   { href: "/tickets", label: "Tickets", icon: Ticket },
   { href: "/tracker", label: "Tracker", icon: ListChecks },
   { href: "/notes", label: "Notes", icon: FileText },
   { href: "/resources", label: "Resources", icon: LibraryBig },
+  { href: "/contributions", label: "Contributions", icon: GitPullRequest },
+  { href: "/repositories", label: "Repositories", icon: FolderGit2 },
   { href: "/favourites", label: "Favourites", icon: Star },
 ];
 

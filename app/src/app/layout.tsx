@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import {
   DM_Serif_Display,
+  Gabarito,
+  Geist,
+  Geist_Mono,
   Inter,
   JetBrains_Mono,
   Plus_Jakarta_Sans,
@@ -61,6 +64,15 @@ const dmSerif = DM_Serif_Display({
   variable: "--font-dm-serif",
 });
 
+/**
+ * Graphite and ice pages (Work Logs, 2026-12-10): Gabarito for headings and big
+ * numbers, Geist for text, Geist Mono for ticket keys. Not preloaded: the browser
+ * fetches them only on a page that uses them.
+ */
+const gabarito = Gabarito({ subsets: ["latin"], display: "swap", variable: "--font-gabarito", preload: false });
+const geist = Geist({ subsets: ["latin"], display: "swap", variable: "--font-geist", preload: false });
+const geistMono = Geist_Mono({ subsets: ["latin"], display: "swap", variable: "--font-geist-mono", preload: false });
+
 export const metadata: Metadata = {
   title: {
     default: "WorkNest",
@@ -93,7 +105,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`h-full ${inter.variable} ${sora.variable} ${jetbrainsMono.variable} ${jakarta.variable} ${dmSerif.variable}`}
+      className={`h-full ${inter.variable} ${sora.variable} ${jetbrainsMono.variable} ${jakarta.variable} ${dmSerif.variable} ${gabarito.variable} ${geist.variable} ${geistMono.variable}`}
     >
       <body className="flex min-h-full flex-col bg-bg text-text">
         <Providers>{children}</Providers>

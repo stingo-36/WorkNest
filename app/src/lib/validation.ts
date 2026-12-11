@@ -2,9 +2,8 @@ import { z } from "zod";
 import {
   EntryKind,
   FollowUpStatus,
-  TaskPriority,
-  TaskStatus,
 } from "@/generated/prisma/enums";
+import { CONTRIBUTION_STEP_KEYS } from "@/lib/contribution-steps";
 import { looksLikeHtml } from "@/lib/note-artifacts";
 import { tiptapContent } from "@/lib/notes";
 import {
@@ -27,14 +26,6 @@ export const idSchema = z.string().trim().min(1, "Required").max(64);
 export const ticketStatusSchema = z.enum(
   WORKFLOW_STATUS_ORDER,
 ) as z.ZodType<WorkflowStatus>;
-
-export const taskPrioritySchema = z.enum(
-  Object.values(TaskPriority) as [string, ...string[]],
-) as z.ZodType<TaskPriority>;
-
-export const taskStatusSchema = z.enum(
-  Object.values(TaskStatus) as [string, ...string[]],
-) as z.ZodType<TaskStatus>;
 
 export const entryKindSchema = z.enum(
   Object.values(EntryKind) as [string, ...string[]],
@@ -195,6 +186,18 @@ export const workLogDateSchema = z.object({
   dayType: dayTypeSchema.optional(),
 });
 
+/**
+ * A day written as lines (`lib/day-lines.ts`). `base` is the text the page
+ * started from, so a day changed elsewhere isn't overwritten.
+ */
+export const saveDaySchema = z.object({
+  date: dateOnlySchema,
+  text: z.string().max(60_000, "That's too long for one day. Keep it under 60,000 characters"),
+  base: z.string().max(200_000),
+  /** Statuses picked by hand, by ticket key. */
+  statuses: z.record(z.string().max(64), ticketStatusSchema).default({}),
+});
+
 export const updateWorkLogSchema = z.object({
   workLogId: idSchema,
   title: cleanLine(160).optional(),
@@ -233,6 +236,9 @@ export const saveLearningNotesSchema = z.object({
 export const refreshWorkLogAiSchema = z.object({
   workLogId: idSchema,
   tzOffset: z.number().int().min(-840).max(840).optional(),
+  /** The Work Logs page waits for the answer; `force` rewrites even when nothing changed. */
+  wait: z.boolean().default(false),
+  force: z.boolean().default(false),
 });
 
 export const generateWorkLogSummarySchema = z.object({
@@ -318,8 +324,6 @@ export const updateTicketSchema = z.object({
   status: ticketStatusSchema.optional(),
 });
 
-export const deleteTicketSchema = z.object({ ticketId: idSchema });
-
 export const listTicketsSchema = z.object({
   search: z.string().trim().max(200).optional(),
   status: ticketStatusSchema.optional(),
@@ -327,43 +331,9 @@ export const listTicketsSchema = z.object({
   skip: z.coerce.number().int().min(0).optional(),
 });
 
-// --- tasks ------------------------------------------------------------------
-
-export const createTaskSchema = z.object({
-  title: cleanLine(300),
-  description: richText(10_000),
-  notes: richText(10_000),
-  dueDate: optionalDateSchema,
-  priority: taskPrioritySchema.optional(),
-  status: taskStatusSchema.optional(),
-  ticketId: idSchema.nullish(),
-});
-
-export const updateTaskSchema = createTaskSchema.partial().extend({
-  taskId: idSchema,
-});
-
-export const deleteTaskSchema = z.object({ taskId: idSchema });
-
 // --- notes -----------------------------------------------------------------
 // Notes are notebooks now (Note -> Section -> Page) and validate through
 // `lib/notes.ts`, which the editor imports too. Nothing lives here.
-
-// --- links ------------------------------------------------------------------
-
-export const createLinkSchema = z.object({
-  title: cleanLine(300),
-  url: z.string().trim().url("Enter a valid URL").max(2000),
-  description: richText(5_000),
-  category: cleanLine(80).optional(),
-  tags: tagsSchema,
-});
-
-export const updateLinkSchema = createLinkSchema.partial().extend({
-  linkId: idSchema,
-});
-
-export const deleteLinkSchema = z.object({ linkId: idSchema });
 
 // --- resources --------------------------------------------------------------
 
@@ -488,6 +458,9 @@ export const renameFollowUpSchema = z.object({ followUpId: idSchema, subject: cl
 
 /** Rewrite a personal to-do's text: title and details together, line breaks kept. */
 export const editPersonalTodoSchema = z.object({ followUpId: idSchema, subject: noteLines(1_000) });
+
+/** Tick one checklist item in a personal to-do; `line` is its first line as the user saw it. */
+export const tickPersonalTodoSchema = z.object({ followUpId: idSchema, index: z.number().int().min(0).max(1_000), line: z.string().max(1_000), done: z.boolean() });
 
 /**
  * A change from the phone (`PATCH /api/mobile/tracker/:id`), one at a time, the
@@ -734,6 +707,25 @@ export const saveGmailRuleSchema = z.object({
 
 export const undoGmailImportSchema = z.object({ messageId: idSchema });
 
+// --- github --------------------------------------------------------------------
+
+/** Profile → GitHub: a fine-grained token, and whose repositories it lists (empty = its maker's). */
+export const connectGithubSchema = z.object({
+  token: z
+    .string()
+    .trim()
+    .min(1, "Paste your GitHub token")
+    .refine((value) => !/^gh[a-z]_/.test(value), "This is another kind of GitHub token, which can also change things. Make a fine-grained one with the link above.")
+    .refine((value) => /^gh[a-z]_/.test(value) || /^github_pat_[A-Za-z0-9_]{20,255}$/.test(value), "A fine-grained token starts with github_pat_. Copy all of it."),
+  owner: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{0,64}$/, "Use the name from its GitHub address, like acme in github.com/acme")
+    .transform((value) => value || undefined),
+});
+
+export const disconnectGithubSchema = z.object({ id: idSchema });
+
 // --- achievements ------------------------------------------------------------
 
 const optionalDayKey = z
@@ -764,6 +756,96 @@ export const updateAchievementSchema = z.object({ achievementId: idSchema, data:
 export const achievementIdSchema = z.object({ achievementId: idSchema });
 
 export const achievementFileIdSchema = z.object({ fileId: idSchema });
+
+// --- contributions -----------------------------------------------------------
+
+/** A drupal.org issue as a link, or just its number ("#3575564"). Blank = none. */
+const issueRefSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .transform((value, ctx) => {
+    if (!value) return null;
+    const bare = /^#?(\d{4,9})$/.exec(value);
+    if (bare) return { number: Number(bare[1]), url: `https://www.drupal.org/node/${bare[1]}`, project: null };
+    let link: URL | null = null;
+    try { link = new URL(value); } catch { /* reported below */ }
+    const number = link && /^https?:$/.test(link.protocol) ? /\/(\d{4,9})(?:\/|$)/.exec(link.pathname)?.[1] : undefined;
+    if (!link || !number) {
+      ctx.addIssue({ code: "custom", message: "Paste the issue link, or its number" });
+      return z.NEVER;
+    }
+    return { number: Number(number), url: link.href, project: /\/project\/([a-z0-9_]+)\//.exec(link.pathname)?.[1] ?? null };
+  });
+
+/** "310", "!310" or the merge request's link. Blank = none. */
+const mergeRequestSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .transform((value, ctx) => {
+    if (!value) return null;
+    const number = /^!?(\d{1,7})$/.exec(value)?.[1] ?? /\/merge_requests\/(\d{1,7})(?:\D|$)/.exec(value)?.[1];
+    if (!number) {
+      ctx.addIssue({ code: "custom", message: "Enter its number, e.g. 310" });
+      return z.NEVER;
+    }
+    return Number(number);
+  });
+
+export const contributionStepSchema = z.enum(CONTRIBUTION_STEP_KEYS);
+
+export const createContributionSchema = z.object({
+  module: cleanLine(80),
+  title: cleanLine(300),
+  issue: issueRefSchema,
+  mergeRequest: mergeRequestSchema,
+  steps: z.array(contributionStepSchema).max(CONTRIBUTION_STEP_KEYS.length),
+});
+
+/** Everything the Edit popup can change. `steps` holds only the ones the user changed. */
+export const updateContributionSchema = z.object({
+  contributionId: idSchema,
+  module: cleanLine(80),
+  title: cleanLine(300),
+  issue: issueRefSchema,
+  mergeRequest: mergeRequestSchema,
+  steps: z.partialRecord(contributionStepSchema, z.boolean()),
+  closed: z.boolean(),
+  problem: z.string().max(20_000),
+  commentDraft: z.string().max(20_000),
+  commitMessage: z.string().max(5_000),
+  notes: z.string().max(20_000),
+  folder: optionalCleanLine(500),
+  branch: optionalCleanLine(255),
+});
+
+export const contributionIdSchema = z.object({ contributionId: idSchema });
+
+/** drupal.org username, as in git.drupalcode.org/<name>. */
+export const drupalAccountSchema = z.object({ username: z.string().trim().regex(/^[\w.-]{1,60}$/, "Enter your username, e.g. the last part of git.drupalcode.org/your-name") });
+
+export const drupalCheckSchema = z.object({ restore: z.boolean().default(false) });
+
+/** What the Mac check sends (public/mac-check.mjs): one entry per issue branch. */
+export const macCheckSchema = z.object({
+  contributions: z
+    .array(
+      z.object({
+        project: z.string().regex(/^[a-z0-9_]{1,64}$/),
+        issueNumber: z.number().int().min(1_000).max(999_999_999),
+        branch: z.string().min(1).max(255),
+        folder: z.string().min(1).max(500),
+        title: z.string().trim().max(300),
+        commitMessage: z.string().trim().max(5_000),
+        fixed: z.boolean(),
+        pushed: z.boolean(),
+        uncommitted: z.number().int().min(0).max(1_000_000),
+        unpushed: z.number().int().min(0).max(1_000_000),
+      }),
+    )
+    .max(300),
+});
 
 /** Ask your workspace: one question, plus a few earlier turns for follow-ups. */
 /**
