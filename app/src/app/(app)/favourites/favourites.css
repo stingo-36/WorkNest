@@ -2,7 +2,7 @@
    Scoped to `.fv`; colour comes only from a notebook's own cover, orange from late. */
 .fv { min-width: 0; color: var(--c-text); font-size: var(--text-base); }
 .fv p { color: var(--c-text-muted); }
-.app-shell main .fv h1 { font-size: clamp(2rem, 1.6rem + 1.1vw, 2.375rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; }
+.app-shell main .fv h1 { font-size: var(--page-title-size); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
 .fv-tabs { display: flex; gap: 1.5rem; overflow-x: auto; margin: 0.75rem 0 1.5rem; border-bottom: 1px solid #d5dde6; scrollbar-width: none; }
 .fv-tabs a { display: flex; min-height: 3rem; flex: none; align-items: center; gap: 0.5rem; padding: 0 0.125rem; color: var(--c-text-muted); font-size: 0.9375rem; font-weight: 600; transition: color 150ms; }
 .fv-tabs a:hover { color: var(--c-text); }

@@ -24,6 +24,20 @@ export async function getNoteArtifact(userId: string, artifactId: string) {
   return prisma.noteArtifact.findFirst({ where: { id: artifactId, userId }, select: { html: true } });
 }
 
+/** An artifact seen through a note's public link: only one that a page of that note really shows. */
+export async function getSharedArtifact(token: string, artifactId: string) {
+  const [artifact] = await prisma.$queryRaw<{ html: string }[]>`
+    SELECT a."html" FROM "Note" n
+    JOIN "NoteArtifact" a ON a."userId" = n."userId" AND a."id" = ${artifactId}
+    WHERE n."shareToken" = ${token} AND n."deletedAt" IS NULL
+      AND EXISTS (
+        SELECT 1 FROM "NotePage" p
+        JOIN "NoteSection" s ON s."id" = p."sectionId"
+        WHERE s."noteId" = n."id" AND p."content"::text LIKE '%"' || a."id" || '"%'
+      )`;
+  return artifact ?? null;
+}
+
 /**
  * Deletes this user's artifacts that no page points at any more — replaced,
  * removed, or uploaded and never saved. Pages of notes in the trash still count,

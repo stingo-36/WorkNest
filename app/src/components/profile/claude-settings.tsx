@@ -84,7 +84,7 @@ export function ClaudeSettingsPanel({ connection, onChange: setConnection }: { c
           <li className="pl-1">
             <p>{fresh.replaced ? "Then add the new one:" : "Run this in your terminal:"}</p>
             <CommandBox label="connect command" command={fresh.command} />
-            <p className="mt-2 text-sm text-text-muted">It holds your private token, so don&apos;t share it. It won&apos;t be shown again after you leave this page.</p>
+            <p className="mt-2 text-sm text-text-muted">It holds your private token, so don&apos;t share it. It won&apos;t be shown again after you close this.</p>
           </li>
           <li className="pl-1">
             <p>Start a new Claude Code session and ask, for example: “Save this artifact to WorkNest, in AI Agents, section Lectures.”</p>

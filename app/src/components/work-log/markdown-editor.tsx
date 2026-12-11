@@ -218,7 +218,7 @@ function ToolButton({
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className={cn(
-        "grid size-9 cursor-pointer place-items-center rounded-lg text-text-muted transition-colors duration-150 md:size-8",
+        "grid size-11 cursor-pointer place-items-center rounded-lg text-text-muted transition-colors duration-150 md:size-8",
         "hover:bg-surface-3 hover:text-text disabled:pointer-events-none disabled:opacity-35",
         active && "bg-surface-3 text-text",
       )}

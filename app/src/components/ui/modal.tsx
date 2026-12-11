@@ -20,6 +20,7 @@ export function Modal({
   footer,
   size = "md",
   sheetOnPhone = false,
+  closeOnBackdrop = true,
   className,
   children,
 }: {
@@ -32,6 +33,8 @@ export function Modal({
   size?: "md" | "lg" | "xl" | "full";
   /** Below md, fill the screen like a sheet (footer pinned to the bottom); a normal popup from md. */
   sheetOnPhone?: boolean;
+  /** Off when a stray click would lose something shown once or typed (Profile's tokens and keys). */
+  closeOnBackdrop?: boolean;
   /** A popup with its own look (Quick log's pad). */
   className?: string;
   children: ReactNode;
@@ -111,7 +114,7 @@ export function Modal({
         // click to their common ancestor — the dialog — e.g. pressing a MUI
         // Select and releasing on a menu option (menus portal into the dialog).
         // So it only counts if the press started on the backdrop too.
-        if (event.target === ref.current && pressedBackdrop.current) requestClose();
+        if (closeOnBackdrop && event.target === ref.current && pressedBackdrop.current) requestClose();
         pressedBackdrop.current = false;
       }}
       className={cn(

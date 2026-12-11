@@ -114,6 +114,14 @@ export function GmailSettingsPanel({ status, onChange: setStatus, resourceTypes 
             </div>
           </div>
 
+          {/* The tile on Profile only opens this popup, so the fix has to be here. */}
+          {status.lastSyncError ? (
+            <a href="/api/gmail/connect" className="inline-flex h-11 items-center gap-2 justify-self-start rounded-full bg-sidebar px-5 text-base font-semibold text-sidebar-fg transition-colors duration-150 hover:bg-sidebar-3">
+              <Inbox className="size-4" aria-hidden="true" />
+              Connect again
+            </a>
+          ) : null}
+
           <form className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end" onSubmit={(event) => { event.preventDefault(); saveRule(); }}>
             <Field label="Gmail label" htmlFor="gmail-label" error={ruleError} hint="Exactly as it's named in Gmail.">
               <Input id="gmail-label" value={label} maxLength={100} onChange={(event) => setLabel(event.target.value)} />

@@ -171,7 +171,7 @@ export function TrackerBoard({
 
       {opened ? (
         <Modal open size="xl" onClose={() => setOpenId(null)} eyebrow={<EntryEyebrow entry={opened} />} title={<EntryTitle entry={opened} />}>
-          <EntryBody key={opened.id} entry={opened} tagSuggestions={tagSuggestions} onDeleted={() => setOpenId(null)} />
+          <EntryBody key={opened.id} entry={opened} tagSuggestions={tagSuggestions} onClose={() => setOpenId(null)} />
         </Modal>
       ) : null}
     </div>

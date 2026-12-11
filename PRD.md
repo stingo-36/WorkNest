@@ -57,7 +57,7 @@ placeholder page) · **Retired** (redirects).
 | Work Logs | `/work-logs`, `/work-logs/[id]`, `/work-logs/[id]/edit` | Live | The core workflow — see §5.1. |
 | Tickets | `/tickets` | Live · hidden when *Tickets* is off in Profile | Board by status with the open ticket beside it — see §5.2. |
 | Tracker | `/tracker` | Live | To-do · Follow-ups · Personal · Minutes · Archived tabs (`?view=`; Minutes is `notes`), in Graphite and ice with one blue and orange only for late (2026-12-11). Rows open the entry dialog — see §5.3. |
-| Notes | `/notes`, `/notes/new`, `/notes/[id]`, `/notes/[id]/edit` | Live | Notebooks: note → sections → pages, with Claude artifacts kept inside pages — see §5.4. |
+| Notes | `/notes`, `/notes/new`, `/notes/[id]`, `/notes/[id]/edit`, public `/share/[token]` | Live | Notebooks: note → sections → pages, with Claude artifacts kept inside pages and an optional public link — see §5.4. |
 | Resources | `/resources`, `/resources/<type>` | Live | Typed personal library, one page per type. Gmail imports use their source email dates — see §5.5. |
 | Favourites | `/favourites` | Live | Everything starred in one place — see §5.6. |
 | Contributions | `/contributions`, `/contributions/<id>` | Live | Open-source fixes and the six steps each goes through; filled in from the owner's Mac and drupal.org — see §5.15. |
@@ -71,7 +71,7 @@ placeholder page) · **Retired** (redirects).
 | Installable app | manifest + account menu | Live | Install WorkNest on a phone or desktop and launch it in its own app window — see §5.11. |
 | Admin dashboard | `/admin` (Admin account menu only) | Live · Admin only | Searchable account operations: statistics, password reset, record erasure and account deletion — see §5.12. |
 | Dashboard | `/dashboard` | Live — **post-login landing page** (2026-12-11; retired between 2026-09-25 and then) | What needs you across every section, then where each section stands — see §5.0. |
-| Settings | `/settings` | Coming soon | `ComingSoonPage`. |
+| Settings | `/settings` | Redirect (2026-12-11) | Opens Profile & settings, where the settings are. |
 | Tasks, Links | none | Removed 2026-12-11 | Tracker and Resources cover them. The old `Task`/`Link` tables stay. |
 
 Primary nav (Ocean shell, 2026-11-01): on screens ≥1024px a **sticky left sidebar** — brand,
@@ -293,6 +293,9 @@ inline (Tab/Enter accepts), while still accepting a new name.
   Personal to-dos count in the To-do badge, but are **kept out of Work Logs** (day cards,
   log to-dos, AI summary input) and the sprint report; Ask still sees them, marked personal.
 - **Opened Personal to-do** (2026-11-28): title in the dialog header, then a status and date summary beside the actions. **Details** reveals the date fields. The task text and dated Notes timeline share the same reading column. **Edit** opens the Title and Details fields there. **Add a note** opens the timeline note editor.
+- **Done closes the popup (2026-12-11):** Done / Mark done in the entry dialog finishes the entry and
+  closes the dialog. If the message box or the to-do editor holds unsaved text, the dialog stays open and
+  the toast says the text isn't saved yet. Reopen keeps it open.
 - **Archive, labelled (2026-11-17, phase 4):** the entry dialog's Archive / Restore is a labelled
   button beside Mark done / Done (was an unlabelled box icon among star and delete); its toast says
   where the item went. The **Archived** tab stays (owner's choice over moving it to a link under
@@ -434,6 +437,12 @@ inline (Tab/Enter accepts), while still accepting a new name.
   *Add page*. Once the bar has scrolled away a *Save* button joins that panel; phones keep Save
   and Cancel in a bar at the bottom. Nothing is stored until Save; if something is missing a name,
   Save opens it and says what to fix. A new notebook uses the same page.
+- **Public link (2026-12-11):** **Share** in a notebook's bar opens a popup. A notebook is private until
+  *Make public*, which gives a link (`/share/…`) with *Copy link* and *Open*. Anyone with the link reads the
+  whole notebook, artifacts included, without an account: same tabs, search and full screen, but no
+  starring, editing, trash or *My notes*, and nothing about the owner. Later edits show there. *Make private*
+  (asks first) or moving the notebook to trash kills the link; sharing again makes a new one. Search engines are
+  told not to list it. The button reads *Public* while it is on, and the notebook's row says so.
 - **Artifacts (2026-12-09):** a page can hold interactive HTML pages made in Claude.
   **Add Claude artifact** in the page's toolbar takes the file from Claude's *Export → HTML*
   (≤4 MB, dropped or chosen); the title is filled in from the file and can be changed.
@@ -527,6 +536,12 @@ with nothing starred at all, one panel explains what can be starred and where.
 
 ### 5.7 Profile
 
+- **Layout (2026-12-11):** you and the sprint on one graphite band; five connection tiles, each
+  opening its settings in a popup; then **Your lists**, one at a time beside a picker with counts
+  (`?section=people`, `projects`, `meetings`, `channels`, `resource-types`, `note-tags`,
+  `resource-tags` opens that list). Removing a person, project or list option offers **Undo**;
+  tags ask first instead, because deleting one changes every item. A stopped Gmail shows
+  **Connect again** in its popup.
 - **Account:** display name (email is read-only) and password.
 - **AI** (its own section since 2026-11-21; was inside Account): the OpenRouter and Groq
   keys and models. Every AI error message points here (`/profile?section=ai`).
@@ -568,8 +583,8 @@ with nothing starred at all, one panel explains what can be starred and where.
 - Layout (**Board**, 2026-12-10, Graphite and ice): everything on one page, no menu. First the
   name (typed in place) with Change password, beside the current sprint day by day with its
   length and start date. Then five **connection** cards (Gmail, OpenRouter, Groq, Claude Code, GitHub)
-  that say how each one is; peach means it needs the owner. Their buttons open the settings
-  under the cards. Then every list in its own colour, and the Tickets switch.
+  that say how each one is; peach means it needs the owner. Their buttons, and Change password,
+  open the settings in a popup (2026-12-11). Only × or Esc closes it, because a token shows once. Then every list in its own colour, and the Tickets switch.
   `?section=` opens a part (`ai`, `groq`, `gmail`, `claude`, `github`, `password`) or scrolls to a list.
   Name, sprint and Tickets save together from a bar that appears once something changes;
   everything else saves on its own.
@@ -889,11 +904,15 @@ type anything"): the Mac reports local work, drupal.org the rest.
 
 Every GitHub repository the connected tokens can see, public and private (§5.7 connects them).
 
-- Grouped by when each last changed: this week, this month, this year, longer ago. A tile has the
-  name, Public or Private (and Fork, Archived), the description, main language and when it was
-  updated, and opens GitHub in a new tab. The owner's name shows once there is more than one.
-- **All / Public / Private** are the filter and the counts, each as wide as its share. Search
+- **One list with the chosen one open beside it (2026-12-11; was tiles grouped by age, which left
+  rows with a single tile).** A row has the name, description, main language and last push. The
+  panel has the full description, the last push date, the language, Fork or Archived, **Open on
+  GitHub** (new tab) and the clone address with **Copy**. The owner shows once there is more than
+  one. Below 64rem the details open under the row that was tapped.
+- **All / Public / Private** filter and count; **Sort by** last push, name or language. Search
   matches owner, name, description and language, and the counts follow it.
+- Dates are GitHub's **last push** (`pushed_at`), not its "updated" date, which doesn't follow pushes.
+  Where a push date is missing, the updated date is used and the panel says **Last change**.
 - The list is saved, so the page opens at once. It is read again with **Refresh**, and when the page
   opens and the last check is over 10 minutes old.
 - States: not connected (links to Profile), loading, no repositories, nothing found. An expired or

@@ -46,7 +46,7 @@
     ├── components.json        shadcn config (utils alias → @/components/cn)
     ├── prisma/
     │   ├── schema.prisma      the data model (§5)
-    │   ├── migrations/        migrations from init 2026-09-11 → GitHub connection 2026-12-11
+    │   ├── migrations/        migrations from init 2026-09-11 → note share link 2026-12-12
     │   └── seed*.ts           seed scripts (§8)
     ├── scripts/
     │   ├── hosted-db.mjs      migrate (+ optional seed) the hosted DB
@@ -80,6 +80,7 @@ authenticated shell.
 | `/tickets` | `(app)/tickets/page.tsx` | `TicketBoard`: a column per status with draggable cards, Done strip, and `TicketPanel` (history, add update, status pills, new/edit form) beside it, over it under 1280px; redirects to `/work-logs` if tickets disabled; `?ticket=<id>` opens that ticket |
 | `/tracker` | `(app)/tracker/page.tsx` | `TrackerBoard` (`components/tracker/`, split 2026-11-27: `tracker-board.tsx` frame + tab switch, `tabs/{todo,personal,follow-ups,minutes,archived}.tsx` one file per tab, `add-todo.tsx` the add bar, styles in `(app)/tracker/tracker.css`, `entry-dialog.tsx` the opened entry, `rows.tsx` dashboard and finished rows, `kit.tsx` shared types, row parts, add pill, `useRun`; state rules come from `lib/tracker-rules.ts`) — Dashboard: Today / Coming up, waiting on, completed per week, personal, latest notes; Follow-ups: three columns; finished entries in a collapsed group; entry dialog body is single-column for Personal to-dos and Notes, with inline title and details editing for Personal to-dos via `editPersonalTodo` and their timeline below the task text; work to-dos and follow-ups use the split layout; rich editor + read-only renderer in `components/tracker/update-editor.tsx` (Notes TipTap schema + upload-only images), legacy plain-text rendering in `note-text.tsx`; default landing after login; `?view=todo\|followups\|personal\|notes\|archived` picks the tab; `?open=<id>` opens that entry (Ask's source links; dropped from the URL once opened) |
 | `/notes`, `/notes/new`, `/notes/[noteId]`, `/notes/[noteId]/edit` | `(app)/notes/**` | notebooks; list `NoteLibrary`, reading `NoteReader`, writing (new and edit) `NoteForm`. The reader stores the page last read in the `wn_last_note_page` cookie (two ids, path `/notes`) for the list's *Continue reading* |
+| `/share/[token]` | `share/[token]/page.tsx`, `not-found.tsx` | public, no shell: a notebook behind its public link. The same `NoteReader` with `sharedToken` (read only); `readerProps` (`components/notes/reader-props.tsx`) feeds both pages. Rendered per request, `noindex`, `no-referrer` |
 | `/resources` | `(app)/resources/page.tsx` | `ResourceLibrary` with no folder open. `(app)/resources/load.ts` loads the library for both pages and queues a stale Gmail check with `after()` |
 | `/resources/[type]` | `(app)/resources/[type]/page.tsx` | `ResourceLibrary` with one folder open; slug = `resourceTypeKey(type)`, or `starred` (404 for an unknown type) |
 | `/favourites` | `(app)/favourites/page.tsx` | reads Prisma directly; `?show=important\|notes\|resources` picks the tab |
@@ -96,13 +97,14 @@ authenticated shell.
 | `/mac-check.mjs` | `public/mac-check.mjs` | public: the script **Connect your Mac** downloads with `curl`. No user data in it. Plain Node, no packages |
 | `/api/version` | `app/api/version/route.ts` | public, uncached deploy id (`NEXT_PUBLIC_APP_VERSION`, set in `next.config.ts`) — the installed app compares it with its bundle to refresh itself |
 | any unknown URL | `app/not-found.tsx` | branded 404 → Tracker / homepage |
-| `/settings` | `(app)/settings/page.tsx` | `ComingSoonPage` |
+| `/settings` | `(app)/settings/page.tsx` | redirects to `/profile` |
 | `GET/POST /api/auth/[...nextauth]` | route handler | NextAuth |
 | `POST /api/work-logs/[workLogId]/attachments` | route handler | multipart upload (field `files`) |
 | `POST /api/tracker-files` | route handler | editor uploads for every rich field — Tracker updates, Work Log / Ticket Markdown fields, Resource and Achievement descriptions (field `files`, ≤5 × 4 MB) → `{ files: [{ id, name, mimeType, size, url }] }` |
 | `GET /api/tracker-files/[fileId]` | route handler | owner-only download; images/PDF/text inline, everything else as attachment, `nosniff` |
 | `POST /api/note-artifacts` | route handler | add an HTML page to Notes (fields `file` ≤4 MB, `title`) → `{ artifact: { id, title, size } }` |
-| `GET /api/note-artifacts/[artifactId]` | route handler | owner-only; the one route that serves user HTML **as a page**, so it always sends `Content-Security-Policy: sandbox …` without `allow-same-origin`, so its scripts run but can't act as WorkNest |
+| `GET /api/note-artifacts/[artifactId]` | route handler | owner-only; user HTML served **as a page** goes through `artifactResponse` (`lib/note-artifacts.ts`), which always sends `Content-Security-Policy: sandbox …` without `allow-same-origin`, so its scripts run but can't act as WorkNest |
+| `GET /api/shared-notes/[token]/[artifactId]` | route handler | public; the same response, only for an artifact that a page of that shared, untrashed notebook holds (`getSharedArtifact`) |
 | `/api/mcp` | route handler | where Claude Code connects (MCP over HTTP, stateless, `@modelcontextprotocol/server`). Public to the proxy; every request needs the bearer token from Profile → Claude, else 401. Tools: `list_notebooks`, `save_artifact` |
 | `POST /api/mcp/upload` | route handler | the artifact file as raw bytes (≤4 MB), with a 15-minute upload pass from `save_artifact` as the bearer → plain text with the page's link |
 | `POST /api/contributions/check` | route handler | the Mac check's report (JSON, ≤512 KB, `macCheckSchema`) → `{ added, checked }`. Public to the proxy; needs the bearer token from Contributions → Connect your Mac, else 401. Then runs `checkDrupal` with `after()` |
@@ -164,7 +166,8 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 
 - **`proxy.ts`** uses the Prisma-free `lib/auth.config.ts` (`authorized` callback,
   `PUBLIC_ROUTES = ["/", "/login", "/register"]` + `/api/auth/*` + `/api/mobile/*`, whose
-  handlers check their own bearer token). It also
+  handlers check their own bearer token; `/share/*` and `/api/shared-notes/*` check the
+  secret in the link). It also
   **clears undecryptable session cookies** (e.g. after an `AUTH_SECRET` change) so a
   stale cookie can't loop forever. Its matcher skips static files by extension (svg/png/jpg/…/woff2) — add any
   new public asset type there or it gets redirected to `/login`. The manifest,
@@ -203,7 +206,7 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `lib/tracker-rules.ts` | Every Tracker state rule in one pure module, shared by client and server (2026-11-27; replaced `lib/follow-up-reminder.ts`). `readEntry(entry, today)` → open, follow state (Your turn / Time to ping / Waiting on them / Closed), who spoke last, Needs you, needed-since day, effective Reminder, archived, tab. Also `spokeLast`, `isArchived`, `neededSince`, `tabOf`, `reminderOf`, `nextReminder` (+2 working days) and the read-time reminder `effectiveDueDate` / `withEffectiveDue` (on/before your last message → 2 working days after it; stored date untouched; idempotent). Used by `components/tracker/tracker-board.tsx`, `lib/follow-ups.ts` (list/get), `lib/mobile-api.ts`, `lib/ask.ts` |
 | `lib/follow-ups.ts` | `OPEN_ON_LISTS` (the one definition of open and not archived, spread into every "what's open" query: Tracker, Work Logs, sprint report, Ask, Kaizen, Favourites; 2026-11-27), `pingFollowUp` ("I pinged them": one message + Reminder cleared in one transaction), `createFollowUp` takes `pinned`. Tracker entries + append-only updates (text editable via `editFollowUpUpdate`, old text kept as revisions — `listUpdateRevisions`), pin, status, reschedule, tags, `editPersonalTodo` (rewrites a personal to-do's text only), `listTodosAroundDay` (work-log to-dos card) |
 | `lib/checklist.ts` | a personal to-do's checklist inside its text (`[ ] ` / `[x] ` lines), shared by client and server: `parseChecklist`, `formatChecklist`, `tickChecklist`, plus the title and length limits |
-| `lib/note-store.ts`, `lib/notes.ts`, `lib/note-icons.ts`, `lib/note-colors.ts` | notebooks, trash/restore, icon search, accent colours |
+| `lib/note-store.ts`, `lib/notes.ts`, `lib/note-icons.ts`, `lib/note-colors.ts` | notebooks, trash/restore, icon search, accent colours, public link (`getSharedNote(token)` is the one read without a `userId`: the link is the permission) |
 | `lib/note-artifacts.ts`, `lib/note-artifact-store.ts` | artifacts in Notes. Shared: the sandbox rules, title from `<title>`, size limit, `prepareArtifact` (adds the topic-link and storage helper and the light theme when served; the stored HTML is never changed). Server: add, read, and delete the ones no page points at after 7 days (checked on each upload) |
 | `lib/claude-connection.ts` | Claude's token: `createClaudeToken` (SHA-256 stored, shown once, replaces the old one), `verifyClaudeToken`, `removeClaudeConnection`, and upload passes (`createUploadPass` / `verifyUploadPass`: one destination, 15 minutes, HMAC off `AUTH_SECRET`, dead once the connection is) |
 | `lib/claude-tools.ts`, `lib/claude-artifacts.ts` | everything Claude can do: the MCP server with its two tools, and saving (`planArtifactSave` finds the notebook, section and page by title or id and explains what to ask when it can't; `saveArtifactPage` adds a page, or swaps the artifact and keeps the notes) |
@@ -245,7 +248,7 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `actions/worklog.ts` | `saveDay` (the typed day), open today/by date, get, adjacent, list, update, delete, meetings CRUD, meeting minutes (`listMeetingMinutesOptions`, `linkMeetingMinutes`, `createMeetingMinutes`, `unlinkMeetingMinutes`), learning notes, link attachments, delete attachment |
 | `actions/tickets.ts` | create standalone, find, upsert-for-work-log, save work update, detach, get, list, projects, active, update, append/delete history entry, delete ticket |
 | `actions/follow-ups.ts` | create (with optional `pinned`), `pingFollowUp`, add update, `editFollowUpUpdate` (text only), `listUpdateRevisions`, pin, status, reschedule, `setFollowUpAdded` (re-date `createdAt`), `setFollowUpTags`, `renameFollowUp` (the title of anything but a personal to-do), `setNotePerson` (a note's "With"), `editPersonalTodo`, `listTodosForDay`, delete, list, people |
-| `actions/notes.ts` | create, update, delete (trash), restore, toggle favourite, `saveNotePage` (one page's body, from the artifact study view; a `live` autosave skips revalidation) |
+| `actions/notes.ts` | create, update, delete (trash), restore, toggle favourite, `saveNotePage` (one page's body, from the artifact study view; a `live` autosave skips revalidation), `setNoteShared` (public link on / off) |
 | `actions/content.ts` | resources CRUD (create refuses a link already saved) + `toggleResourceFavorite`, `mergeResourceTypes` / `undoMergeResourceTypes` (retype + Profile type list) |
 | `actions/gmail.ts` | `syncGmailNow`, `saveGmailRule`, `disconnectGmail`, `undoGmailImport` |
 | `actions/github.ts` | `connectGithub`, `disconnectGithub`, `checkGithub`; each returns the connections without tokens |
@@ -297,7 +300,7 @@ User ─┬─ WorkLog ─┬─ Meeting ── MeetingMinutesLink ──► Fol
 | `FollowUpUpdate` | `note`, `doc Json?` (TipTap JSON from the rich editor; `note` is then its plain text, derived server-side), `channel` (free text from the user's list), `occurredAt`, `fromThem` (their reply vs. what you said — drives Waiting/Replied), `editedAt?` (set when the text is rewritten). **Only the text is ever updated in place** (`editFollowUpUpdate`). |
 | `FollowUpUpdateRevision` | `updateId` → `FollowUpUpdate`, `userId`, `note`, `doc Json?`, `createdAt` (when it was replaced). The text an edit replaced — written in the same transaction as `editFollowUpUpdate`; append-only, cascades with its update. Read on demand by `listUpdateRevisions`. Added 2026-11-25 |
 | `FollowUpFile` | `userId`, `followUpId?` (set when the update that references it is saved), `name`, `mimeType`, `size`, `data Bytes` (≤4 MB). Uploaded while writing; deleted with the entry or account. |
-| `Note` / `NoteSection` / `NotePage` | icon (`iconName`, `iconLibrary` si/lu/fa6), `favorite`, `deletedAt` (trash); sections & pages ordered by `order`; page `content Json` |
+| `Note` / `NoteSection` / `NotePage` | icon (`iconName`, `iconLibrary` si/lu/fa6), `favorite`, `deletedAt` (trash), `shareToken?` **unique** + `sharedAt?` (public link; null = private); sections & pages ordered by `order`; page `content Json` |
 | `NoteArtifact` | `userId`, `title`, `size`, `html`. No FK to a page: the `artifact` node in `NotePage.content` holds its id, so pages can be moved, duplicated or restored freely. Never edited (replacing a file adds a row); a row no page points at is deleted after 7 days. **`html` never selected in lists.** Added 2026-12-09 |
 | `Resource` | `type` (free text from the user's list; was an enum), `url?`, `content`, `tags[]`, `favorite`, `source?` ("gmail"), `sourceMessageId?` (Undo key), `sourceEmailDate?` (Gmail message timestamp, with Date header fallback) |
 | `GmailConnection` | one per user (`userId` PK): `email`, sealed `refreshToken`, `label` (default "Drupal Daily"), `resourceType` (default "Drupal"), `lastSyncAt?`, `lastSyncError?` |

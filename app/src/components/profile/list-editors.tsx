@@ -1,7 +1,7 @@
 "use client";
 
 import { Reorder, useDragControls } from "framer-motion";
-import { Check, GripVertical, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { Check, GripVertical, Pencil, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 
@@ -17,7 +17,7 @@ import { toast } from "@/components/ui/toast";
 import type { NoteIconRef } from "@/lib/note-icons";
 
 /** Row controls (× ✎ 🗑): full strength — dimmed controls read as disabled. */
-const ROW_CONTROL = "text-current md:size-7";
+const ROW_CONTROL = "text-current md:size-9";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: { message: string } };
 
@@ -25,12 +25,12 @@ type Result<T> = { ok: true; data: T } | { ok: false; error: { message: string }
 function useListAction() {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  function run<T>(action: () => Promise<Result<T>>, onDone: (data: T) => void, success?: string) {
+  function run<T>(action: () => Promise<Result<T>>, onDone: (data: T) => void, success?: string, /** Puts an undo button on the toast. */ undo?: () => void) {
     startTransition(async () => {
       const result = await action();
       if (!result.ok) { toast.error(result.error.message); return; }
       onDone(result.data);
-      if (success) toast.success(success);
+      if (success) toast.success(success, undo ? { action: { label: "Undo", onClick: undo } } : undefined);
       router.refresh();
     });
   }
@@ -60,25 +60,25 @@ function AddRow({ id, label, placeholder, pending, onAdd, leading }: { id: strin
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(); } }}
       />
-      <button type="button" onClick={add} disabled={pending} aria-label={label} title="Add"><Plus aria-hidden="true" /></button>
+      <button type="button" onClick={add} disabled={pending} aria-label={label}>Add</button>
     </div>
   );
 }
 
-/** How often a name is used: just the number, spelled out for screen readers and on hover. */
+/** How often a name is used. */
 function UseCount({ count, one, many }: { count: number; one: string; many: string }) {
-  const text = count ? `${count} ${count === 1 ? one : many}` : "Not used yet";
-  return <span className="pb-count" title={text}><span aria-hidden="true">{count}</span><span className="sr-only">{text}</span></span>;
+  return <span className="pb-count">{count ? `${count} ${count === 1 ? one : many}` : "Not used yet"}</span>;
 }
 
 /** Which `?section=` scrolls to each ordered list. */
 const LIST_ID = { FollowUpChannel: "channels", ResourceType: "resource-types", DefaultMeeting: "meetings" } as const;
 
-/** One list on the Profile board (2026-12-10): a block in its own colour. Not clipped, so the icon picker can open out of it. */
-export function ListCard({ id, title, tone, count, action, children }: { id: string; title: string; tone: number; count: number; action?: React.ReactNode; children: React.ReactNode }) {
+/** The open list on Profile (2026-12-11): what it is for, the add field, then its rows. Not clipped, so the icon picker can open out of it. */
+export function ListSheet({ id, title, hint, action, add, children }: { id: string; title: string; hint: string; action?: React.ReactNode; add: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section id={`profile-${id}`} aria-label={title} data-tone={tone} className="pb-list">
-      <header><h3>{title} <span>{count}</span></h3>{action}</header>
+    <section id={`profile-${id}`} aria-labelledby={`profile-${id}-title`} className="pb-sheet">
+      <header><div><h3 id={`profile-${id}-title`}>{title}</h3><p>{hint}</p></div>{action}</header>
+      {add}
       {children}
     </section>
   );
@@ -96,16 +96,16 @@ export type OrderedKind = "FollowUpChannel" | "ResourceType" | "DefaultMeeting";
  */
 export function OrderedListEditor({
   kind,
-  tone,
   title,
+  hint,
   initial,
   customized,
   addPlaceholder,
   icons: initialIcons,
 }: {
   kind: OrderedKind;
-  tone: number;
   title: string;
+  hint: string;
   initial: string[];
   /** False while the built-in defaults are in use (offers no reset). */
   customized: boolean;
@@ -122,7 +122,7 @@ export function OrderedListEditor({
   const saved = useRef(initial);
   const { run, pending } = useListAction();
 
-  function save(next: string[], message: string) {
+  function save(next: string[], message: string, undo?: () => void) {
     const previous = saved.current;
     setValues(next); // optimistic; restored on failure below
     run(
@@ -133,6 +133,7 @@ export function OrderedListEditor({
       },
       (confirmed) => { saved.current = confirmed; setValues(confirmed); setIsCustom(true); },
       message,
+      undo,
     );
   }
 
@@ -150,66 +151,16 @@ export function OrderedListEditor({
   }
 
   return (
-    <ListCard
+    <ListSheet
       id={LIST_ID[kind]}
       title={title}
-      tone={tone}
-      count={values.length}
-      action={
-        isCustom ? (
-          <Button
-            size="xs"
-            variant="ghost"
-            iconOnly
-            className={ROW_CONTROL}
-            disabled={pending}
-            aria-label={`Reset ${title} to the built-in list`}
-            title="Back to the built-in list"
-            onClick={() => run(() => resetOrderedList({ kind }), (defaults) => { saved.current = defaults; setValues(defaults); setIsCustom(false); }, "Reset to defaults")}
-          >
-            <RotateCcw aria-hidden="true" />
-          </Button>
-        ) : null
-      }
-    >
-      {values.length === 0 ? (
-        <p className="pb-none">Empty — add the first option below.</p>
-      ) : (
-        <Reorder.Group
-          as="ol"
-          axis="y"
-          values={values}
-          onReorder={setValues}
-          aria-label={`${title} — drag to reorder`}
-          className="pb-rows" data-pending={pending || undefined}
-        >
-          {values.map((value, index) => (
-            <OrderedRow
-              key={value}
-              value={value}
-              index={index}
-              total={values.length}
-              pending={pending}
-              onDragEnd={() => saveOrderIfChanged(values)}
-              onMove={(by) => moveByKey(index, by)}
-              onRemove={() => save(values.filter((item) => item !== value), `Removed “${value}”`)}
-              icon={
-                initialIcons ? (
-                  <TypeIconsProvider value={icons}>
-                    <TypeIconButton
-                      type={value}
-                      value={parseIconRef(icons[value])}
-                      disabled={pending}
-                      onChange={(icon) => run(() => setResourceTypeIcon({ type: value, icon: icon ? iconRefKey(icon) : null }), setIcons, icon ? `Icon updated for “${value}”` : `“${value}” back to its default icon`)}
-                    />
-                  </TypeIconsProvider>
-                ) : null
-              }
-            />
-          ))}
-        </Reorder.Group>
-      )}
-      <AddRow
+      hint={hint}
+      action={isCustom ? (
+        <button type="button" className="pb-soft" disabled={pending} title="Back to the built-in list" onClick={() => run(() => resetOrderedList({ kind }), (defaults) => { saved.current = defaults; setValues(defaults); setIsCustom(false); }, "Reset to defaults")}>
+          Reset list
+        </button>
+      ) : null}
+      add={<AddRow
         id={`add-${kind}`}
         label={`Add to ${title}`}
         placeholder={addPlaceholder}
@@ -238,8 +189,50 @@ export function OrderedListEditor({
             />
           ) : null
         }
-      />
-    </ListCard>
+      />}
+    >
+      {values.length === 0 ? (
+        <p className="pb-none">This list is empty. Add the first one above.</p>
+      ) : (
+        <Reorder.Group
+          as="ol"
+          axis="y"
+          values={values}
+          onReorder={setValues}
+          aria-label={`${title} — drag to reorder`}
+          className="pb-rows" data-pending={pending || undefined}
+        >
+          {values.map((value, index) => (
+            <OrderedRow
+              key={value}
+              value={value}
+              index={index}
+              total={values.length}
+              pending={pending}
+              onDragEnd={() => saveOrderIfChanged(values)}
+              onMove={(by) => moveByKey(index, by)}
+              onRemove={() => save(values.filter((item) => item !== value), `Removed “${value}”`, () => {
+                // Back in its old place, on top of whatever changed since.
+                const now = saved.current.filter((item) => item !== value);
+                save([...now.slice(0, index), value, ...now.slice(index)], `“${value}” is back`);
+              })}
+              icon={
+                initialIcons ? (
+                  <TypeIconsProvider value={icons}>
+                    <TypeIconButton
+                      type={value}
+                      value={parseIconRef(icons[value])}
+                      disabled={pending}
+                      onChange={(icon) => run(() => setResourceTypeIcon({ type: value, icon: icon ? iconRefKey(icon) : null }), setIcons, icon ? `Icon updated for “${value}”` : `“${value}” back to its default icon`)}
+                    />
+                  </TypeIconsProvider>
+                ) : null
+              }
+            />
+          ))}
+        </Reorder.Group>
+      )}
+    </ListSheet>
   );
 }
 
@@ -308,24 +301,23 @@ export function ProjectListEditor({ initial }: { initial: ProjectOption[] }) {
   const { run, pending } = useListAction();
 
   return (
-    <ListCard id="projects" title="Projects and sites" tone={0} count={projects.length}>
+    <ListSheet id="projects" title="Projects and sites" hint="Suggested on tickets. Removing one only stops suggesting it." add={<AddRow id="add-project" label="Add a project" placeholder="Add a project" pending={pending} onAdd={(name) => run(() => addProject({ name }), setProjects, `Added “${name}”`)} />}>
       {projects.length === 0 ? (
-        <p className="pb-none">No projects yet — add one below.</p>
+        <p className="pb-none">No projects yet. Add one above.</p>
       ) : (
-        <ul className="pb-rows" data-pending={pending || undefined}>
+        <ul className="pb-rows pb-two" data-pending={pending || undefined}>
           {projects.map((project) => (
             <li key={project.name} className="pb-row">
               <span className="pb-name" title={project.name}>{project.name}</span>
               <UseCount count={project.tickets} one="ticket" many="tickets" />
-              <Button size="xs" variant="ghost" iconOnly className={cn(ROW_CONTROL, "hover:text-danger")} disabled={pending} aria-label={`Remove ${project.name}`} onClick={() => run(() => removeProject({ name: project.name }), setProjects, `Removed “${project.name}”`)}>
+              <Button size="xs" variant="ghost" iconOnly className={cn(ROW_CONTROL, "hover:text-danger")} disabled={pending} aria-label={`Remove ${project.name}`} onClick={() => run(() => removeProject({ name: project.name }), setProjects, `Removed “${project.name}”`, () => run(() => addProject({ name: project.name }), setProjects, `“${project.name}” is back`))}>
                 <X aria-hidden="true" />
               </Button>
             </li>
           ))}
         </ul>
       )}
-      <AddRow id="add-project" label="Add a project" placeholder="Add a project" pending={pending} onAdd={(name) => run(() => addProject({ name }), setProjects, `Added “${name}”`)} />
-    </ListCard>
+    </ListSheet>
   );
 }
 
@@ -337,24 +329,23 @@ export function PeopleListEditor({ initial }: { initial: PersonOption[] }) {
   const { run, pending } = useListAction();
 
   return (
-    <ListCard id="people" title="People" tone={3} count={people.length}>
+    <ListSheet id="people" title="People" hint="Suggested when you add a follow-up. Removing one only stops suggesting them." add={<AddRow id="add-person" label="Add a person" placeholder="Add a person" pending={pending} onAdd={(name) => run(() => addPerson({ name }), setPeople, `Added “${name}”`)} />}>
       {people.length === 0 ? (
-        <p className="pb-none">No people yet — add one below.</p>
+        <p className="pb-none">No people yet. Add one above.</p>
       ) : (
-        <ul className="pb-rows" data-pending={pending || undefined}>
+        <ul className="pb-rows pb-two" data-pending={pending || undefined}>
           {people.map((person) => (
             <li key={person.name} className="pb-row">
               <span className="pb-name" title={person.name}>{person.name}</span>
               <UseCount count={person.followUps} one="follow-up" many="follow-ups" />
-              <Button size="xs" variant="ghost" iconOnly className={cn(ROW_CONTROL, "hover:text-danger")} disabled={pending} aria-label={`Remove ${person.name}`} onClick={() => run(() => removePerson({ name: person.name }), setPeople, `Removed “${person.name}”`)}>
+              <Button size="xs" variant="ghost" iconOnly className={cn(ROW_CONTROL, "hover:text-danger")} disabled={pending} aria-label={`Remove ${person.name}`} onClick={() => run(() => removePerson({ name: person.name }), setPeople, `Removed “${person.name}”`, () => run(() => addPerson({ name: person.name }), setPeople, `“${person.name}” is back`))}>
                 <X aria-hidden="true" />
               </Button>
             </li>
           ))}
         </ul>
       )}
-      <AddRow id="add-person" label="Add a person" placeholder="Add a person" pending={pending} onAdd={(name) => run(() => addPerson({ name }), setPeople, `Added “${name}”`)} />
-    </ListCard>
+    </ListSheet>
   );
 }
 
@@ -366,7 +357,7 @@ export type TagUsage = { tag: string; count: number };
  * One tag vocabulary (notes or resources). Rename and delete apply to every
  * item carrying the tag; "add" saves a tag as a suggestion before it's used.
  */
-export function TagListEditor({ kind, title, tone, noun, initial }: { kind: "NoteTag" | "ResourceTag"; title: string; tone: number; noun: { one: string; many: string }; initial: TagUsage[] }) {
+export function TagListEditor({ kind, title, noun, initial }: { kind: "NoteTag" | "ResourceTag"; title: string; noun: { one: string; many: string }; initial: TagUsage[] }) {
   const [tags, setTags] = useState(initial);
   const [editing, setEditing] = useState<{ tag: string; value: string } | null>(null);
   const [confirming, setConfirming] = useState<TagUsage | null>(null);
@@ -383,21 +374,17 @@ export function TagListEditor({ kind, title, tone, noun, initial }: { kind: "Not
   }
 
   return (
-    <ListCard
+    <ListSheet
       id={kind === "NoteTag" ? "note-tags" : "resource-tags"}
       title={title}
-      tone={tone}
-      count={tags.length}
-      action={tags.length ? (
-        <Button size="xs" variant="ghost" iconOnly className={cn(ROW_CONTROL, "hover:text-danger")} disabled={pending} aria-label={`Delete all ${title.toLowerCase()}`} title="Delete all" onClick={() => setConfirmingAll(true)}>
-          <Trash2 aria-hidden="true" />
-        </Button>
-      ) : null}
+      hint={`Renaming or deleting a tag changes it on every ${noun.one}.`}
+      action={tags.length ? <button type="button" className="pb-soft" disabled={pending} onClick={() => setConfirmingAll(true)}>Delete all</button> : null}
+      add={<AddRow id={`add-${kind}`} label={`Add a ${noun.one} tag`} placeholder="Add a tag" pending={pending} onAdd={(tag) => run(() => addTag({ kind, tag }), setTags, `Added #${tag.toLowerCase()}`)} />}
     >
       {tags.length === 0 ? (
-        <p className="pb-none">No tags yet. Add one below, or tag a {noun.one} and it shows up here.</p>
+        <p className="pb-none">No tags yet. Add one above, or tag a {noun.one} and it shows up here.</p>
       ) : (
-        <ul className="pb-rows" data-pending={pending || undefined}>
+        <ul className="pb-rows pb-two" data-pending={pending || undefined}>
           {tags.map((item) => (
             <li key={item.tag} className="pb-row">
               {editing?.tag === item.tag ? (
@@ -436,7 +423,6 @@ export function TagListEditor({ kind, title, tone, noun, initial }: { kind: "Not
           ))}
         </ul>
       )}
-      <AddRow id={`add-${kind}`} label={`Add a ${noun.one} tag`} placeholder="Add a tag" pending={pending} onAdd={(tag) => run(() => addTag({ kind, tag }), setTags, `Added #${tag.toLowerCase()}`)} />
 
       <ConfirmationDialog
         open={confirming !== null}
@@ -472,7 +458,7 @@ export function TagListEditor({ kind, title, tone, noun, initial }: { kind: "Not
           run(() => deleteAllTags({ kind }), setTags, "All tags deleted");
         }}
       />
-    </ListCard>
+    </ListSheet>
   );
 }
 
@@ -485,7 +471,7 @@ function TypeIconButton({ type, value, disabled, onChange }: { type: string; val
       label={`Icon for ${type}`}
       align="start"
       disabled={disabled}
-      triggerClassName="size-11 rounded-md border-transparent bg-transparent md:size-7"
+      triggerClassName="size-11 rounded-md border-transparent bg-transparent md:size-9"
       placeholder={<TypeIcon type={type} className="size-[18px]" />}
     />
   );

@@ -35,6 +35,7 @@ const repoSchema = z.object({
   html_url: z.string().startsWith("https://github.com/"),
   language: z.string().nullish(),
   updated_at: z.string().nullish(),
+  pushed_at: z.string().nullish(),
   private: z.boolean(),
   fork: z.boolean().default(false),
   archived: z.boolean().default(false),
@@ -50,6 +51,8 @@ const storedRepoSchema = z.object({
   url: z.string(),
   language: z.string(),
   updatedAt: z.string().nullable(),
+  /** Null in lists saved before 2026-12-11, or if GitHub leaves it out. */
+  pushedAt: z.string().nullable().default(null),
   isPrivate: z.boolean(),
   isFork: z.boolean(),
   isArchived: z.boolean(),
@@ -103,8 +106,8 @@ function readRepos(token: string, owner?: string): Promise<Listing> {
     let total = 0;
     let incomplete = false;
     for (let page = 1; page <= SEARCH_LIMIT / PAGE_SIZE; page += 1) {
-      // Search leaves forks out unless it's asked for them.
-      const result = await call("search_repositories", searchSchema, { query: `user:${owner ?? login} fork:true`, sort: "updated", order: "desc", perPage: PAGE_SIZE, page });
+      // Search leaves forks out unless it's asked for them. The short answer has no push date, so the full one is asked for.
+      const result = await call("search_repositories", searchSchema, { query: `user:${owner ?? login} fork:true`, sort: "updated", order: "desc", perPage: PAGE_SIZE, page, minimal_output: false });
       const items = result.items ?? [];
       total = result.total_count;
       incomplete ||= result.incomplete_results;
@@ -118,6 +121,7 @@ function readRepos(token: string, owner?: string): Promise<Listing> {
           url: item.html_url,
           language: item.language ?? "",
           updatedAt: item.updated_at ?? null,
+          pushedAt: item.pushed_at ?? null,
           isPrivate: item.private,
           isFork: item.fork,
           isArchived: item.archived,
@@ -158,7 +162,7 @@ export async function getGithub(userId: string): Promise<{ connections: GithubCo
       repoCount: repos.length,
       privateCount: repos.filter((repo) => repo.isPrivate).length,
     })),
-    repos: read.flatMap((row) => row.repos).sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "")),
+    repos: read.flatMap((row) => row.repos).sort((a, b) => (b.pushedAt ?? b.updatedAt ?? "").localeCompare(a.pushedAt ?? a.updatedAt ?? "")),
   };
 }
 

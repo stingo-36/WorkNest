@@ -9,6 +9,8 @@ export const ARTIFACT_NODE = "artifact";
 
 export const ARTIFACT_PATH = "/api/note-artifacts/";
 export const artifactUrl = (id: string) => `${ARTIFACT_PATH}${encodeURIComponent(id)}`;
+/** The same, for someone reading through a notebook's public link. */
+export const sharedArtifactUrl = (token: string) => (id: string) => `/api/shared-notes/${encodeURIComponent(token)}/${encodeURIComponent(id)}`;
 
 /** Vercel functions accept ~4.5 MB per request. */
 export const MAX_ARTIFACT_BYTES = 4 * 1024 * 1024;
@@ -68,3 +70,20 @@ export function prepareArtifact(html: string) {
   const head = /^(?:\s|<!--[\s\S]*?-->)*<head(?:\s[^>]*)?>/i.exec(rest)?.[0] ?? "";
   return html.slice(0, open.index) + tag + head + HELPER + rest.slice(head.length);
 }
+
+/**
+ * The one way WorkNest serves saved HTML as a page. The `sandbox` policy is sent
+ * with the file itself: even opened directly in a tab, not just in our iframe,
+ * its scripts can't act as WorkNest.
+ */
+export const artifactResponse = (html: string) =>
+  new Response(prepareArtifact(html), {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": `sandbox ${ARTIFACT_SANDBOX}; frame-ancestors 'self'`,
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "X-Robots-Tag": "noindex",
+      "Cache-Control": "private, no-cache",
+    },
+  });

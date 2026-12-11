@@ -37,7 +37,7 @@ glows over `#f4f9ff → #eaf6ff`); content is white; deep ocean blue is the acti
 they fail text contrast. Status, tracker and priority hues are unchanged. Purple stays banned.
 The Teal & Ink values were remapped one-for-one, so every token name below is unchanged.
 
-**Graphite and ice (2026-12-10)** is the owner's newer palette, so far on `/work-logs`, `/tracker`, `/tickets`, `/reports`, `/profile`, `/achievements` and all of `/notes`, `/contributions` and `/repositories`; `/resources` takes only its sidebar and bars. The sidebar
+**Graphite and ice (2026-12-10)** is the owner's newer palette, so far on `/work-logs`, `/tracker`, `/tickets`, `/reports`, `/profile`, `/achievements`, `/admin` and all of `/notes`, `/contributions` and `/repositories`; `/resources` takes only its sidebar and bars. The sidebar
 carries `data-look="graphite"` (`isGraphite(pathname)` in `app-nav.tsx`), and
 `.app-shell:has([data-look="graphite"])` re-values the same token names for the page, sidebar, phone
 header and tab bar. Add a path to `isGraphite` to move a page over. One blue, cool greys, no other hue:
@@ -56,6 +56,9 @@ Toasts render outside the shell, so `body:has([data-look="graphite"])` repeats t
 Notes also sets `data-area="notes"` on the sidebar: line icons follow their text colour (`--c-ic-*: currentColor`),
 heading level 2 is soft blue and level 3 ice grey, code blocks sit on `#252b33`. It re-sets the tokens `.tk-focus`
 re-declares (the Ask and Tracker pieces use them).
+
+**Shared notebook (`.nt-shared`, 2026-12-11).** A page without the sidebar: `.app-shell.nt-shared` with an `.app-topbar` that carries
+`data-look="graphite" data-area="notes"` and stays at every width, the reader capped at 75rem.
 
 **Notes pages (`.nt-*`, 2026-12-10).** Shared by `NoteLibrary`, `NoteReader` and `NoteForm`:
 
@@ -103,7 +106,7 @@ checked against ui-ux-pro-max and the responsive-design skill. Sizes run 375px �
 
 | Class | Size | Use |
 |---|---|---|
-| `.page-title` (and `.tk-greeting`, `.rs-title`) | `clamp(1.75rem, 1.35rem + 1.1vw, 2.25rem)` — 28→36px, 700 (one rule at the end of globals.css, 2026-11-02) | every page's h1; item titles (a log, a note being edited) stay a step smaller |
+| `.page-title`, `.tk-greeting` and every page's own h1 | `--page-title-size`: `clamp(1.875rem, 1.7rem + 0.6vw, 2.25rem)`, 30→36px, 700, `-0.03em`, set once at the end of globals.css (2026-12-11) | every page's h1; item titles (a log, a note being edited) stay a step smaller |
 | `.tk-section` | 22→32px, 700 | section headings (a ticket's title) |
 | `.tk-card-title` | 19→26px, 700 | card / item titles (Resources) |
 | `.tk-row-title` | 16→20px, 600 | Tracker row titles |
@@ -163,7 +166,7 @@ Everything is `.tkd*` in `app/(app)/tracker/tracker.css`; the wrapper is `.tk-fo
 - **Header:** date · sprint day, `.tk-greeting` (32→38px, 600), `SearchPill` with ⌘K on the page (this look has no desk
   bar). Tabs `.tkd-tabs` are plain text with a 3px ink underline; `.tkd-count` is blue on the active tab, else grey.
 - **Panels:** `.tkd-panel` white, `#dce4ec` edge, 1.5rem radius, rules `#e7edf3` inside, `.tkd-head` (Gabarito 20px title
-  and one `.tkd-link`). `.tkd-cols` (Today, Coming up) is 1.2fr / 1fr from 1024px.
+  and one `.tkd-link`). `.tkd-cols` (Today, Coming up) is 1.2fr / 1fr from 1280px.
 - **Rows** `.tkd-row`: 24px square tick (44px target), title 19px, status line, one action. `data-small` (Coming up and
   finished) is 16px with the day on the right. Star and delete float in on hover or focus from md. `data-new` is blue-tinted.
 - **Follow-ups** `.tkd-lanes`: three columns from 1280px, each a title and a 44px count over soft-grey `.tkd-thread`
@@ -196,7 +199,7 @@ Sizes: see Type scale.
 
 Every list page — Tickets, Tracker, Notes, Resources, Favourites, Profile, Achievements,
 Reports — is wrapped in `.tk-focus` and starts with **`PageHead`**
-(`components/shell/page-head.tsx`): optional `meta` as an uppercase eyebrow **above** the `.page-title` h1 (Ocean v2, 2026-11-02; was inline beside it)
+(`components/shell/page-head.tsx`): optional `meta` as a small plain line **above** the `.page-title` h1 (Ocean v2, 2026-11-02; was inline beside it)
 and a `description` under it, optional stat counts, actions on the right (full width on
 phones; the title keeps clear of the floating avatar). The same file exports the shared
 controls: **`SearchPill`** (48px, optional ⌘K) and the pill class strings
@@ -223,10 +226,10 @@ components"); keep them distinct when adding to a page:
 | Notes | layout "F": title + search + New note → **summary column** (notebook count, cover-colour bars, sections/pages/starred) + **bookshelf** of accent-coloured covers |
 | Note reader | **three-column docs** (contents · page · on this page at xl) |
 | Resources | Paper folders (2026-12-10), scope `.rf` (green actions, white page, Graphite sidebar; `data-area="resources"`): `.rf-head` → `.rf-folders` of `.rf-folder` (`.rf-tab`, papers, `.rf-front`). Open folder: `.rf-tabs` joined to `.rf-body`, holding `.rf-day` + `.rf-rows` or `.rf-sheets` of `.rf-sheet`. Nine colours as `[data-folder]` (green, yellow, pink, orange, purple, lime, coral, aqua; stone for Starred and search), each setting `--fo` / `--fo-back` / `--fo-light` / `--fo-ink`; `folderTones()` picks them. No blue or dark cards: the owner asked for that |
-| Profile | `.pb` (2026-12-10, Graphite and ice): `.pb-top` (`.pb-me`, `.pb-sprint` with `.pb-days`) → `.pb-cons` connection cards (`data-broken` = peach; five: three then two wider from 72rem), the open one in a `.pb-panel` under them → `.pb-lists`: `.pb-list` blocks of `.pb-row`s, five columns from 88rem, three from lg, two from md. Colours are the report tones (`data-tone`). `.pb-save` is the charcoal save bar |
+| Profile | `.pb` (2026-12-11, Graphite and ice): `.pb-desk`, one graphite band (`.pb-me`, `.pb-sprint` with `.pb-days`; side by side from 80rem) → `.pb-cons`, five ice tiles, each one button that opens its popup (`.pb-pop`; `data-broken` = peach; one column, two from md, five from 80rem) → `.pb-lists`: `.pb-pick` (chosen = blue) beside one white `.pb-sheet` of `.pb-row`s. `.pb-save` is the charcoal save bar |
 | Achievements | `.ay` (2026-12-10, Graphite and ice): per year a large pale number, `.ay-months` behind `.ay-bars` (`--ay-before`, `--ay-width` in %; `data-flip` puts the title on the left), then `.ay-open` with `.ay-photo` or `.ay-doc`. Colours are the report tones in order of date |
 | Contributions | `.ct` (2026-12-10, Graphite and ice): `.ct-head` → `.ct-steps` (six equal columns) → a section per status of `.ct-track` bars. `data-status` sets `--tr` / `--tr-line` / `--tr-light` / `--tr-ink` (you and replied orange, wait ice blue, merged green, closed grey) and `--ct-reach` the filled width. Under 46rem of **container** the headings go and the text stacks in the bar. `.ct-panel` opens over the right side, sticky, in the fix's colour, read-only, with the newest reply in `.ct-reply`. `.ct-sources`: quiet lines at the end. Main buttons here and in its popups are the sidebar's charcoal (`--c-sidebar`), not blue. The popup's steps are `.ct-choice` pills (`aria-pressed`). Details: `.ct-detail` with `.ct-card` sections, 20rem side column from lg |
-| Repositories | `.gh` (2026-12-11, Graphite and ice; `(app)/repositories/repositories.css`): `.gh-head` → `.gh-split` (All / Public / Private, as wide as `--gh-part`; pressed = charcoal) → a `.gh-group` per age with `.gh-repo` tiles, one, two (md) or three (80rem) columns. `data-private` = ice blue, the rest pale graphite, none white. `.gh-trouble` is the orange line for a connection that stopped |
+| Repositories | `.gh` (2026-12-11, Graphite and ice; `(app)/repositories/repositories.css`): `.gh-head` → `.gh-two`: an ice `.gh-list` (`.gh-bar` filter and sort, white `.gh-row`s, chosen = blue) beside a graphite `.gh-open` panel from 64rem; narrower, the panel opens under the tapped row (`data-inline`). `.gh-trouble` is the orange line for a connection that stopped |
 | Reports | `.dk` (2026-12-10, Graphite and ice): `.dk-desk` (the open report's `--rp-soft`) with `.dk-shelf` of `.dk-mini` pages, drawn from `reportOutline()`; the chosen one is lifted with a ring. `data-tone` 0–6 (counted from the oldest) gives each report its colour: `--rp` header, `--rp-soft` section bands, `--rp-ink` text, `--rp-line` ring and bullets. `.dk-work` overlaps the desk: `.dk-paper` and a sticky `.dk-side` with the actions from lg |
 | Admin | `PageHead` → **four compact system totals** (two columns on phones) → responsive account master/detail: short scrollable directory + selected-account statistics and full-width mobile actions; stacked below `lg`; password/destructive forms use native dialogs |
 
@@ -323,7 +326,7 @@ Loaded in `app/src/app/layout.tsx` via `next/font` (self-hosted, no runtime Goog
 
 | Role | Class | Weight | Tracking |
 |---|---|---|---|
-| Page title (h1, `PageHeader` and the work-log/ticket pages) | `text-3xl lg:text-4xl` (24 → 30px) | 600 | `-0.03em` |
+| Page title (h1) | `--page-title-size` (30 → 36px) | 700 | `-0.03em` |
 | Work-log day h1 (read and edit) | 28→38px, `.lg h1` | 600 | `-0.03em` |
 | Section h2 | `text-lg`–`text-xl` | 600 | `-0.02em` (global) |
 | h3 | `text-base`–`text-lg` | 600 | `-0.01em` (global) |
@@ -331,8 +334,8 @@ Loaded in `app/src/app/layout.tsx` via `next/font` (self-hosted, no runtime Goog
 No weight 750 anywhere in the app. Page description: `text-base`, muted, `max-w-[65ch]`.
 
 **Heading semantics (2026-10-02 audit).** Every page has exactly one visible `h1`
-(`PageHeader`, or the page's own header) and never skips a level. Page header → body
-gap is **24px** everywhere (`PageHeader` `mb-6`; pages laid out with `gap-6` pass
+(`PageHead`, or the page's own header) and never skips a level. Page header → body
+gap is **24px** everywhere (pages laid out with `gap-6` pass
 `mb-0`). A string page description renders as `<p>`. Note page content is rendered
 with its heading tags shifted down so it nests: reader `h4–h6` (topic is `h3`),
 editor `h3–h5`; sizes follow `data-level`, not the tag.
@@ -395,7 +398,7 @@ off-palette hues except semantic red/green, orange stars, and real brand logos:
 | Notes | stats band (notes · favourites · sections) with the white "New note" CTA | Favourites / All notes groups |
 | Resources | one colour per folder (`[data-folder]`), green for actions; see the page layouts table |
 | Favourites | summary band of three count tiles (jump links) | |
-| Profile | one colour per block (`data-tone`), peach for a connection that needs you | |
+| Profile | graphite, ice and blue; peach only for a connection that needs you | |
 
 - **Ticket workflow** (`.app-shell` `--c-status-*`): every stage is a light tint + soft
   ring + dark label, told apart by hue — In progress blue, Sent to QA orange, Ready for
@@ -409,8 +412,8 @@ What the eye should hit, in order — one step per level, never two the same siz
 
 | Level | Role | Style |
 |---|---|---|
-| 1 | Page title | `PageHeader` h1, 24 → 30px, 600, `text-balance` |
-| 2 | **What needs you** | the `PageHeader` description as a status line (e.g. Tracker: "Needs you: 1 overdue · …", links in 600 weight, overdue in `text-danger`) |
+| 1 | Page title | the page's h1, 30 → 36px, 700 |
+| 2 | **What needs you** | the header's description as a status line (e.g. Tracker: "Needs you: 1 overdue · …", links in 600 weight, overdue in `text-danger`) |
 | 3 | Section | h2 `text-xl` (18) 600 |
 | 4 | Focus list / card title | `text-base` 600, normal case; *focus* lists get a 4px toned left edge |
 | 5 | Secondary group | 12px uppercase micro-label on a `surface-2` strip |
@@ -457,7 +460,7 @@ What the eye should hit, in order — one step per level, never two the same siz
 - **Page rhythm:** page title block → 32px (`mb-8`) → content. Sections inside a page
   are separated by 20–24px (`gap-5`/`gap-6`).
 - **Spacing:** Tailwind 4px scale. Page padding `px-4 md:px-6 lg:px-10` (Ocean, 2026-11-01) (16px on phones since 2026-10-04; the nav and any edge-to-edge sticky bar use the same values as negative margins).
-- **Touch targets:** controls are at least 32px on phones. Text-like controls that can't grow visually ("1 overdue", "All work logs") use `.tap-area`, an invisible 8px box above/below that enlarges the hit area without moving layout; resource icon buttons are 44px, 36px from md.
+- **Touch targets:** controls are at least 44px on phones, popups and editor toolbars included (checked at 320px, 2026-12-11). Text-like controls that can't grow visually ("1 overdue", "All work logs") use `.tap-area`, an invisible 8px box above/below that enlarges the hit area without moving layout; resource icon buttons are 44px, 36px from md.
 - **Radius (Ocean, 2026-11-01):** `xs 3` dots · `sm 4` badges · `md 8` inputs/menu items ·
   `lg 12` panels · `xl 16` dialogs, Tracker items · `2xl 20` max (Tracker lanes). Buttons
   and chips are `rounded-full`.
@@ -533,7 +536,7 @@ All under `app/src/components/`. Use these before writing new markup.
 ### Shell — `shell/`
 `AppShell`, `AppNav` (responsive full-width top bar + downward-opening account menu), `nav-items.ts`
 (`PRIMARY_NAV`, `navFor(ticketsEnabled)`, `isActivePath`), `Menu` (doesn't close on a
-submit button, so form actions still fire), `PageHeader`, `ComingSoonPage`. Quick log is
+submit button, so form actions still fire), `PageHead`. Quick log is
 opened from the sidebar's Quick log button (and the phone dock's +) via `useQuickLog().open()`.
 
 ### Feature components
@@ -609,7 +612,7 @@ in the `(app)` layout only.
 6. Minimal modals. Prefer inline creation (including the standalone New ticket form).
 7. Nothing implies history can be rewritten: no edit/delete affordance on
    `TicketWorkUpdate` or `FollowUpUpdate` rows.
-8. Check every new screen at 375, 768, 1024 and 1440 — nav on one line, no clipped
+8. Check every new screen at 320, 375, 768, 1024 and 1440 — nav on one line, no clipped
    labels, no horizontal scroll.
 9. Destructive confirmations use `ConfirmationDialog` (or an Undo), never
    `window.confirm` / `alert`.

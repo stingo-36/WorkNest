@@ -1,7 +1,6 @@
-import { ComingSoonPage } from "@/components/shell/coming-soon-page";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Settings — Coming soon" };
-
+/** Settings live on Profile; the old address still works. */
 export default function SettingsPage() {
-  return <ComingSoonPage title="Settings" />;
+  redirect("/profile");
 }

@@ -23,6 +23,9 @@ export const ArtifactContext = createContext<{
   onReplace?: (current: ArtifactAttrs, apply: (next: ArtifactAttrs) => void) => void;
 }>({});
 
+/** Where artifacts are loaded from: the owner's address, or the public link's (NoteReader). */
+export const ArtifactUrlContext = createContext<(id: string) => string>(artifactUrl);
+
 /**
  * An artifact inside a note page: a compact bar while editing (the page is never
  * run there), a cover card with a still preview while reading.
@@ -30,6 +33,7 @@ export const ArtifactContext = createContext<{
 export function ArtifactBlock({ node, editor, selected, updateAttributes, deleteNode }: ReactNodeViewProps) {
   const artifact = node.attrs as ArtifactAttrs;
   const { onOpen, onReplace } = useContext(ArtifactContext);
+  const urlOf = useContext(ArtifactUrlContext);
 
   if (editor.isEditable) {
     return (
@@ -71,7 +75,7 @@ export function ArtifactBlock({ node, editor, selected, updateAttributes, delete
         {/* A still of the real page: no scripts, not reachable by keyboard. */}
         <div aria-hidden="true" className="relative h-47 overflow-hidden border-b border-border bg-surface-2 md:border-r md:border-b-0">
           <iframe
-            src={artifactUrl(artifact.artifactId)}
+            src={urlOf(artifact.artifactId)}
             sandbox=""
             loading="lazy"
             tabIndex={-1}

@@ -74,6 +74,7 @@ Models: `FollowUp`, `FollowUpUpdate` (append-only), `FollowUpFile`
 ### Notes — PRD §5.4 · DS "Notes F layout"
 Models: `Note` → `NoteSection` → `NotePage` (TipTap JSON), `NoteArtifact` (HTML pages, by id from the JSON)
 - Routes: `app/(app)/notes/page.tsx`, `app/(app)/notes/new/page.tsx`, `app/(app)/notes/[noteId]/page.tsx`, `app/(app)/notes/[noteId]/edit/page.tsx`
+- Public link: `app/share/[token]/page.tsx` + `not-found.tsx`, `app/api/shared-notes/[token]/[artifactId]/route.ts`, `components/notes/ShareDialog.tsx` (popup), `components/notes/reader-props.tsx` (note → `NoteReader` props), `getSharedNote` / `setNoteShared` in `lib/note-store.ts`
 - Actions: `actions/notes.ts` (incl. `importNotebook` and `saveNotebookDetails` for Ask) · Lib: `lib/note-store.ts` (data), `lib/notes.ts` (shapes/schemas), `lib/note-import.ts` (pasted document → pages), `lib/note-icons.ts`, `lib/note-colors.ts`
 - List: `components/notes/NoteLibrary.tsx` · Section tabs for reading and editing: `SectionTabs.tsx` · Read: `NoteReader.tsx`, `NoteViewer.tsx`, `smooth-scroll.ts`, `doc-height.ts`
 - Edit: `components/notes/NoteForm.tsx`, `SectionPanel.tsx` (section name, its pages), `PageEditor.tsx`, `RichTextEditor.tsx`, `editor-extensions.ts`, `CodeBlock.tsx`, `NoteIcon.tsx`, `NoteIconPicker.tsx`
@@ -148,9 +149,9 @@ Bearer token, no cookie; `/api/mobile/*` is public in the proxy and checks its o
 - UI: `components/home/home-page.tsx`, `feature-showcase.tsx`, `doodles.tsx`, `recap-avatar.tsx`, `screen-motion.tsx`
 
 ### Shell & navigation — DS §8 "Shell" · Recipes §4
-- `components/shell/app-shell.tsx`, `app-nav.tsx`, `nav-items.ts` (`PRIMARY_NAV`, `navFor`), `menu.tsx`, `page-head.tsx` (`PageHead`, current header), `page-header.tsx` (older `PageHeader`), `page-motion.tsx` (pathname-keyed wrapper; entrance is CSS `.app-page-motion`), `coming-soon-page.tsx`
+- `components/shell/app-shell.tsx`, `app-nav.tsx`, `nav-items.ts` (`PRIMARY_NAV`, `navFor`), `menu.tsx`, `page-head.tsx` (`PageHead`), `page-motion.tsx` (pathname-keyed wrapper; entrance is CSS `.app-page-motion`)
 - Shared loading placeholder for every signed-in page (enables prefetch of dynamic routes): `app/(app)/loading.tsx`
-- Coming soon / retired routes: `app/(app)/settings/page.tsx`
+- Redirect to Profile: `app/(app)/settings/page.tsx`
 
 ### UI primitives — DS §8 "Primitives" · Recipes §7
 `components/ui/button.tsx`, `field.tsx`, `input.tsx`, `select.tsx`, `textarea.tsx`, `badge.tsx` (`TicketId`), `modal.tsx`, `confirmation-dialog.tsx`, `empty-state.tsx`, `toast.tsx`, `mui-provider.tsx`, `components/cn.ts`

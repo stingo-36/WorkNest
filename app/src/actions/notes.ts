@@ -8,7 +8,7 @@ import * as store from "@/lib/note-store";
 import { noteSchema, type NoteInput } from "@/lib/notes";
 import { fail, ok, parseOrFail } from "@/lib/result";
 import { requireUserId } from "@/lib/session";
-import { notebookDetailsSchema, notebookImportSchema, notePageContentSchema } from "@/lib/validation";
+import { notebookDetailsSchema, notebookImportSchema, notePageContentSchema, noteShareSchema } from "@/lib/validation";
 
 /**
  * Notes server actions.
@@ -192,4 +192,18 @@ export async function saveNotePage(input: unknown) {
     revalidatePath(`/notes/${noteId}`);
   }
   return ok({ id: pageId });
+}
+
+/** Turn a notebook's public link on or off. Returns the link's secret, or null when it is off. */
+export async function setNoteShared(input: unknown) {
+  const userId = await requireUserId();
+  const parsed = parseOrFail(noteShareSchema, input);
+  if (!parsed.ok) return parsed;
+  const { noteId, shared } = parsed.data;
+
+  const saved = await store.setNoteShared(userId, noteId, shared);
+  if (!saved) return fail("NOT_FOUND", "That notebook no longer exists.");
+  revalidatePath("/notes");
+  revalidatePath(`/notes/${noteId}`);
+  return ok(saved);
 }

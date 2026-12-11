@@ -99,6 +99,8 @@ export type NoteSummary = {
   iconName: string | null;
   iconLibrary: string | null;
   favorite: boolean;
+  /** when its public link was turned on; null while private */
+  sharedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   /** sections and their pages in editor order: names and ids, never the page bodies */

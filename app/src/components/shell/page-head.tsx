@@ -35,7 +35,7 @@ export function PageHead({
         {/* Ocean v2 (2026-11-02): optional eyebrow (meta) above one shared title size.
             Phones: keep clear of the account avatar floating top-right. */}
         <div className="flex min-w-0 flex-col gap-1 max-md:pr-14">
-          {meta ? <p className="text-2xs font-semibold tracking-[0.12em] text-text-muted uppercase" suppressHydrationWarning>{meta}</p> : null}
+          {meta ? <p className="text-sm text-text-muted" suppressHydrationWarning>{meta}</p> : null}
           <h1 className="page-title [overflow-wrap:anywhere]">{title}</h1>
         </div>
         {description ? <p className="max-w-[65ch] text-base text-text-muted">{description}</p> : null}

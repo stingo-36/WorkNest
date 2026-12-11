@@ -13,7 +13,7 @@ main#main > div:has(.db), main#main > div > div:has(> .db) { display: flex; widt
 .db-band { display: grid; gap: 1.5rem; padding: 1.25rem var(--db-pad) 1.5rem; background: var(--c-sidebar); color: #ffffff; }
 .db-band :is(a, button):focus-visible { outline-color: #ffffff; }
 .db-hello { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.25rem 2rem; }
-.app-shell main .db-band h1 { color: #ffffff; font-family: var(--font-heading); font-size: 2.25rem; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; }
+.app-shell main .db-band h1 { color: #ffffff; font-family: var(--font-heading); font-size: var(--page-title-size); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
 .db-band p { margin-top: 0.375rem; color: #bcc7d3; }
 .db-log { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; }
 .db-log p { margin: 0; }
@@ -28,7 +28,7 @@ main#main > div:has(.db), main#main > div > div:has(> .db) { display: flex; widt
 .db-figures a:hover span > span { text-decoration: underline; text-underline-offset: 0.25rem; }
 
 /* The work */
-.db-main, .db-rail { display: grid; min-width: 0; align-content: start; padding: 1.75rem var(--db-pad) 2.5rem; }
+.db-main, .db-rail { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); align-content: start; padding: 1.75rem var(--db-pad) 2.5rem; }
 .db-main { gap: 2.75rem; }
 .db-rail { gap: 2.25rem; background: var(--db-rail); --db-rule: #c6d2de; }
 .app-shell main .db-main h2 { font-family: var(--font-heading); font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }

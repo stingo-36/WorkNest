@@ -1,9 +1,9 @@
 "use client";
 
-import { differenceInDays, formatDistance } from "date-fns";
-import { ArrowUpRight, FolderGit2, Lock, RefreshCw, Search, TriangleAlert } from "lucide-react";
+import { format, formatDistanceStrict } from "date-fns";
+import { ArrowUpRight, Check, Copy, FolderGit2, Globe, Lock, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, useTransition, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { checkGithub } from "@/actions/github";
 import { Button } from "@/components/ui/button";
@@ -12,18 +12,10 @@ import { toast } from "@/components/ui/toast";
 import { GITHUB_PROBLEMS, needsNewToken, type GithubProblem } from "@/lib/github-problems";
 
 /** Mirrors of lib/github.ts Repo and GithubConnectionView (that module is server-only). */
-type Repo = { id: number; name: string; owner: string; description: string; url: string; language: string; updatedAt: string | null; isPrivate: boolean; isFork: boolean; isArchived: boolean };
+type Repo = { id: number; name: string; owner: string; description: string; url: string; language: string; updatedAt: string | null; pushedAt: string | null; isPrivate: boolean; isFork: boolean; isArchived: boolean };
 type Connection = { id: string; owner: string; checkedAt: string | null; problem: GithubProblem | null; partial: boolean };
 
 const STALE_MS = 10 * 60 * 1000;
-
-/** Newest first; a repository goes in the first group it fits. */
-const AGES = [
-  { label: "This week", days: 7 },
-  { label: "This month", days: 30 },
-  { label: "This year", days: 365 },
-  { label: "Longer ago", days: Infinity },
-];
 
 const SHOWN = [
   { key: "all", label: "All" },
@@ -32,15 +24,65 @@ const SHOWN = [
 ] as const;
 type Shown = (typeof SHOWN)[number]["key"];
 
+const SORTS = {
+  recent: { label: "Last push", compare: (a: Repo, b: Repo) => (whenOf(b) ?? "").localeCompare(whenOf(a) ?? "") },
+  name: { label: "Name", compare: (a: Repo, b: Repo) => a.name.localeCompare(b.name) },
+  // No language goes last.
+  language: { label: "Language", compare: (a: Repo, b: Repo) => Number(!a.language) - Number(!b.language) || a.language.localeCompare(b.language) || a.name.localeCompare(b.name) },
+};
+type Sort = keyof typeof SORTS;
+
+/** A push is what matters; GitHub's "updated" also moves for a new star or description. */
+const whenOf = (repo: Repo) => repo.pushedAt ?? repo.updatedAt;
+const keyOf = (repo: Repo) => `${repo.owner}/${repo.id}`;
+
+/** Everything about the chosen repository, on graphite. Beside the list from 64rem, under its row before that. */
+function RepoDetails({ repo, manyOwners, inline }: { repo: Repo; manyOwners: boolean; inline?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  const when = whenOf(repo);
+  const address = `${repo.url}.git`;
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      toast.error("Couldn't copy. Select the address and copy it yourself.");
+    }
+  }
+
+  return (
+    <div className="gh-open" data-inline={inline || undefined}>
+      <div>
+        <p className="gh-kind">{repo.isPrivate ? <Lock aria-hidden="true" /> : <Globe aria-hidden="true" />}{repo.isPrivate ? "Private" : "Public, anyone can see it"}</p>
+        {inline ? null : <h2>{repo.name}</h2>}
+        {manyOwners || repo.isFork || repo.isArchived ? <p className="gh-extra">{[manyOwners ? `Belongs to ${repo.owner}.` : "", repo.isFork ? "A fork of another repository." : "", repo.isArchived ? "Archived, so it can’t change." : ""].filter(Boolean).join(" ")}</p> : null}
+      </div>
+      <p className="gh-about">{repo.description || "No description on GitHub yet."}</p>
+      <dl>
+        <div><dt>{repo.pushedAt ? "Last push" : "Last change"}</dt><dd>{when ? <time dateTime={when}>{format(new Date(when), "d MMM yyyy")}</time> : "Unknown"}</dd></div>
+        <div><dt>Language</dt><dd>{repo.language || "None"}</dd></div>
+      </dl>
+      <a href={repo.url} target="_blank" rel="noreferrer" className="gh-go">Open on GitHub<ArrowUpRight aria-hidden="true" /><span className="sr-only">(new tab)</span></a>
+      <div className="gh-copy">
+        <code>{address}</code>
+        <button type="button" aria-label={`Copy the address of ${repo.name}`} onClick={() => void copy()}>{copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}{copied ? "Copied" : "Copy"}</button>
+      </div>
+    </div>
+  );
+}
+
 /**
- * /repositories: every repository the connected tokens can see, by when it last
- * changed. Private ones are ice blue with a lock, public ones pale graphite. The list is
- * the saved one; it is read again with Refresh, and when the page opens and the
- * last check is over 10 minutes old.
+ * /repositories: every repository the connected tokens can see, in one list with the
+ * chosen one open beside it (2026-12-11). The list is the saved one; it is read again
+ * with Refresh, and when the page opens and the last check is over 10 minutes old.
  */
 export function RepositoriesBoard({ connections, repos, now }: { connections: Connection[]; repos: Repo[]; now: string }) {
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState<Shown>("all");
+  const [sort, setSort] = useState<Sort>("recent");
+  const [picked, setPicked] = useState<string | null>(null);
   const [checking, startCheck] = useTransition();
   const opened = useRef(false);
 
@@ -80,14 +122,8 @@ export function RepositoriesBoard({ connections, repos, now }: { connections: Co
     return words.every((word) => text.includes(word));
   });
   const counts = { all: matching.length, public: matching.filter((repo) => !repo.isPrivate).length, private: matching.filter((repo) => repo.isPrivate).length };
-  const visible = matching.filter((repo) => shown === "all" || repo.isPrivate === (shown === "private"));
-  const groups = AGES.map((age, index) => ({
-    ...age,
-    repos: visible.filter((repo) => {
-      const days = repo.updatedAt ? differenceInDays(new Date(now), new Date(repo.updatedAt)) : Infinity;
-      return AGES.findIndex((item) => days < item.days || item.days === Infinity) === index;
-    }),
-  })).filter((group) => group.repos.length);
+  const visible = matching.filter((repo) => shown === "all" || repo.isPrivate === (shown === "private")).sort(SORTS[sort].compare);
+  const chosen = visible.find((repo) => keyOf(repo) === picked) ?? visible[0];
   const troubled = connections.filter((item) => item.problem);
   const partial = connections.filter((item) => item.partial);
   const manyOwners = new Set(repos.map((repo) => repo.owner)).size > 1;
@@ -116,42 +152,50 @@ export function RepositoriesBoard({ connections, repos, now }: { connections: Co
 
       {repos.length ? (
         <>
-          <div role="group" aria-label="Show" className="gh-split">
-            {SHOWN.map(({ key, label }) => (
-              <button key={key} type="button" data-kind={key} aria-pressed={shown === key} style={{ "--gh-part": key === "all" ? undefined : counts[key] } as CSSProperties} onClick={() => setShown(key)}>
-                <b>{counts[key]}</b>
-                <span>{key === "private" ? <Lock aria-hidden="true" /> : null}{label}</span>
-              </button>
-            ))}
-          </div>
-
-          {groups.map((group) => (
-            <section key={group.label} aria-label={group.label} className="gh-group">
-              <h2>{group.label} <span>{group.repos.length}</span></h2>
-              <ul>
-                {group.repos.map((repo) => (
-                  <li key={`${repo.owner}/${repo.id}`}>
-                    <a href={repo.url} target="_blank" rel="noreferrer" className="gh-repo" data-private={repo.isPrivate || undefined}>
-                      <span className="gh-kind">
-                        {repo.isPrivate ? <Lock aria-hidden="true" /> : null}
-                        {repo.isPrivate ? "Private" : "Public"}{repo.isFork ? " · Fork" : ""}{repo.isArchived ? " · Archived" : ""}
-                        <ArrowUpRight aria-hidden="true" />
-                      </span>
-                      {manyOwners ? <span className="gh-owner">{repo.owner}</span> : null}
-                      <b>{repo.name}</b>
-                      {repo.description ? <span className="gh-about">{repo.description}</span> : null}
-                      <span className="gh-meta">
-                        {repo.language ? <i>{repo.language}</i> : null}
-                        {repo.updatedAt ? <time dateTime={repo.updatedAt}>{formatDistance(new Date(repo.updatedAt), new Date(now), { addSuffix: true })}</time> : null}
-                      </span>
-                      <span className="sr-only">Opens GitHub in a new tab</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
+          <div className="gh-two">
+            <section aria-label="Your repositories" className="gh-list">
+              <div className="gh-bar">
+                <div role="group" aria-label="Show">
+                  {SHOWN.map(({ key, label }) => (
+                    <button key={key} type="button" aria-pressed={shown === key} onClick={() => setShown(key)}>{label} <span>{counts[key]}</span></button>
+                  ))}
+                </div>
+                <label>
+                  Sort by
+                  <select value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
+                    {Object.entries(SORTS).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                </label>
+              </div>
+              {visible.length ? (
+                <ul>
+                  {visible.map((repo) => {
+                    const key = keyOf(repo);
+                    const when = whenOf(repo);
+                    const ago = when ? formatDistanceStrict(new Date(when), new Date(now), { addSuffix: true }) : "";
+                    return (
+                      <li key={key}>
+                        {/* data-picked: on a phone nothing is open until a row is tapped. */}
+                        <button type="button" className="gh-row" aria-pressed={repo === chosen} data-picked={key === picked || undefined} onClick={() => setPicked(key)}>
+                          <span className="gh-icon">{repo.isPrivate ? <Lock aria-hidden="true" /> : <FolderGit2 aria-hidden="true" />}</span>
+                          <span className="gh-name">
+                            <b>{repo.name}</b>
+                            {repo.isPrivate ? <span className="sr-only">Private</span> : null}
+                            <span className="gh-line">{repo.description || (manyOwners ? repo.owner : "No description")}</span>
+                            <span className="gh-short">{[repo.language, ago].filter(Boolean).join(", ")}</span>
+                          </span>
+                          <span className="gh-lang">{repo.language}</span>
+                          <span className="gh-when">{ago}</span>
+                        </button>
+                        {key === picked ? <RepoDetails repo={repo} manyOwners={manyOwners} inline /> : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : <p role="status" className="gh-none">{query.trim() ? `Nothing matches “${query.trim()}”.` : `No ${shown} repositories.`}</p>}
             </section>
-          ))}
-          {groups.length ? null : <p role="status" className="gh-none">{query.trim() ? `Nothing matches “${query.trim()}”.` : `No ${shown} repositories.`}</p>}
+            {chosen ? <aside aria-label="Chosen repository" className="gh-side"><RepoDetails key={keyOf(chosen)} repo={chosen} manyOwners={manyOwners} /></aside> : null}
+          </div>
           {partial.length ? <p className="gh-note">GitHub didn’t send the whole list for {partial.map((item) => item.owner).join(", ")}. Its search stops at 1,000 repositories, so the ones changed longest ago may be missing.</p> : null}
         </>
       ) : troubled.length ? null : (

@@ -108,7 +108,7 @@ export function SectionPanel({
 function PageRow({ page, current, flagged, onPick, onUp, onDown }: { page: PageDraft; current: boolean; flagged: boolean; onPick: () => void; onUp?: () => void; onDown?: () => void }) {
   const controls = useDragControls();
   const name = page.title.trim() || "Untitled page";
-  const arrow = "grid h-11 w-9 shrink-0 cursor-pointer place-items-center rounded-md text-text hover:bg-surface disabled:pointer-events-none disabled:opacity-35 md:h-9 md:w-7";
+  const arrow = "grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-md text-text hover:bg-surface disabled:pointer-events-none disabled:opacity-35 md:h-9 md:w-7";
   return (
     <Reorder.Item as="li" value={page} dragListener={false} dragControls={controls} className={cn("flex shrink-0 items-center rounded-lg", current ? "bg-primary-subtle" : "bg-surface hover:bg-[var(--c-bg)]")}>
       {/* Pointer only: the arrows on the open page are the keyboard's way to move it. */}

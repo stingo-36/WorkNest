@@ -1,5 +1,7 @@
 import "server-only";
 
+import { randomBytes } from "node:crypto";
+
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { NoteDetail, NoteInput, NoteSummary } from "@/lib/notes";
@@ -50,6 +52,7 @@ export async function listNotes(userId: string): Promise<NoteSummary[]> {
       iconName: true,
       iconLibrary: true,
       favorite: true,
+      sharedAt: true,
       createdAt: true,
       updatedAt: true,
       sections: {
@@ -284,11 +287,46 @@ export async function updateNoteDetails(
   return result.count > 0;
 }
 
-/** Move to trash. Nothing leaves the database here. */
+/** The secret in this note's public link, or null while it is private. */
+export async function getShareToken(userId: string, noteId: string) {
+  const note = await prisma.note.findFirst({ where: { id: noteId, userId, deletedAt: null }, select: { shareToken: true } });
+  return note?.shareToken ?? null;
+}
+
+/**
+ * Turns a note's public link on or off. Off forgets the secret, so the old link
+ * never works again and turning it back on makes a new one. `null` when the note
+ * isn't this user's.
+ */
+export async function setNoteShared(userId: string, noteId: string, shared: boolean): Promise<{ token: string | null } | null> {
+  const note = await prisma.note.findFirst({ where: { id: noteId, userId, deletedAt: null }, select: { shareToken: true, updatedAt: true } });
+  if (!note) return null;
+  if (shared === Boolean(note.shareToken)) return { token: note.shareToken };
+  const token = shared ? randomBytes(18).toString("base64url") : null;
+  const saved = await prisma.note.updateMany({
+    where: { id: noteId, userId, deletedAt: null },
+    // Sharing isn't an edit, so the note keeps its place and its "edited" date.
+    data: { shareToken: token, sharedAt: shared ? new Date() : null, updatedAt: note.updatedAt },
+  });
+  return saved.count > 0 ? { token } : null;
+}
+
+const isShareToken = (token: string) => /^[\w-]{24}$/.test(token);
+
+/**
+ * The note behind a public link. The only read here without a `userId`: holding
+ * the link is the permission. Nothing about the owner is selected.
+ */
+export async function getSharedNote(token: string): Promise<NoteDetail | null> {
+  if (!isShareToken(token)) return null;
+  return prisma.note.findFirst({ where: { shareToken: token, deletedAt: null }, select: TREE_SELECT });
+}
+
+/** Move to trash, which also ends its public link. Nothing else leaves the database here. */
 export async function trashNote(userId: string, noteId: string) {
   const result = await prisma.note.updateMany({
     where: { id: noteId, userId, deletedAt: null },
-    data: { deletedAt: new Date() },
+    data: { deletedAt: new Date(), shareToken: null, sharedAt: null },
   });
   return result.count > 0;
 }

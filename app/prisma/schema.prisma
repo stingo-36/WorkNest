@@ -547,6 +547,9 @@ model Note {
   favorite    Boolean   @default(false)
   /// set when the note is moved to trash; null means live
   deletedAt   DateTime?
+  /// the secret in its public link (/share/<token>); null means private
+  shareToken  String?   @unique
+  sharedAt    DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
