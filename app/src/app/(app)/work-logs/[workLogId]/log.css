@@ -64,7 +64,9 @@ a.lg-step:hover { background: var(--c-surface-3); }
 .lg-project { margin-top: 0.25rem; color: var(--c-text-muted); }
 .lg .lg-did .worklog-prose { font-size: 1rem; }
 .lg-item > .lg-empty { margin-top: 0.375rem; }
-.lg-history { margin-top: 0.75rem; padding: 0.25rem 0.875rem; border-radius: 0.875rem; background: #f6f8fa; color: var(--c-text-muted); }
+/* Night: the page's rules and soft fills take the night greys. */
+.dark .lg { --lg-line: #2a3340; --lg-rule: #232b36; --lg-soft: #1f262f; --lg-field: #7d8a9b; --lg-hist: #1f262f; }
+.lg-history { margin-top: 0.75rem; padding: 0.25rem 0.875rem; border-radius: 0.875rem; background: var(--lg-hist, #f6f8fa); color: var(--c-text-muted); }
 /* Direct children only: an update's own bullets are `li` too. */
 .lg-history > li { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 0.75rem; padding: 0.625rem 0; }
 .lg-history > li + li { border-top: 1px solid var(--lg-rule); }

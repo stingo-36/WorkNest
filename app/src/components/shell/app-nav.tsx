@@ -11,6 +11,7 @@ import { InstallAppMenuItem } from "@/components/pwa/install-app";
 import { useQuickLog } from "@/components/quick-log/quick-log";
 import { Menu, MenuSeparator, menuItemClass } from "@/components/shell/menu";
 import { isActivePath, navFor, type NavItem } from "@/components/shell/nav-items";
+import { ThemeMenuItem } from "@/components/shell/theme";
 
 export type ShellUser = {
   id: string;
@@ -286,6 +287,7 @@ function AccountMenu({ user, side, variant }: { user: ShellUser; side: "top" | "
         </Link>
       </div>
 
+      <ThemeMenuItem />
       <InstallAppMenuItem />
 
       <form action={logout}>

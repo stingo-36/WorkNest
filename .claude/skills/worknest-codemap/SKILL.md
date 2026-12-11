@@ -149,7 +149,7 @@ Bearer token, no cookie; `/api/mobile/*` is public in the proxy and checks its o
 - UI: `components/home/home-page.tsx`, `feature-showcase.tsx`, `doodles.tsx`, `recap-avatar.tsx`, `screen-motion.tsx`
 
 ### Shell & navigation — DS §8 "Shell" · Recipes §4
-- `components/shell/app-shell.tsx`, `app-nav.tsx`, `nav-items.ts` (`PRIMARY_NAV`, `navFor`), `menu.tsx`, `page-head.tsx` (`PageHead`), `page-motion.tsx` (pathname-keyed wrapper; entrance is CSS `.app-page-motion`)
+- `components/shell/app-shell.tsx`, `app-nav.tsx`, `nav-items.ts` (`PRIMARY_NAV`, `navFor`), `menu.tsx`, `page-head.tsx` (`PageHead`), `page-motion.tsx` (pathname-keyed wrapper; entrance is CSS `.app-page-motion`), `theme.tsx` (`ThemeSync`, `ThemeMenuItem`, `THEME_BOOT_SCRIPT`: dark mode for the workspace)
 - Shared loading placeholder for every signed-in page (enables prefetch of dynamic routes): `app/(app)/loading.tsx`
 - Redirect to Profile: `app/(app)/settings/page.tsx`
 

@@ -1,5 +1,6 @@
 
 import { AppShell } from "@/components/shell/app-shell";
+import { THEME_BOOT_SCRIPT, ThemeSync } from "@/components/shell/theme";
 import { MuiProvider } from "@/components/ui/mui-provider";
 import { requireUser } from "@/lib/session";
 import { getUserSettings } from "@/lib/user-settings";
@@ -23,6 +24,8 @@ export default async function AppLayout({
 
   return (
     <MuiProvider>
+    <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+    <ThemeSync />
     <AppShell
       user={{
         id: user.id,

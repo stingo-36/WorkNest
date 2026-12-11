@@ -1,12 +1,13 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 
 import { checkGroqKey, checkOpenRouterKey, clearGroqKey, clearOpenRouterKey, getAiSettings, saveGroqKey, saveOpenRouterKey, saveOpenRouterModel } from "@/lib/ai-settings";
 import { changeUserPassword } from "@/lib/account-security";
 import { prisma } from "@/lib/prisma";
 import { fail, ok, parseOrFail } from "@/lib/result";
 import { requireUserId } from "@/lib/session";
+import { userSettingsTag } from "@/lib/user-settings";
 import { changePasswordSchema, saveGroqKeySchema, saveOpenRouterKeySchema, saveOpenRouterModelSchema, updateProfileSchema } from "@/lib/validation";
 
 /** Profile settings: name, sprint calendar, and whether tickets are used. */
@@ -27,6 +28,7 @@ export async function updateProfile(input: unknown) {
   });
 
   // Nav, sprint calendars and ticket sections all read these settings.
+  revalidateTag(userSettingsTag(userId), { expire: 0 }); // expire now: the next read must see the save
   revalidatePath("/", "layout");
   return ok({ saved: true });
 }

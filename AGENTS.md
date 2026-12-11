@@ -113,7 +113,7 @@ App-only scripts: `npm --prefix app run <script>` — see `Architecture.md` §8.
 **UI**
 - Design tokens only — no raw hex, px font sizes or ad-hoc shadows (see
   `Design-System.md` §10). Reuse `components/ui/*` primitives.
-- Light only. Responsive at 375 / 768 / 1024 / 1440 with no horizontal page scroll;
+- Light and dark (workspace only, `Design-System.md` §1): use tokens so both work, and give a page that defines its own greys a `.dark` line. Responsive at 375 / 768 / 1024 / 1440 with no horizontal page scroll;
   the nav stays on one line; no `sm:` classes (that breakpoint doesn't exist).
 - For visual work, follow `Design-System.md` first; the project design skills in
   `.claude/skills/` (see `skills.md` §13) are the deeper reference.

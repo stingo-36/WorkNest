@@ -88,7 +88,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // Light-only site: the browser chrome matches the app's page tint.
+  // The browser chrome matches the app's page tint. Pages are light unless the
+  // workspace's dark class is on, which sets its own color-scheme.
   themeColor: "#f2f8fe",
   colorScheme: "light",
   // Edge to edge on notched phones; the dock and shell pad with safe-area insets.
@@ -105,6 +106,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`h-full ${inter.variable} ${sora.variable} ${jetbrainsMono.variable} ${jakarta.variable} ${dmSerif.variable} ${gabarito.variable} ${geist.variable} ${geistMono.variable}`}
     >
       <body className="flex min-h-full flex-col bg-bg text-text">

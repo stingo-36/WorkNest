@@ -3,7 +3,7 @@
 import { ArrowUpRight, Check, Clipboard, Pencil, Star, Trash2 } from "lucide-react";
 import Autocomplete from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { createResource, deleteResource, toggleResourceFavorite, updateResource } from "@/actions/content";
@@ -286,23 +286,28 @@ function useRemove(resource: ResourceItem) {
 function FavoriteButton({ resource, className }: { resource: ResourceItem; className?: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // The star flips at once; if the save fails, React drops it back when the transition ends.
+  const [favorite, setFavorite] = useOptimistic(resource.favorite);
   return (
     <Button
       variant="ghost"
       size="sm"
       iconOnly
-      disabled={pending}
-      aria-pressed={resource.favorite}
-      aria-label={resource.favorite ? `Remove ${resource.title} from favourites` : `Add ${resource.title} to favourites`}
-      title={resource.favorite ? "Remove from favourites" : "Add to favourites"}
-      onClick={() => startTransition(async () => {
-        const result = await toggleResourceFavorite({ resourceId: resource.id, favorite: !resource.favorite });
-        if (!result.ok) { toast.error(result.error.message); return; }
-        router.refresh();
-      })}
-      className={cn("relative z-10", resource.favorite ? "text-warning" : "text-text-subtle hover:text-text", className)}
+      aria-pressed={favorite}
+      aria-label={favorite ? `Remove ${resource.title} from favourites` : `Add ${resource.title} to favourites`}
+      title={favorite ? "Remove from favourites" : "Add to favourites"}
+      onClick={() => {
+        if (pending) return;
+        startTransition(async () => {
+          setFavorite(!favorite);
+          const result = await toggleResourceFavorite({ resourceId: resource.id, favorite: !favorite });
+          if (!result.ok) { toast.error(result.error.message); return; }
+          router.refresh();
+        });
+      }}
+      className={cn("relative z-10", favorite ? "text-warning" : "text-text-subtle hover:text-text", className)}
     >
-      <Star aria-hidden="true" className={cn(resource.favorite && "fill-current")} />
+      <Star aria-hidden="true" className={cn(favorite && "fill-current")} />
     </Button>
   );
 }

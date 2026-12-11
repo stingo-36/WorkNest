@@ -5,7 +5,7 @@
 > and `app/src/app/(auth)/auth-motion.css` (login / register). This file explains the system and the rules. If you change a token,
 > update the table here in the same change.
 >
-> Last synced with the codebase: **2026-12-11**
+> Last synced with the codebase: **2026-12-12**
 
 ---
 
@@ -20,12 +20,18 @@ one world's variables into another.
 | **Homepage** | `.home` | `/` | `--h-*`, Graphite and ice values, in `(marketing)/home.css` |
 | **Sign-in** | `.auth-shell` | `/login`, `/register` | `--a-*`/`--c-*`, Graphite and ice values, in `(auth)/auth-motion.css` |
 
-**Light only.** The theme toggle and theme provider were removed; `viewport.colorScheme`
-is `light` and the page `themeColor` is the page tint `#f2f8fe`; the install manifest
-uses ink `#0c4a6e` for standalone system chrome. The `.dark` / `.dark .app-shell` token blocks
-and `--pf-*` night values still exist in the CSS, but **nothing applies the `.dark`
-class** — treat them as dormant. Don't build new dark-mode UI unless dark mode is
-reintroduced on purpose (and then update this file and `Memory.md`).
+**Light and dark.** The signed-in workspace has a Dark mode / Light mode row in the account menu
+(`components/shell/theme.tsx`, saved as `wn-theme`; with nothing saved the device decides). The `dark` class
+goes on `<html>` from a boot script in `app/(app)/layout.tsx` and is removed on leaving the workspace, so the
+homepage, sign-in and shared notes stay light. `viewport.colorScheme` is `light`; `.dark` sets its own
+`color-scheme`. The page `themeColor` is `#f2f8fe` and the install manifest uses ink `#0c4a6e`.
+
+Night values: `.dark` and `.dark .app-shell` (Ocean pages); a Graphite-and-ice block in `globals.css` after the
+light graphite blocks (`#0f1318` page, `#171c23` / `#1f262f` / `#2a3340` surfaces, `#e6ebf1` text, `#2f6fe0` blue
+with white labels, hover `#2459c4` (darker, so white stays above 4.5:1), `#8ab4ff` for blue text). The sidebar graphite is the same in both themes. Pastel surfaces
+(contribution tracks, achievement cards, the Reports desk, repository warnings, Quick log, Resources paper
+sheets) stay daylight islands with their own ink. A page file that defines its own greys needs a `.dark` line
+for them (`dashboard.css`, `log.css`).
 
 ## 2. Workspace palette (`.app-shell`) — Ocean
 
