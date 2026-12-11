@@ -46,6 +46,7 @@ export function ContributionsBoard({ rows, mac, drupal }: { rows: ContributionRo
 
   return (
     <div className="ct tk-focus">
+      <div className="ct-sticky">
       <header className="ct-head">
         <div>
           <h1>Contributions</h1>
@@ -59,17 +60,20 @@ export function ContributionsBoard({ rows, mac, drupal }: { rows: ContributionRo
         <Button variant="secondary" size="lg" disabled={checking} aria-busy={checking || undefined} title="Load the latest from drupal.org" onClick={refresh}><RefreshCw className={checking ? "animate-spin" : undefined} aria-hidden="true" />{checking ? "Refreshing" : "Refresh"}</Button>
         <Button size="lg" onClick={() => setForm({})}><Plus aria-hidden="true" />Add contribution</Button>
       </header>
-
-      {all.length === 0 ? (
-        <EmptyState icon={GitPullRequest} title="No contributions yet" description="Add your drupal.org username or connect your Mac, and your fixes appear here." />
-      ) : (
-        <div className="ct-tracks">
-          <div className="ct-steps" aria-hidden="true">
+      {all.length ? (
+        <div className="ct-steps" aria-hidden="true">
             {CONTRIBUTION_STEPS.map(({ key, column }) => {
               const Icon = STEP_ICON[key];
               return <p key={key}><Icon /><b>{column}</b><span>{shown.filter((row) => row.steps[key]).length}</span></p>;
             })}
           </div>
+      ) : null}
+      </div>
+
+      {all.length === 0 ? (
+        <EmptyState icon={GitPullRequest} title="No contributions yet" description="Add your drupal.org username or connect your Mac, and your fixes appear here." />
+      ) : (
+        <div className="ct-tracks">
 
           {groups.map((group) => (
             <section key={group.key} aria-labelledby={`ct-${group.key}`}>
@@ -82,25 +86,25 @@ export function ContributionsBoard({ rows, mac, drupal }: { rows: ContributionRo
                   const doneOn = row.doneAt ? format(new Date(row.doneAt), "d MMM") : "";
                   return (
                     <li key={row.id}>
-                      <button
-                        type="button"
-                        className="ct-track"
-                        data-status={group.key}
-                        aria-expanded={openId === row.id}
-                        style={{ "--ct-reach": `${(reach / CONTRIBUTION_STEPS.length) * 100}%` } as CSSProperties}
-                        onClick={(event) => { opener.current = event.currentTarget; setOpenId(openId === row.id ? null : row.id); }}
-                      >
-                        <span className="ct-name">
-                          <b>{row.module}</b>
-                          <span>{row.title}</span>
-                        </span>
-                        <span className="sr-only">. {reach ? `Done up to: ${CONTRIBUTION_STEPS[reach - 1]!.label}` : "Nothing done yet"}.</span>
-                        <span className="ct-end" title={row.local ?? undefined} suppressHydrationWarning>
-                          {doneOn && group.key === "merged" ? `Merged ${doneOn}` : doneOn && group.key === "closed" ? `Closed ${doneOn}` : row.next.group === "done" && group.key === "merged" ? "Merged" : row.next.label}
-                          {row.next.group !== "done" && last ? <time dateTime={last}>{format(new Date(last), "d MMM")}</time> : null}
-                        </span>
-                      </button>
-                      {row.issueNumber && row.issueUrl ? <a className="ct-issue" href={row.issueUrl} target="_blank" rel="noreferrer">Issue #{row.issueNumber}<ArrowUpRight aria-hidden="true" /></a> : null}
+                      <div className="ct-track" data-status={group.key} style={{ "--ct-reach": `${(reach / CONTRIBUTION_STEPS.length) * 100}%` } as CSSProperties}>
+                        <button
+                          type="button"
+                          className="ct-open"
+                          aria-expanded={openId === row.id}
+                          onClick={(event) => { opener.current = event.currentTarget; setOpenId(openId === row.id ? null : row.id); }}
+                        >
+                          <span className="ct-name">
+                            <b>{row.module}</b>
+                            <span>{row.title}</span>
+                          </span>
+                          <span className="sr-only">. {reach ? `Done up to: ${CONTRIBUTION_STEPS[reach - 1]!.label}` : "Nothing done yet"}.</span>
+                          <span className="ct-end" title={row.local ?? undefined} suppressHydrationWarning>
+                            {doneOn && group.key === "merged" ? `Merged ${doneOn}` : doneOn && group.key === "closed" ? `Closed ${doneOn}` : row.next.group === "done" && group.key === "merged" ? "Merged" : row.next.label}
+                            {row.next.group !== "done" && last ? <time dateTime={last}>{format(new Date(last), "d MMM")}</time> : null}
+                          </span>
+                        </button>
+                        {row.issueNumber && row.issueUrl ? <a className="ct-issue" href={row.issueUrl} target="_blank" rel="noreferrer">Issue #{row.issueNumber}<ArrowUpRight aria-hidden="true" /><span className="sr-only"> on drupal.org</span></a> : null}
+                      </div>
                     </li>
                   );
                 })}
