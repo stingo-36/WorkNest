@@ -139,7 +139,7 @@ export function ResourceLibrary({ resources, types: typeList, typeIcons, savedTa
                 {openFolder && gmail && resourceTypeKey(gmail.type) === openFolder.key ? (
                   <>
                     <p>
-                      From your “{gmail.label}” Gmail label, plus anything you add.{" "}
+                      From Gmail subjects starting “{gmail.label}”, plus anything you add.{" "}
                       <span suppressHydrationWarning>{gmail.lastSyncAt ? `Checked ${formatDistanceToNow(new Date(gmail.lastSyncAt), { addSuffix: true })}.` : "Not checked yet."}</span>
                     </p>
                     {gmail.latest ? <GmailUndoButton messageId={gmail.latest.messageId} added={gmail.latest.added} className="rf-link" /> : null}

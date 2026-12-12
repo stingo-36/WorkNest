@@ -57,7 +57,7 @@ type ListId = "people" | "projects" | "meetings" | "channels" | "resource-types"
 type Connection = { panel: Panel; name: string; state: string; text: string; ok: boolean };
 
 function connectionsOf(ai: AiSettingsView, gmail: GmailStatusView, claude: ClaudeConnectionView | null, github: GithubConnectionView[]): Connection[] {
-  const importsTo = `Turns emails labelled ${gmail.label} into ${typeMeta(gmail.resourceType).plural} resources.`;
+  const importsTo = `Turns “${gmail.label}” emails into ${typeMeta(gmail.resourceType).plural} resources.`;
   const stopped = github.find((item) => needsNewToken(item.problem));
   const repos = github.reduce((sum, item) => sum + item.repoCount, 0);
   return [
@@ -79,6 +79,9 @@ function connectionsOf(ai: AiSettingsView, gmail: GmailStatusView, claude: Claud
     : { panel: "github", name: "GitHub", state: "Not connected", text: "Shows all your public and private repositories.", ok: true },
   ];
 }
+
+/** A card in one of these states takes its app's colour. */
+const CONNECTED_STATES = ["Connected", "Your key", "Shared key"];
 
 /** "Sahil Tari" → "ST" */
 const initialsOf = (name: string) => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0].toUpperCase()).join("") || "?";
@@ -197,7 +200,7 @@ export function ProfileForm({ email, initial, lists, ai: initialAi, gmail: initi
             const Icon = PANEL_ICONS[item.panel];
             return (
               <li key={item.panel}>
-                <button type="button" data-tone={item.ok ? undefined : 3} data-broken={item.ok ? undefined : true} aria-haspopup="dialog" onClick={() => open(item.panel)}>
+                <button type="button" data-tone={item.ok ? undefined : 3} data-app={item.ok && CONNECTED_STATES.includes(item.state) ? item.panel : undefined} data-broken={item.ok ? undefined : true} aria-haspopup="dialog" onClick={() => open(item.panel)}>
                   <Icon aria-hidden="true" />
                   <strong>{item.name}</strong>
                   <b>{item.state}</b>

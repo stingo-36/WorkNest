@@ -6,7 +6,7 @@ import { open, seal } from "@/lib/secret-box";
 
 /**
  * Profile → Gmail import. One read-only Gmail account per user. New emails
- * under the chosen label are checked for modules and their original dates.
+ * whose subject starts with the chosen text are checked for modules and their original dates.
  *
  * Plain fetch against Google's OAuth and Gmail REST endpoints — no SDK. Needs
  * GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (a Google Cloud OAuth "Web" client
@@ -19,6 +19,8 @@ const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const STALE_MS = 6 * 60 * 60 * 1000;
 const MESSAGE_PAGE_SIZE = 500;
 const CHECKED_VERSION = 1;
+/** The stored rule column is still called `label`; it holds the subject prefix. */
+const DEFAULT_SUBJECT = "Drupal Daily News";
 
 export function gmailConfigured() {
   return Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
@@ -67,7 +69,7 @@ export async function connectGmail(userId: string, code: string, redirectUri: st
   const profile = await gmailGet<{ emailAddress: string }>(tokens.access_token!, "/profile");
   await prisma.gmailConnection.upsert({
     where: { userId },
-    create: { userId, email: profile.emailAddress, refreshToken: seal(tokens.refresh_token) },
+    create: { userId, label: DEFAULT_SUBJECT, email: profile.emailAddress, refreshToken: seal(tokens.refresh_token) },
     update: { email: profile.emailAddress, refreshToken: seal(tokens.refresh_token), lastSyncError: null },
   });
 }
@@ -86,7 +88,7 @@ export async function getGmailStatus(userId: string): Promise<GmailStatus> {
   return {
     configured: gmailConfigured(),
     email: connection?.email ?? null,
-    label: connection?.label ?? "Drupal Daily",
+    label: connection?.label ?? DEFAULT_SUBJECT,
     resourceType: connection?.resourceType ?? "Drupal",
     lastSyncAt: connection?.lastSyncAt?.toISOString() ?? null,
     lastSyncError: connection?.lastSyncError ?? null,
@@ -109,7 +111,6 @@ export async function disconnectGmail(userId: string) {
 
 type GmailPart = { mimeType?: string; body?: { data?: string }; parts?: GmailPart[] };
 type GmailMessage = { internalDate?: string; payload?: GmailPart & { headers?: Array<{ name: string; value: string }> } };
-type GmailLabel = { id: string; name: string };
 type GmailMessagePage = { messages?: Array<{ id: string }>; nextPageToken?: string };
 type GmailImportRule = { refreshToken: string; label: string; resourceType: string };
 
@@ -139,15 +140,10 @@ function messageDate(message: GmailMessage) {
   return Number.isFinite(sent.getTime()) ? sent : null;
 }
 
-async function listLabelMessages(accessToken: string, labelName: string) {
-  const { labels = [] } = await gmailGet<{ labels?: GmailLabel[] }>(accessToken, "/labels");
-  const label = labels.find(({ name }) => name === labelName);
-  const caseMatches = labels.filter(({ name }) => name.toLowerCase() === labelName.toLowerCase());
-  const labelId = label?.id ?? (caseMatches.length === 1 ? caseMatches[0].id : null);
-  if (!labelId) throw new Error(`Couldn't find the Gmail label “${labelName}”. Check the label name in Gmail.`);
-
+/** Gmail's search only finds the words anywhere in the subject; `startsWithSubject` does the rest. */
+async function listSubjectMessages(accessToken: string, prefix: string) {
   const ids = new Set<string>();
-  const params = new URLSearchParams({ labelIds: labelId, maxResults: String(MESSAGE_PAGE_SIZE) });
+  const params = new URLSearchParams({ q: `subject:"${prefix.replaceAll('"', " ")}"`, maxResults: String(MESSAGE_PAGE_SIZE) });
   let page: GmailMessagePage;
   do {
     page = await gmailGet<GmailMessagePage>(accessToken, `/messages?${params}`);
@@ -156,6 +152,8 @@ async function listLabelMessages(accessToken: string, labelName: string) {
   } while (page.nextPageToken);
   return [...ids];
 }
+
+const startsWithSubject = (message: GmailMessage, prefix: string) => messageHeader(message, "subject").trim().toLowerCase().startsWith(prefix.toLowerCase());
 
 async function saveGmailMessage(userId: string, rule: GmailImportRule, id: string, message: GmailMessage) {
   const sourceEmailDate = messageDate(message);
@@ -223,7 +221,7 @@ async function saveGmailMessage(userId: string, rule: GmailImportRule, id: strin
 export type SyncResult = { checked: number; added: number; matched: number };
 
 /**
- * Scan the entire label for unchecked emails and backfill legacy dates.
+ * Scan every matching subject for unchecked emails and backfill legacy dates.
  * With `onlyIfStale`, does nothing when the last check was under six hours ago.
  */
 export async function syncGmail(userId: string, { onlyIfStale = false } = {}): Promise<SyncResult | null> {
@@ -239,10 +237,10 @@ export async function syncGmail(userId: string, { onlyIfStale = false } = {}): P
     if (!refreshToken) throw new Error("The saved Gmail connection can't be read any more. Connect Gmail again.");
     const { access_token: accessToken } = await tokenRequest({ refresh_token: refreshToken, grant_type: "refresh_token" });
 
-    const ids = await listLabelMessages(accessToken!, label);
+    const ids = await listSubjectMessages(accessToken!, label);
     let checked = 0;
     let added = 0;
-    // Preserve oldest-first import order without putting an entire label's
+    // Preserve oldest-first import order without putting every match's
     // message IDs into a single database query.
     ids.reverse();
     for (let offset = 0; offset < ids.length; offset += MESSAGE_PAGE_SIZE) {
@@ -254,8 +252,9 @@ export async function syncGmail(userId: string, { onlyIfStale = false } = {}): P
       for (const id of batch) {
         const receipt = receipts.get(id);
         if (receipt?.undone || (receipt?.checkedVersion ?? 0) >= CHECKED_VERSION) continue;
-        const query = receipt && receipt.added > 0 ? "format=metadata&metadataHeaders=Date" : "format=full";
+        const query = receipt && receipt.added > 0 ? "format=metadata&metadataHeaders=Date&metadataHeaders=Subject" : "format=full";
         const message = await gmailGet<GmailMessage>(accessToken!, `/messages/${encodeURIComponent(id)}?${query}`);
+        if (!startsWithSubject(message, label)) continue;
         const count = await saveGmailMessage(userId, rule, id, message);
         if (count !== null) {
           checked++;
