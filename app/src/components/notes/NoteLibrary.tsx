@@ -6,6 +6,7 @@ import { useState, type CSSProperties } from "react";
 
 import { toggleNoteFavorite } from "@/actions/notes";
 import { cn } from "@/components/cn";
+import { PageTitle } from "@/components/notes/PageTitle";
 import { NoteIcon } from "@/components/notes/NoteIcon";
 import type { NoteSummary } from "@/lib/notes";
 
@@ -152,7 +153,7 @@ function ContinueReading({ notes, last }: { notes: LibraryNote[]; last: { noteId
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm text-sidebar-muted">Continue reading</span>
-        <span className="truncate text-lg font-semibold">{page.title}</span>
+        <span className="truncate text-lg font-semibold"><PageTitle title={page.title} /></span>
         <span className="truncate text-sm text-sidebar-muted">{note.title}, {section.title}</span>
       </span>
       <span className="flex shrink-0 items-center gap-1.5 text-base font-semibold max-md:hidden">Open <ArrowRight aria-hidden="true" className="size-4" /></span>
@@ -222,7 +223,7 @@ function Contents({ note, q, all, onToggle }: { note: LibraryNote; q: string; al
                           href={`/notes/${note.id}#page-${page.id}`}
                           className={cn("-mx-2 flex min-h-11 items-center rounded-md px-2 py-1.5 text-base text-text transition-colors hover:bg-primary-subtle md:min-h-9", hit && "bg-primary-subtle font-semibold")}
                         >
-                          <span className="min-w-0 break-words">{page.title}</span>
+                          <span className="min-w-0 break-words"><PageTitle title={page.title} /></span>
                         </Link>
                       </li>
                     );

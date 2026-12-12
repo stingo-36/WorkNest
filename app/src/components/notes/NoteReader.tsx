@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 
 import { deleteNote, toggleNoteFavorite } from "@/actions/notes";
 import { cn } from "@/components/cn";
+import { PageTitle } from "@/components/notes/PageTitle";
 import { ArtifactUrlContext } from "@/components/notes/ArtifactBlock";
 import { ArtifactStudy } from "@/components/notes/ArtifactStudy";
 import type { ArtifactAttrs } from "@/components/notes/editor-extensions";
@@ -189,7 +190,7 @@ export function NoteReader({
       section?.pages.map((page, at) => (
         <article key={page.id} id={pageAnchor(page.id)} aria-labelledby={`${pageAnchor(page.id)}-title`} className={cn("min-w-0", at > 0 && "mt-10 border-t border-border pt-9")}>
           <h2 id={`${pageAnchor(page.id)}-title`} className="mb-4 text-3xl leading-tight font-bold text-balance break-words text-text" style={{ fontFamily: "var(--font-heading)" }}>
-            {page.title}
+            <PageTitle title={page.title} />
           </h2>
           <NoteViewer content={edited[page.id] ?? page.content} priority={at < 2} onOpenArtifact={openers[page.id]} />
         </article>
@@ -249,7 +250,7 @@ export function NoteReader({
                             aria-current={!q && page === active ? "location" : undefined}
                             className="min-h-11 w-full cursor-pointer rounded-lg px-3 py-2 text-left text-base break-words text-text transition-colors hover:bg-[var(--c-bg)] aria-[current]:bg-primary-subtle aria-[current]:font-semibold"
                           >
-                            {page.title}
+                            <PageTitle title={page.title} />
                             {q ? <span className="block text-sm font-normal text-text-muted">{home.title}</span> : null}
                           </button>
                         </li>
