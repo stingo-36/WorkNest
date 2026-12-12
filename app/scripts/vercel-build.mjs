@@ -9,7 +9,7 @@
 // Preview deploys never migrate. An unmerged branch must not change the live
 // schema, and Previews have no DATABASE_URL anyway.
 //
-// Uses DATABASE_URL_UNPOOLED (Neon's direct URL) when set, else DATABASE_URL.
+// Uses DATABASE_URL_UNPOOLED (Neon's direct URL) when set, else DATABASE_URL made direct.
 import { spawnSync } from "node:child_process";
 
 const run = (args, env = process.env) => {
@@ -19,7 +19,8 @@ const run = (args, env = process.env) => {
 };
 
 if (process.env.VERCEL_ENV === "production") {
-  const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
+  // Through Neon's pooler the migration lock stays on a shared connection and blocks later deploys.
+  const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL?.replace("-pooler.", ".");
   if (!url) {
     console.error("Production build needs DATABASE_URL (or DATABASE_URL_UNPOOLED) to apply migrations.");
     process.exit(1);
