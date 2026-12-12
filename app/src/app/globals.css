@@ -3145,14 +3145,14 @@ a.rf-sheet-top:hover h3 { text-decoration: underline 3px var(--fo-back); text-un
 .pb-cons span { font-size: var(--text-base); line-height: 1.4; overflow-wrap: anywhere; }
 .pb-cons [data-broken] { background: var(--rp-soft); color: var(--rp-ink); }
 .pb-cons [data-broken]:hover { background: var(--rp); }
-/* Each app's own colour, with text that stays readable on it. */
-.pb-cons [data-app] { background: var(--app); color: var(--app-ink, #ffffff); box-shadow: inset 0 0 0 1px var(--c-border); }
-.pb-cons [data-app]:hover { background: color-mix(in srgb, var(--app) 90%, var(--app-ink, #ffffff)); }
-.pb-cons [data-app="gmail"] { --app: #c5221f; }
-.pb-cons [data-app="ai"] { --app: #4f46e5; }
-.pb-cons [data-app="groq"] { --app: #f55036; --app-ink: #1a0603; }
-.pb-cons [data-app="claude"] { --app: #d97757; --app-ink: #24100a; }
-.pb-cons [data-app="github"] { --app: #24292f; }
+/* A light shade of each app's own colour, with a darker shade of it for the text. */
+.pb-cons [data-app] { background: var(--app); color: var(--app-ink); }
+.pb-cons [data-app]:hover { background: color-mix(in srgb, var(--app) 92%, var(--app-ink)); }
+.pb-cons [data-app="gmail"] { --app: #fde2e1; --app-ink: #8c1512; }
+.pb-cons [data-app="ai"] { --app: #e5e4fd; --app-ink: #2f2a9e; }
+.pb-cons [data-app="groq"] { --app: #ffedc7; --app-ink: #7a4300; }
+.pb-cons [data-app="claude"] { --app: #efcfc0; --app-ink: #6e2f19; }
+.pb-cons [data-app="github"] { --app: #dcf5e3; --app-ink: #0f5427; }
 .pb-btn { display: inline-flex; min-height: 2.75rem; cursor: pointer; align-items: center; padding: 0 0.9375rem; border-radius: 0.875rem; background: var(--c-surface); color: var(--c-text); font-weight: 600; transition: background-color 150ms; }
 .pb-btn:hover { background: var(--rp); }
 
