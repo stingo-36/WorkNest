@@ -74,7 +74,7 @@ npm run dev                   # http://localhost:3000
 | **Dashboard** | The landing page: what needs you across every section, and where each one stands. |
 | **Tracker** | To-dos (Needs you / Coming up), follow-ups ("what did I tell whom, and when") with a People card, personal sticky notes and notes. Notes are edited in place and every earlier version is kept. |
 | **Notes** | Notebooks → sections → pages with a rich-text editor. |
-| **Resources** | Links, docs, tools, commands and snippets with searchable tags, one page per type. The Drupal type can fill itself from a Gmail label. |
+| **Resources** | Links, docs, tools, commands and snippets with searchable tags, one page per type. The Drupal type can fill itself from Gmail emails, matched by their subject. |
 | **Favourites** | Everything you've starred, in one place. |
 | **Reports** | A "5-15" report per sprint, built from your work logs, ready to paste into a doc. |
 | **Achievements** | Certifications, courses and awards laid out by year and month, with the certificate attached. |

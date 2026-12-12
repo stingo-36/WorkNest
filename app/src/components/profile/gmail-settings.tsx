@@ -58,7 +58,7 @@ export function GmailSettingsPanel({ status, onChange: setStatus, resourceTypes 
       if (!result.ok) { toast.error(result.error.message); return; }
       setStatus(result.data.status);
       const { matched, added } = result.data;
-      toast.success(`${matched} ${matched === 1 ? "email" : "emails"} in the label · ${added} ${added === 1 ? "module" : "modules"} added`);
+      toast.success(`${matched} ${matched === 1 ? "email" : "emails"} found · ${added} ${added === 1 ? "module" : "modules"} added`);
     });
   }
 
@@ -83,14 +83,14 @@ export function GmailSettingsPanel({ status, onChange: setStatus, resourceTypes 
 
   return (
     <>
-      <p className="max-w-[70ch] text-md">WorkNest reads one Gmail label and turns each module in its emails into a resource. It can&apos;t send, change or delete mail.</p>
+      <p className="max-w-[70ch] text-md">WorkNest reads emails by their subject and turns each module in them into a resource. It can&apos;t send, change or delete mail.</p>
       {!status.configured ? (
         <p className="pb-status">
           Not set up on this server: add <code className="font-mono">GOOGLE_CLIENT_ID</code> and <code className="font-mono">GOOGLE_CLIENT_SECRET</code> to the environment (see <code className="font-mono">.env.example</code>).
         </p>
       ) : !connected ? (
         <div className="flex flex-col items-start gap-3">
-          <p className="text-md text-text-muted">Connect the Gmail account that receives Drupal Module Watch. The default Gmail label is Drupal Daily.</p>
+          <p className="text-md text-text-muted">Connect the Gmail account that receives Drupal Module Watch. By default it reads subjects starting with Drupal Daily News.</p>
           {/* A plain link: the route redirects to Google, then back here. */}
           <a href="/api/gmail/connect" className="inline-flex h-11 items-center gap-2 rounded-full bg-sidebar px-5 text-base font-semibold text-sidebar-fg transition-colors duration-150 hover:bg-sidebar-3">
             <Inbox className="size-4" aria-hidden="true" />
@@ -123,7 +123,7 @@ export function GmailSettingsPanel({ status, onChange: setStatus, resourceTypes 
           ) : null}
 
           <form className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end" onSubmit={(event) => { event.preventDefault(); saveRule(); }}>
-            <Field label="Gmail label" htmlFor="gmail-label" error={ruleError} hint="Exactly as it's named in Gmail.">
+            <Field label="Subject starts with" htmlFor="gmail-label" error={ruleError} hint="Capital letters don't matter.">
               <Input id="gmail-label" value={label} maxLength={100} onChange={(event) => setLabel(event.target.value)} />
             </Field>
             <Field label="Add modules to" htmlFor="gmail-type" hint="A type from Resource types.">

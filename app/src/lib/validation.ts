@@ -699,9 +699,9 @@ export const renameTagSchema = z.object({ kind: tagKind, from: tagValue, to: tag
 
 // --- gmail import --------------------------------------------------------------
 
-/** Profile → Gmail import: which label to read and which resource type its modules become. */
+/** Profile → Gmail import: which subjects to read and which resource type its modules become. */
 export const saveGmailRuleSchema = z.object({
-  label: z.string().trim().min(1, "Enter the Gmail label").max(100),
+  label: z.string().trim().min(1, "Enter how the subject starts").max(100),
   resourceType: listValue,
 });
 
