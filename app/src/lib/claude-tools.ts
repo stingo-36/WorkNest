@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { planArtifactSave, saveArtifactPage } from "@/lib/claude-artifacts";
+import { saveNotePage } from "@/lib/claude-notes";
 import { type ClaudeCaller, createUploadPass, UPLOAD_PASS_MINUTES } from "@/lib/claude-connection";
 import { listNotebookOutline } from "@/lib/note-store";
 import { type ArtifactDestination, artifactDestinationSchema } from "@/lib/validation";
@@ -29,10 +30,21 @@ export async function saveForClaude(caller: ClaudeCaller, to: ArtifactDestinatio
   return { ok: true as const, message: `${replaced ? "Updated" : "Saved"} "${to.title}" in WorkNest${where}: ${url}` };
 }
 
+/** Saves markdown as a note page, refreshes the open pages, and says where it went. */
+async function saveNoteForClaude(caller: ClaudeCaller, to: Omit<ArtifactDestination, "replace">, markdown: string, origin: string) {
+  const saved = await saveNotePage(caller.userId, to, markdown);
+  if (!saved.ok) return text(Object.values(saved.error.fields ?? {})[0] ?? saved.error.message, true);
+  const { noteId, pageId, created } = saved.data;
+  revalidatePath("/notes");
+  revalidatePath(`/notes/${noteId}`);
+  const where = created === "notebook" ? ` in a new notebook, "${to.notebook}"` : created === "section" ? ` in a new section, "${to.section}"` : "";
+  return text(`Saved note "${to.page_title ?? to.title}" in WorkNest${where}: ${origin}/notes/${noteId}${pageId ? `#page-${pageId}` : ""}`);
+}
+
 export function createClaudeServer(caller: ClaudeCaller, origin: string) {
   const server = new McpServer(
     { name: "worknest", title: "WorkNest", version: "1.0.0" },
-    { instructions: "WorkNest is the user's personal workspace. Use it to keep artifacts (self-contained HTML pages) in their notebooks, when they ask to save one. Notebooks hold sections, and sections hold pages; each artifact goes on its own page." },
+    { instructions: "WorkNest is the user's personal workspace. Use it to keep notes and artifacts in their notebooks, when they ask to save one: markdown or plain text goes in with save_note (an editable page), and only a finished self-contained HTML page goes in with save_artifact. Notebooks hold sections, and sections hold pages; each artifact goes on its own page." },
   );
 
   server.registerTool(
@@ -73,6 +85,22 @@ export function createClaudeServer(caller: ClaudeCaller, origin: string) {
           `curl -sS -X POST --data-binary @"FILE" -H "Content-Type: text/html" -H "Authorization: Bearer ${createUploadPass(caller, to)}" ${origin}/api/mcp/upload`,
       );
     },
+  );
+
+  server.registerTool(
+    "save_note",
+    {
+      title: "Save note",
+      description:
+        "Save markdown or plain text as a normal, editable note page in one of the user's notebooks (headings, lists, tables, task lists and code blocks all work). " +
+        "Use this for text, guides and notes. Use save_artifact only for a finished HTML page.",
+      inputSchema: artifactDestinationSchema.omit({ title: true, replace: true }).extend({
+        page_title: z.string().trim().min(1).max(200).describe("The new page's title."),
+        markdown: z.string().min(1).describe("The note, as markdown or plain text, unchanged."),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    async ({ markdown, ...to }) => saveNoteForClaude(caller, { ...to, title: to.page_title }, markdown, origin),
   );
 
   return server;

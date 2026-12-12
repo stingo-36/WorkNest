@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Copy, Ellipsis, GripVert
 import type { PageDraft, SectionDraft } from "@/components/notes/PageEditor";
 import { Menu, MenuSeparator, menuItemClass } from "@/components/shell/menu";
 import { cn } from "@/components/cn";
+import { PageTitle } from "@/components/notes/PageTitle";
 
 /**
  * Beside the page being written: its section's name and its pages in order. Pages
@@ -116,7 +117,7 @@ function PageRow({ page, current, flagged, onPick, onUp, onDown }: { page: PageD
         <GripVertical className="size-4" />
       </span>
       <button type="button" onClick={onPick} aria-current={current ? "true" : undefined} className={cn("min-h-11 min-w-0 flex-1 cursor-pointer rounded-lg px-1 py-2 text-left text-base break-words", current && "font-semibold", page.title.trim() ? "text-text" : "text-text-muted")}>
-        {name}
+        <PageTitle title={name} />
         {flagged ? <span className="block text-sm font-semibold text-danger">Needs fixing</span> : null}
       </button>
       {current ? (
