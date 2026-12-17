@@ -1,6 +1,6 @@
 import "server-only";
 
-import { addDays, format } from "date-fns";
+import { addDays, differenceInCalendarDays, format } from "date-fns";
 
 import { TICKET_STATUS_LABELS } from "@/components/ui/ticket-status-badge";
 import { EntryKind } from "@/generated/prisma/enums";
@@ -13,7 +13,8 @@ import { normalizeTicketStatus, type WorkflowStatus } from "@/lib/workflow-statu
 import { formatDateKey } from "@/lib/worklogs";
 
 /**
- * Reports: one "5-15 Report" per sprint, in the user's own doc format —
+ * Reports: one "5-15 Report" per date range — a sprint, or any From–To picked in New
+ * report (2026-12-17) — in the user's own doc format —
  *
  *   # {Name} 5-15 Report
  *   (dd-MM-yyyy to dd-MM-yyyy)
@@ -73,73 +74,82 @@ function keyOf(local: Date) {
   return format(local, "yyyy-MM-dd");
 }
 
-export type ReportSprint = { key: string; start: Date; end: Date; current: boolean; logCount: number; hasReport: boolean; content: string | null };
+/** Longest range New report takes. */
+export const MAX_RANGE_DAYS = 366;
+
+const RANGE_KEY = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/;
+const RANGE_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A report's dates as one key, "2026-12-09..2026-12-22": the `?range=` of /reports. Sorts by date. */
+export function rangeKey(start: Date, end: Date) {
+  return `${keyOf(start)}..${keyOf(end)}`;
+}
+
+export type ReportRange = { key: string; start: Date; end: Date };
 
 /**
- * The current sprint plus every earlier sprint that has work logs or a report, newest
- * first. `opened` (the sprint on the page) is listed too, so an earlier sprint without
- * logs can be opened from New report and written by hand.
+ * One page on the Reports shelf: a report's own dates (2026-12-17), or a sprint that has
+ * logs but no report yet. `current` = today falls inside it.
  */
-export async function listReportSprints(userId: string, config: SprintConfig, opened?: Date): Promise<ReportSprint[]> {
+export type ReportPage = ReportRange & { current: boolean; logCount: number; content: string | null };
+
+/** A "YYYY-MM-DD" key as a local day, or null when it isn't a real date. */
+function dayFromKey(key: string) {
+  const day = localFromKey(key);
+  return Number.isNaN(day.getTime()) || keyOf(day) !== key ? null : day;
+}
+
+/** The dates on the page: `?range=from..to` when valid, else the sprint holding `?sprint=` (any day in it), else this sprint. */
+export function resolveRange({ range, sprint }: { range?: string; sprint?: string }, config: SprintConfig): ReportRange {
+  const match = range?.match(RANGE_KEY);
+  const start = match ? dayFromKey(match[1]!) : null;
+  const end = match ? dayFromKey(match[2]!) : null;
+  if (start && end && start <= end && differenceInCalendarDays(end, start) < MAX_RANGE_DAYS) return { key: rangeKey(start, end), start, end };
+  const day = sprint && RANGE_DAY.test(sprint) ? dayFromKey(sprint) : null;
+  const current = getSprint(day ?? new Date(), config);
+  return { key: rangeKey(current.start, current.end), start: current.start, end: current.end };
+}
+
+/**
+ * The shelf, newest first: the current sprint, every earlier sprint with work logs, every
+ * report under its own dates, and `opened` (the range on the page, so one picked in New
+ * report shows before it's written). Also every day with a log, "YYYY-MM-DD", so New
+ * report can count the logs in any dates.
+ */
+export async function listReportPages(userId: string, config: SprintConfig, opened: ReportRange): Promise<{ pages: ReportPage[]; logDays: string[] }> {
   const [logs, reports] = await Promise.all([
     prisma.workLog.findMany({ where: { userId }, select: { date: true } }),
     // Reports without a model were code-built before AI-only (2026-10-02); ignored.
-    prisma.sprintReport.findMany({ where: { userId, model: { not: null } }, select: { sprintStart: true, content: true } }),
+    prisma.sprintReport.findMany({ where: { userId, model: { not: null } }, select: { sprintStart: true, endDate: true, content: true } }),
   ]);
-  const current = getSprint(new Date(), config);
-  const byKey = new Map<string, ReportSprint>();
-  const add = (local: Date) => {
-    const sprint = getSprint(local, config);
-    if (sprint.offset > current.offset) return;
-    const key = keyOf(sprint.start);
-    const entry = byKey.get(key) ?? { key, start: sprint.start, end: sprint.end, current: sprint.offset === current.offset, logCount: 0, hasReport: false, content: null };
-    byKey.set(key, entry);
-    return entry;
+  const now = new Date();
+  const today = keyOf(now);
+  const thisSprint = getSprint(now, config);
+  const pages = new Map<string, ReportPage>();
+  const add = (start: Date, end: Date) => {
+    // Nothing to write about yet.
+    if (keyOf(start) > today) return;
+    const key = rangeKey(start, end);
+    if (!pages.has(key)) pages.set(key, { key, start, end, current: keyOf(start) <= today && today <= keyOf(end), logCount: 0, content: null });
+    return pages.get(key)!;
   };
-  add(new Date());
-  // A future sprint is refused by `add`.
-  if (opened) add(opened);
+  add(thisSprint.start, thisSprint.end);
+  add(opened.start, opened.end);
   // WorkLog.date's ISO prefix is the calendar day.
-  for (const log of logs) {
-    const entry = add(localFromKey(formatDateKey(log.date)));
-    if (entry) entry.logCount++;
+  const logDays = logs.map((log) => formatDateKey(log.date)).sort();
+  for (const day of logDays) {
+    const sprint = getSprint(localFromKey(day), config);
+    if (sprint.offset <= thisSprint.offset) add(sprint.start, sprint.end);
   }
-  const reported = new Map(reports.map((r) => [formatDateKey(r.sprintStart), r.content]));
-  // A report can be typed for a sprint with no logs. One saved under an older sprint calendar is left out, as before.
-  for (const key of reported.keys()) {
-    const start = localFromKey(key);
-    if (keyOf(getSprint(start, config).start) === key) add(start);
+  for (const report of reports) {
+    const page = add(localFromKey(formatDateKey(report.sprintStart)), localFromKey(formatDateKey(report.endDate)));
+    if (page) page.content = report.content;
   }
-  for (const entry of byKey.values()) {
-    entry.content = reported.get(entry.key) ?? null;
-    entry.hasReport = entry.content !== null;
+  for (const page of pages.values()) {
+    const [from, to] = page.key.split("..");
+    page.logCount = logDays.filter((day) => day >= from! && day <= to!).length;
   }
-  return [...byKey.values()].sort((a, b) => b.start.getTime() - a.start.getTime());
-}
-
-/** Resolve a `?sprint=` key (any day inside it works) to its sprint. */
-export function resolveSprint(key: string | undefined, config: SprintConfig) {
-  const day = key && /^\d{4}-\d{2}-\d{2}$/.test(key) ? localFromKey(key) : new Date();
-  const sprint = getSprint(Number.isNaN(day.getTime()) ? new Date() : day, config);
-  return { key: keyOf(sprint.start), start: sprint.start, end: sprint.end };
-}
-
-/** How far back New report offers sprints that have no logs. */
-const EARLIER_DAYS = 365;
-
-/**
- * Every sprint of the last year before the current one, newest first, logs or not:
- * New report offers them, so a sprint that was never logged can still get a report
- * typed by hand (2026-12-17).
- */
-export function earlierSprints(config: SprintConfig) {
-  const limit = addDays(new Date(), -EARLIER_DAYS);
-  const sprints: { key: string; start: Date; end: Date }[] = [];
-  for (let sprint = getSprint(new Date(), config); ;) {
-    sprint = getSprint(addDays(sprint.start, -1), config);
-    if (sprint.end < limit) return sprints;
-    sprints.push({ key: keyOf(sprint.start), start: sprint.start, end: sprint.end });
-  }
+  return { pages: [...pages.values()].sort((a, b) => b.key.localeCompare(a.key)), logDays: [...new Set(logDays)] };
 }
 
 // ---------------------------------------------------------------------------
@@ -252,9 +262,9 @@ export function blankReport(name: string, start: Date, end: Date) {
   return `${reportHeader(name, start, end)}\n\n## Completed This Week\n\n- \n\n## Problems or Blockers\n\n- None.`;
 }
 
-export async function getSprintReport(userId: string, start: Date, end: Date) {
+export async function getReport(userId: string, start: Date, end: Date) {
   const [report, lastEdit] = await Promise.all([
-    prisma.sprintReport.findUnique({ where: { userId_sprintStart: { userId, sprintStart: storageDay(start) } } }),
+    prisma.sprintReport.findUnique({ where: { userId_sprintStart_endDate: { userId, sprintStart: storageDay(start), endDate: storageDay(end) } } }),
     prisma.workLog.findFirst({
       where: { userId, date: { gte: storageDay(start), lte: storageDay(end) } },
       orderBy: { updatedAt: "desc" },
@@ -265,43 +275,43 @@ export async function getSprintReport(userId: string, start: Date, end: Date) {
   const shown = report?.model ? report : null;
   return {
     report: shown,
-    // A log in the sprint was edited after AI read it.
+    // A log in these dates was edited after AI read it.
     stale: Boolean(shown && shown.model !== BY_HAND && lastEdit && lastEdit.updatedAt > shown.generatedAt),
   };
 }
 
 /**
- * Save the owner's text of a sprint's report: an edit (2026-11-21), or a new report
- * typed by hand (2026-12-17). `editedAt` is set either way, so Write again asks
- * before replacing it. False for a sprint that hasn't started.
+ * Save the owner's text of a report: an edit (2026-11-21), or a new report typed by
+ * hand (2026-12-17). `editedAt` is set either way, so Write again asks before
+ * replacing it. False when the dates haven't started.
  */
-export async function saveSprintReport(userId: string, start: Date, text: string) {
+export async function saveReport(userId: string, start: Date, end: Date, text: string) {
   const now = new Date();
   if (start > now) return false;
-  const sprintStart = storageDay(start);
+  const range = { sprintStart: storageDay(start), endDate: storageDay(end) };
   const content = text.slice(0, MAX_REPORT_CHARS);
   const edited = await prisma.sprintReport.updateMany({
-    where: { userId, sprintStart, model: { not: null } },
+    where: { userId, ...range, model: { not: null } },
     data: { content, editedAt: now },
   });
   if (edited.count) return true;
   const data = { content, model: BY_HAND, generatedAt: now, editedAt: now };
-  await prisma.sprintReport.upsert({ where: { userId_sprintStart: { userId, sprintStart } }, create: { userId, sprintStart, ...data }, update: data });
+  await prisma.sprintReport.upsert({ where: { userId_sprintStart_endDate: { userId, ...range } }, create: { userId, ...range, ...data }, update: data });
   return true;
 }
 
-export type SprintReportResult =
+export type ReportResult =
   | { ok: true; generatedAt: Date; model: string }
   | { ok: false; reason: AiFailure | "empty"; model?: string };
 
 /**
- * Write the sprint's report with AI and store it. AI only: if it isn't set up,
+ * Write the report for these dates with AI and store it. AI only: if it isn't set up,
  * fails, or ignores the format, nothing is stored and the reason comes back.
  */
-export async function generateSprintReport(
+export async function generateReport(
   userId: string,
   { start, end, name, ticketsEnabled }: { start: Date; end: Date; name: string; ticketsEnabled: boolean },
-): Promise<SprintReportResult> {
+): Promise<ReportResult> {
   const data = await loadSprintData(userId, start, end, ticketsEnabled);
   if (!data.logs.some((log) => log.dayType === "Work")) return { ok: false, reason: "empty" };
 
@@ -318,10 +328,10 @@ export async function generateSprintReport(
   const body = ai.text;
 
   const content = `${reportHeader(name, start, end)}\n\n${body}`;
-  const sprintStart = storageDay(start);
+  const range = { sprintStart: storageDay(start), endDate: storageDay(end) };
   const saved = await prisma.sprintReport.upsert({
-    where: { userId_sprintStart: { userId, sprintStart } },
-    create: { userId, sprintStart, content, model: ai.model },
+    where: { userId_sprintStart_endDate: { userId, ...range } },
+    create: { userId, ...range, content, model: ai.model },
     update: { content, model: ai.model, generatedAt: new Date(), editedAt: null },
   });
   return { ok: true, generatedAt: saved.generatedAt, model: ai.model };

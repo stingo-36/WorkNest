@@ -25,6 +25,20 @@
 
 ## Decisions
 
+- **2026-12-17 — Claude can read notebook pages (`read_note`), reversing "names only".** Owner asked for it
+  after Claude couldn't check a note's content over MCP. Read-only, owner-scoped through `getNote`; pages come
+  back as Markdown (`lib/claude-read.ts`), artifacts only as their title (their HTML can be huge and may run
+  scripts). A whole section is capped at 60,000 characters and the reply names the pages left out. Still no
+  tool deletes or edits existing pages.
+
+- **2026-12-17 — Reports cover any From–To dates, not only a sprint.** Owner: "i should be able to select 2 dates
+  if i am creating a new one". `SprintReport` gained `endDate` and is unique on `(userId, sprintStart, endDate)`;
+  the migration filled old rows with `sprintStart + sprintLengthDays − 1`, so a report written before a change of
+  sprint length may show slightly different dates than its sprint. Each report has its own shelf page; sprints
+  with logs and no report still show, so a custom range never hides one. The table keeps its name. URLs are
+  `?range=from..to`; `?sprint=` still works. Unwritten shelf pages are coloured like written ones (owner: same
+  look as the others).
+
 - **2026-12-17 — New report offers earlier sprints without logs, back one year.** Owner: "I should be able to add a
   previous sprint even if those logs are not present". The shelf still shows only sprints with logs or a report (a
   year of empty pages would bury them); the extra sprints live in New report's list only, marked "no logs", and can only
@@ -192,8 +206,8 @@
   hash is stored, and it carries `authVersion`, so a password change ends it like a session.
   `save_artifact` without `html` returns a `curl` command instead of taking the page as an argument: retyping
   100+ KB of HTML is slow and can change it. The command holds a 15-minute pass for that one destination,
-  because the model never sees the real token. The tools never delete or return what the user wrote, only
-  names; keep it that way. A missing notebook is an error naming the real ones, not created silently.
+  because the model never sees the real token. The tools never delete what the user wrote (reading was
+  added 2026-12-17, see that decision). A missing notebook is an error naming the real ones, not created silently.
 
 - **2026-12-09 — Claude artifacts are stored as whole HTML files, not links.** The owner may delete
   the artifact in Claude, and claude.ai refuses to be embedded (`frame-ancestors 'self'`). The file is a
@@ -1496,6 +1510,8 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-17 — Claude MCP: `read_note` reads a notebook's outline, a section or a page as Markdown — `lib/claude-read.ts`, `lib/claude-tools.ts`, `lib/claude-artifacts.ts` (`pick`, `titles` exported)
+- 2026-12-17 — New report picks From and To dates; each report has its own dates and shelf page; unwritten pages coloured — `prisma/schema.prisma`, migration `20261217170000_report_date_range`, `lib/reports.ts`, `lib/validation.ts`, `actions/reports.ts`, `app/(app)/reports/page.tsx`, `components/reports/report-view.tsx`, `globals.css`, `prisma/seed-fresh-demo.ts`
 - 2026-12-17 — Reports: New report lists the last year's earlier sprints even with no logs, to write by hand — `lib/reports.ts` (`earlierSprints`, `listReportSprints` opened sprint), `app/(app)/reports/page.tsx`, `components/reports/report-view.tsx`
 - 2026-12-17 — Repositories: Project description no longer sticks on "Reading the README…" (route handler instead of a queued server action, Try again on failure) and opens whole in a popup — `app/api/github/about/route.ts`, `components/repositories/repositories-board.tsx`, `app/(app)/repositories/repositories.css`, `actions/github.ts`, `lib/github.ts`
 - 2026-12-17 — Gmail import reads the new table-layout Drupal Module Watch (Dec 17 issue imported nothing) and retries zero-result emails via `CHECKED_VERSION` 2 — `lib/drupal-digest.ts`, `lib/gmail.ts`

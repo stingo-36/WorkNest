@@ -1,6 +1,6 @@
 "use client";
 
-import { format } from "date-fns";
+import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import { Check, CircleAlert, Copy, Pencil, Plus, RefreshCw, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,32 +11,38 @@ import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { Field } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
-import { Select } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { parseReport, reportToHtml, reportToText, type ParsedReport, type ReportLine } from "@/components/reports/report-format";
 
-/** `outline` draws the sprint's small page; null = no report yet. */
-type SprintOption = { key: string; label: string; end: string; current: boolean; logCount: number; outline: ReportLine[] | null };
+/** A page on the shelf: a report's dates ("from..to"), or a sprint with no report yet. `outline` draws its small page; null = no report yet. */
+type PageOption = { key: string; label: string; end: string; current: boolean; logCount: number; outline: ReportLine[] | null };
+/** The dates open on the page. */
+type OpenRange = { key: string; from: string; to: string; label: string };
 type Report = { content: string; model: string | null; generatedAt: string; editedAt: string | null };
 
 const TONES = 7;
 /** Each report's own colour, counted from the oldest so a new sprint doesn't change the others. */
-const toneOf = (sprints: SprintOption[], key: string) => Math.max(0, sprints.length - 1 - sprints.findIndex((sprint) => sprint.key === key)) % TONES;
+const toneOf = (pages: PageOption[], key: string) => Math.max(0, pages.length - 1 - pages.findIndex((page) => page.key === key)) % TONES;
+/** Longest range New report takes, as lib/reports.ts. */
+const MAX_RANGE_DAYS = 366;
 
 /**
- * /reports — a "5-15 Report" per sprint in the user's doc format, written on
- * demand by AI (OpenRouter) or typed by hand, and stored. New report picks a
- * sprint without one and how to write it (2026-12-17). Every sprint is a small page on a desk; the chosen one lies open below it
+ * /reports — a "5-15 Report" per date range in the user's doc format, written on
+ * demand by AI (OpenRouter) or typed by hand, and stored. New report picks a From
+ * and To date and how to write it (2026-12-17). Every report, and every sprint with
+ * logs, is a small page on a desk; the chosen one lies open below it
  * in the user's Google Doc layout, its actions beside it. The clipboard gets rich
  * HTML with the doc's own styles, so a paste lands as-is.
  */
-export function ReportView({ sprintKey, sprints, earlier, report, blank, stale, aiOn }: { sprintKey: string; sprints: SprintOption[]; /** Earlier sprints with no logs or report: New report offers them too. */ earlier: SprintOption[]; report: Report | null; /** The empty layout a report typed by hand starts from. */ blank: string; stale: boolean; aiOn: boolean }) {
+export function ReportView({ range, pages, logDays, today, report, blank, stale, aiOn }: { range: OpenRange; pages: PageOption[]; /** Every day with a work log, "YYYY-MM-DD": New report counts them. */ logDays: string[]; today: string; report: Report | null; /** The empty layout a report typed by hand starts from. */ blank: string; stale: boolean; aiOn: boolean }) {
+  const sprintKey = range.key;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
   const [copied, setCopied] = useState<"doc" | "text" | null>(null);
   const parsed = useMemo(() => (report ? parseReport(report.content) : null), [report]);
-  const selected = sprints.find((s) => s.key === sprintKey);
+  const selected = pages.find((page) => page.key === sprintKey);
   // Edit (2026-11-21): the report's Markdown beside a live preview; Save stores it.
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -45,7 +51,7 @@ export function ReportView({ sprintKey, sprints, earlier, report, blank, stale, 
   // Edit errors sit under the text box; the banner above is about generating.
   const [editError, setEditError] = useState<string>();
   const [adding, setAdding] = useState(false);
-  // New report was asked for another sprint: what to do once that sprint is open.
+  // New report was asked for other dates: what to do once they are open.
   const [next, setNext] = useState<{ key: string; by: "ai" | "hand" } | null>(null);
   const draftParsed = useMemo(() => (editing ? parseReport(draft) : null), [editing, draft]);
 
@@ -63,7 +69,7 @@ export function ReportView({ sprintKey, sprints, earlier, report, blank, stale, 
       return;
     }
     startSaving(async () => {
-      const result = await editReport({ sprint: sprintKey, content: draft });
+      const result = await editReport({ from: range.from, to: range.to, content: draft });
       if (!result.ok) { setEditError(result.error.message); return; }
       toast.success("Report saved");
       setEditing(false);
@@ -77,18 +83,19 @@ export function ReportView({ sprintKey, sprints, earlier, report, blank, stale, 
     setConfirmRegenerate(false);
     setError(undefined);
     startTransition(async () => {
-      const result = await generateReport({ sprint: sprintKey });
+      const result = await generateReport({ from: range.from, to: range.to });
       if (!result.ok) { setError(result.error.message); return; }
       toast.success(report ? "Report written again" : "Report written");
       router.refresh();
     });
   }
 
-  function add(key: string, by: "ai" | "hand") {
+  /** "open": the dates already have a report, so just show it. */
+  function add(key: string, by: "ai" | "hand" | "open") {
     setAdding(false);
     setError(undefined);
-    setNext({ key, by });
-    if (key !== sprintKey) router.push(`/reports?sprint=${key}`);
+    if (by !== "open") setNext({ key, by });
+    if (key !== sprintKey) router.push(`/reports?range=${key}`);
   }
   const ready = next?.key === sprintKey ? next.by : null;
   useEffect(() => {
@@ -126,26 +133,26 @@ export function ReportView({ sprintKey, sprints, earlier, report, blank, stale, 
     }
   }
 
-  const missing = sprints.filter((entry) => !entry.current && !entry.outline && entry.logCount);
+  const missing = pages.filter((entry) => !entry.current && !entry.outline && entry.logCount);
   const logs = (count: number) => `${count} ${count === 1 ? "log" : "logs"}`;
   const day = (iso: string) => <time dateTime={iso} suppressHydrationWarning>{format(new Date(iso), "d MMM yyyy, h:mm a")}</time>;
 
   return (
     <div className="dk tk-focus">
-      <div className="dk-desk" data-tone={toneOf(sprints, sprintKey)}>
+      <div className="dk-desk" data-tone={toneOf(pages, sprintKey)}>
         <div className="dk-head">
           <h1>Reports</h1>
           {missing.length ? <p>{missing.length === 1 ? `${missing[0]!.label} has no report yet.` : `${missing.length} finished sprints have no report yet.`}</p> : null}
           <Button size="lg" className="dk-new" disabled={editing || pending} onClick={() => setAdding(true)}><Plus aria-hidden="true" />New report</Button>
         </div>
-        <SprintShelf sprints={sprints} current={sprintKey} disabled={editing || pending} onPick={(key) => router.push(`/reports?sprint=${key}`)} />
+        <ReportShelf pages={pages} current={sprintKey} disabled={editing || pending} onPick={(key) => router.push(`/reports?range=${key}`)} />
       </div>
 
-      <section aria-labelledby="report-heading" aria-busy={pending} className="dk-work" data-tone={toneOf(sprints, sprintKey)} data-editing={editing || undefined}>
+      <section aria-labelledby="report-heading" aria-busy={pending} className="dk-work" data-tone={toneOf(pages, sprintKey)} data-editing={editing || undefined}>
         {editing ? (
           <div className="dk-edit">
             <div className="flex min-w-0 flex-col gap-2">
-              <h2 id="report-heading">{report ? "Edit" : "New report,"} {selected?.label}</h2>
+              <h2 id="report-heading">{report ? "Edit" : "New report,"} {range.label}</h2>
               <label htmlFor="report-markdown" className="text-sm font-semibold text-text">Report text</label>
               <p id="report-markdown-hint" className="text-sm text-text-muted">
                 <code>##</code> section, <code>###</code> ticket or group, <code>-</code> bullet, <code>**bold**</code>. ⌘/Ctrl + Enter saves.
@@ -173,13 +180,13 @@ export function ReportView({ sprintKey, sprints, earlier, report, blank, stale, 
             <div className="dk-paper">
               {parsed ? <ReportDocument report={parsed} /> : (
                 <div className="dk-empty">
-                  <p className="dk-empty-title">{pending ? "Writing the report…" : !selected?.logCount ? "No work logs yet" : selected.current ? "This sprint is still going" : "No report yet"}</p>
+                  <p className="dk-empty-title">{pending ? "Writing the report…" : !selected?.logCount ? "No work logs yet" : selected.current ? "These dates are still going" : "No report yet"}</p>
                   <p>
                     {!selected?.logCount
-                      ? selected?.current ? "Log some days in this sprint first, then come back to write its report." : "This sprint has no work logs, but you can still write its report yourself."
+                      ? selected?.current ? "Log some days in these dates first, then come back to write the report." : "These dates have no work logs, but you can still write the report yourself."
                       : selected.current
-                        ? `You have ${logs(selected.logCount)} so far. You can write it now, and again when the sprint ends on ${selected.end}.`
-                        : `Your ${logs(selected.logCount)} from this sprint can be turned into one.`}
+                        ? `You have ${logs(selected.logCount)} so far. You can write it now, and again after ${selected.end}.`
+                        : `Your ${logs(selected.logCount)} from these dates can be turned into one.`}
                   </p>
                   {aiOn && selected?.logCount ? (
                     <Button size="lg" onClick={generate} loading={pending}>
@@ -193,7 +200,7 @@ export function ReportView({ sprintKey, sprints, earlier, report, blank, stale, 
             </div>
 
             <aside className="dk-side" aria-label="This report">
-              <h2 id="report-heading">{selected?.label ?? "Report"}</h2>
+              <h2 id="report-heading">{range.label}</h2>
               <p className="text-text-muted" aria-live="polite">
                 {selected ? `${logs(selected.logCount)}. ` : null}
                 {report ? <>Written by {report.model} on {day(report.generatedAt)}.{report.editedAt && report.editedAt !== report.generatedAt ? <> Edited {day(report.editedAt)}.</> : null}</> : null}
@@ -212,7 +219,7 @@ export function ReportView({ sprintKey, sprints, earlier, report, blank, stale, 
                   </span>
                 </p>
               ) : stale ? (
-                <p role="status" className="dk-note"><CircleAlert aria-hidden="true" /><span>Logs in this sprint changed after this was written. Write it again to include them.</span></p>
+                <p role="status" className="dk-note"><CircleAlert aria-hidden="true" /><span>Logs in these dates changed after this was written. Write it again to include them.</span></p>
               ) : null}
               {report ? (
                 <div className="dk-actions">
@@ -233,8 +240,18 @@ export function ReportView({ sprintKey, sprints, earlier, report, blank, stale, 
         )}
       </section>
 
-      {/* Keys are yyyy-MM-dd, so they sort by date. */}
-      {adding ? <NewReport sprints={[...sprints, ...earlier].sort((a, b) => b.key.localeCompare(a.key))} preferred={sprintKey} aiOn={aiOn} onClose={() => setAdding(false)} onPick={add} /> : null}
+      {adding ? (
+        <NewReport
+          // Start from the dates on the page while they have no report, else this sprint.
+          start={report ? pages.find((page) => page.current && !page.outline)?.key ?? `${today}..${today}` : sprintKey}
+          pages={pages}
+          logDays={logDays}
+          today={today}
+          aiOn={aiOn}
+          onClose={() => setAdding(false)}
+          onPick={add}
+        />
+      ) : null}
 
       <ConfirmationDialog
         open={confirmRegenerate}
@@ -249,45 +266,55 @@ export function ReportView({ sprintKey, sprints, earlier, report, blank, stale, 
   );
 }
 
-/** Pick a sprint that has no report yet, then who writes it. */
-function NewReport({ sprints, preferred, aiOn, onClose, onPick }: { sprints: SprintOption[]; preferred: string; aiOn: boolean; onClose: () => void; onPick: (key: string, by: "ai" | "hand") => void }) {
-  const free = sprints.filter((sprint) => !sprint.outline);
-  const [key, setKey] = useState((free.find((sprint) => sprint.key === preferred) ?? free[0])?.key ?? "");
-  const chosen = free.find((sprint) => sprint.key === key);
-  if (!chosen) {
-    return (
-      <Modal open onClose={onClose} title="New report">
-        <p className="text-md text-text-muted">Every sprint from the last year already has a report. Open one to edit it, or come back when the next sprint starts.</p>
-      </Modal>
-    );
-  }
-  const canAi = aiOn && chosen.logCount > 0;
+/** Pick the dates (From and To, 2026-12-17), then who writes it. Dates that already have a report open it instead. */
+function NewReport({ start, pages, logDays, today, aiOn, onClose, onPick }: { start: string; pages: PageOption[]; logDays: string[]; today: string; aiOn: boolean; onClose: () => void; onPick: (key: string, by: "ai" | "hand" | "open") => void }) {
+  const [from, setFrom] = useState(start.split("..")[0]!);
+  const [to, setTo] = useState(start.split("..")[1]!);
+  const key = `${from}..${to}`;
+  const error = !from || !to ? "Pick both dates."
+    : from > today ? "From can't be in the future."
+    : to < from ? "To must be on or after From."
+    : differenceInCalendarDays(parseISO(to), parseISO(from)) >= MAX_RANGE_DAYS ? "Pick at most a year."
+    : null;
+  const existing = error ? null : pages.find((page) => page.key === key && page.outline);
+  // Keys are yyyy-MM-dd, so they compare as dates.
+  const count = error ? 0 : logDays.filter((day) => day >= from && day <= to).length;
+  const canAi = aiOn && count > 0;
   return (
     <Modal
       open
       onClose={onClose}
       title="New report"
       footer={
-        <>
-          <Button variant="secondary" onClick={() => onPick(key, "hand")}><Pencil aria-hidden="true" />Write it myself</Button>
-          <Button disabled={!canAi} onClick={() => onPick(key, "ai")}><Sparkles aria-hidden="true" />Write with AI</Button>
-        </>
+        existing ? (
+          <Button onClick={() => onPick(key, "open")}>Open it</Button>
+        ) : (
+          <>
+            <Button variant="secondary" disabled={Boolean(error)} onClick={() => onPick(key, "hand")}><Pencil aria-hidden="true" />Write it myself</Button>
+            <Button disabled={Boolean(error) || !canAi} onClick={() => onPick(key, "ai")}><Sparkles aria-hidden="true" />Write with AI</Button>
+          </>
+        )
       }
     >
-      <Field label="Sprint" htmlFor="new-report-sprint">
-        <Select id="new-report-sprint" value={key} onChange={(event) => setKey(event.target.value)}>
-          {free.map((sprint) => <option key={sprint.key} value={sprint.key}>{`${sprint.label}${sprint.current ? " (now)" : ""}, ${sprint.logCount ? `${sprint.logCount} ${sprint.logCount === 1 ? "log" : "logs"}` : "no logs"}`}</option>)}
-        </Select>
-      </Field>
-      <p className="mt-4 text-base text-text-muted">
-        {canAi ? "AI writes it from that sprint’s work logs. You can edit it after." : aiOn ? "This sprint has no work logs, so AI has nothing to write from. You can write it yourself." : "AI isn’t set up, so write it yourself, or add a key in Profile → AI first."}
+      <div className="grid gap-4 md:grid-cols-2">
+        <Field label="From" htmlFor="new-report-from">
+          <Input id="new-report-from" type="date" value={from} max={today} required onChange={(event) => setFrom(event.target.value)} />
+        </Field>
+        <Field label="To" htmlFor="new-report-to" error={error && from ? error : undefined}>
+          <Input id="new-report-to" type="date" value={to} min={from || undefined} required aria-invalid={error && from ? true : undefined} onChange={(event) => setTo(event.target.value)} />
+        </Field>
+      </div>
+      <p className="mt-4 text-base text-text-muted" aria-live="polite">
+        {error ? null
+          : existing ? `These dates already have a report: ${existing.label}.`
+          : `${count ? `${count} ${count === 1 ? "work log" : "work logs"}` : "No work logs"} in these dates. ${canAi ? "AI writes it from them. You can edit it after." : aiOn ? "AI has nothing to write from, so write it yourself." : "AI isn’t set up, so write it yourself, or add a key in Profile → AI first."}`}
       </p>
     </Modal>
   );
 }
 
-/** The sprints as small pages, newest first. Scrolls sideways once they don't fit. */
-function SprintShelf({ sprints, current, disabled, onPick }: { sprints: SprintOption[]; current: string; disabled: boolean; onPick: (key: string) => void }) {
+/** The reports and sprints as small pages, newest first. Scrolls sideways once they don't fit. */
+function ReportShelf({ pages, current, disabled, onPick }: { pages: PageOption[]; current: string; disabled: boolean; onPick: (key: string) => void }) {
   const shelf = useRef<HTMLUListElement>(null);
   useEffect(() => {
     const list = shelf.current;
@@ -298,11 +325,11 @@ function SprintShelf({ sprints, current, disabled, onPick }: { sprints: SprintOp
   }, [current]);
 
   return (
-    <ul ref={shelf} className="dk-shelf" aria-label="Sprints">
-      {sprints.map((sprint) => (
+    <ul ref={shelf} className="dk-shelf" aria-label="Reports">
+      {pages.map((sprint) => (
         <li key={sprint.key}>
           <button type="button" aria-pressed={sprint.key === current} disabled={disabled} onClick={() => onPick(sprint.key)}>
-            <span className="dk-mini" data-tone={toneOf(sprints, sprint.key)} data-empty={!sprint.outline || undefined}>
+            <span className="dk-mini" data-tone={toneOf(pages, sprint.key)} data-empty={!sprint.outline || undefined}>
               {sprint.outline
                 ? sprint.outline.map((line, index) => <i key={index} data-kind={line.kind} style={{ width: `${line.width}%` }} />)
                 : <span>{sprint.current ? `${sprint.logCount} ${sprint.logCount === 1 ? "log" : "logs"} so far` : "Not written"}</span>}

@@ -658,15 +658,19 @@ export const saveOpenRouterModelSchema = z.object({
   model: z.string().trim().max(500).regex(/^([\w.\-/:]+(\s*,\s*[\w.\-/:]+)*)?$/, "Use model ids like openrouter/free, separated by commas"),
 });
 
-/** Reports: any day inside the sprint, "YYYY-MM-DD". */
-export const generateReportSchema = z.object({
-  sprint: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a sprint"),
-});
+/** Reports: the dates a report covers, "YYYY-MM-DD" each (2026-12-17: any From–To, not only a sprint). */
+const reportDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date");
+const reportRangeShape = { from: reportDay, to: reportDay };
+/** Up to 366 days; keys are yyyy-MM-dd, so they compare as dates. */
+const reportRangeOk = (value: { from: string; to: string }) => value.from <= value.to && (Date.parse(value.to) - Date.parse(value.from)) / 86_400_000 < 366;
+const reportRangeError = { message: "Pick a To date on or after From, at most a year later", path: ["to"] };
+
+export const generateReportSchema = z.object(reportRangeShape).refine(reportRangeOk, reportRangeError);
 
 export const editReportSchema = z.object({
-  sprint: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a sprint"),
+  ...reportRangeShape,
   content: z.string().trim().min(1, "The report can't be empty — Regenerate to start over").max(15_000, "Keep the report under 15,000 characters"),
-});
+}).refine(reportRangeOk, reportRangeError);
 
 export const toggleResourceFavoriteSchema =z.object({ resourceId: idSchema, favorite: z.boolean() });
 
