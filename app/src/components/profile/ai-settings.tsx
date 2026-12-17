@@ -28,7 +28,7 @@ export type AiSettingsView = {
  * last four characters are shown. Two keys: OpenRouter (the main AI) and Groq
  * (answers when OpenRouter fails or has no key).
  */
-export function AiSettingsPanel({ provider, settings, onChange: setSettings }: { provider: "openrouter" | "groq"; settings: AiSettingsView; onChange: (next: AiSettingsView) => void }) {
+export function AiSettingsPanel({ provider, settings, onChange: setSettings, onSaved }: { provider: "openrouter" | "groq"; settings: AiSettingsView; onChange: (next: AiSettingsView) => void; onSaved?: () => void }) {
   const [apiKey, setApiKey] = useState("");
   const [groqKey, setGroqKey] = useState("");
   const [groqError, setGroqError] = useState<string>();
@@ -45,6 +45,7 @@ export function AiSettingsPanel({ provider, settings, onChange: setSettings }: {
       setSettings(result.data);
       setApiKey("");
       toast.success("OpenRouter key saved");
+      onSaved?.();
     });
   }
 
@@ -65,6 +66,7 @@ export function AiSettingsPanel({ provider, settings, onChange: setSettings }: {
       setSettings(result.data);
       setGroqKey("");
       toast.success("Groq key saved");
+      onSaved?.();
     });
   }
 
@@ -85,6 +87,7 @@ export function AiSettingsPanel({ provider, settings, onChange: setSettings }: {
       setSettings(result.data);
       setModel(result.data.model);
       toast.success("Model saved");
+      onSaved?.();
     });
   }
 

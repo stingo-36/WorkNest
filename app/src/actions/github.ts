@@ -6,7 +6,7 @@ import * as github from "@/lib/github";
 import { GITHUB_PROBLEMS } from "@/lib/github-problems";
 import { fail, notFound, ok, parseOrFail } from "@/lib/result";
 import { requireUserId } from "@/lib/session";
-import { connectGithubSchema, disconnectGithubSchema, readAboutSchema } from "@/lib/validation";
+import { connectGithubSchema, disconnectGithubSchema } from "@/lib/validation";
 
 async function connectionsAfter(userId: string) {
   revalidatePath("/repositories");
@@ -26,15 +26,6 @@ export async function connectGithub(input: unknown) {
     return fail("VALIDATION_ERROR", message, { [problem === "owner" ? "owner" : "token"]: message });
   }
   return connectionsAfter(userId);
-}
-
-/** What a repository is about, from its README. Input: { owner, repoId } */
-export async function readRepoAbout(input: unknown) {
-  const userId = await requireUserId();
-  const parsed = parseOrFail(readAboutSchema, input);
-  if (!parsed.ok) return parsed;
-  const about = await github.readAbout(userId, parsed.data.owner, parsed.data.repoId);
-  return about ? ok(about) : notFound("Couldn't read the README just now");
 }
 
 /** Input: { id } */

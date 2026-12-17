@@ -111,7 +111,7 @@ Models: `Contribution`, `MacConnection`, `DrupalAccount`
 
 ### Repositories (GitHub) — PRD §5.16 · DS page table
 Models: `GithubConnection`, `GithubAbout`
-- Route: `app/(app)/repositories/page.tsx`, `app/(app)/repositories/loading.tsx`, styles `app/(app)/repositories/repositories.css` · Actions: `actions/github.ts`
+- Route: `app/(app)/repositories/page.tsx`, `app/(app)/repositories/loading.tsx`, styles `app/(app)/repositories/repositories.css` · Actions: `actions/github.ts` · Project description: `app/api/github/about/route.ts`
 - Lib: `lib/github.ts` (MCP client for GitHub's server, tokens, saved lists), `lib/github-problems.ts` (what went wrong, in words; client-safe), `lib/readme.ts` (README → what the project is about)
 - UI: `components/repositories/repositories-board.tsx` · Connecting: `components/profile/github-settings.tsx`
 

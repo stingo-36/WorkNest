@@ -306,6 +306,11 @@ inline (Tab/Enter accepts), while still accepting a new name.
 - **Done closes the popup (2026-12-11):** Done / Mark done in the entry dialog finishes the entry and
   closes the dialog. If the message box or the to-do editor holds unsaved text, the dialog stays open and
   the toast says the text isn't saved yet. Reopen keeps it open.
+- **Every save closes the popup (2026-12-17, owner's request):** saving a message or reply, a note,
+  minutes, an edited message or an edited to-do closes the entry dialog too, under the same rule: it
+  stays open while other typed text isn't saved. The same goes for every popup in the app: Profile's
+  Gmail, OpenRouter, Groq and GitHub popups close after a save (Check now, Remove and Disconnect keep
+  them open), as Add / Edit popups already did.
 - **Archive, labelled (2026-11-17, phase 4):** the entry dialog's Archive / Restore is a labelled
   button beside Mark done / Done (was an unlabelled box icon among star and delete); its toast says
   where the item went. The **Archived** tab stays (owner's choice over moving it to a link under
@@ -648,7 +653,9 @@ with nothing starred at all, one panel explains what can be starred and where.
   notes are only context the AI may fold into related work.
 - **New report** (2026-12-17) in the header picks a sprint (one that has started) and **Write with AI** or
   **Write it myself**, which opens the empty template in the editor; an empty sprint offers both too. A
-  hand-written report says "Written by you" and is never marked out of date.
+  hand-written report says "Written by you" and is never marked out of date. Its sprint list also offers every
+  earlier sprint of the last year without a report, logs or not ("no logs"); those can only be written by hand,
+  and once saved the sprint joins the shelf.
 - **AI** via OpenRouter (same key as summaries). With no key the page says so and
   there is no Write button; if a request fails or the reply ignores the format,
   the reason is shown and nothing is saved (an existing report stays). No code-built
@@ -863,7 +870,8 @@ type anything"): the Mac reports local work, drupal.org the rest.
 - **The list is tracks** (2026-12-10, replaced the table): one bar per fix, filled as far as its last
   ticked step under six step headings with their counts. Bars are grouped and coloured by status:
   Someone replied and Your turn (orange), Waiting for others (ice blue), Merged (green), Closed without merging
-  (grey); empty groups don't show. Search covers module, title, issue, merge request and branch.
+  (grey); empty groups don't show. Inside each group the newest date comes first (2026-12-17): the
+  date the bar shows, or the merge / close date. Search covers module, title, issue, merge request and branch.
   A bar opens the fix **beside the list**: links, the newest reply with a link to answer it, the six steps, commit message, branch, a link to
   its notes and drafts, and Edit. Nothing changes from the bars or the panel (owner's request,
   2026-12-10: a click on a tick changed a row by accident). **Add contribution** takes a module,
@@ -924,6 +932,8 @@ Every GitHub repository the connected tokens can see, public and private (§5.7 
   one. Below 64rem the details open under the row that was tapped.
 - **Project description (2026-12-17):** the opened repository shows what it is about, in the words of its README. It is read
   when the repository is opened and again after a push. A private repository needs a token that may read files (Contents, read).
+  The panel shows its first lines; clicking them opens the whole description in a popup, with a link to the README on GitHub.
+  If GitHub doesn't answer, it says so with **Try again** instead of staying on "Reading the README…".
 - **All / Public / Private** filter and count; **Sort by** last push, name or language. Search
   matches owner, name, description and language, and the counts follow it.
 - Dates are GitHub's **last push** (`pushed_at`), not its "updated" date, which doesn't follow pushes.

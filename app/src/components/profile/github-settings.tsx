@@ -38,7 +38,7 @@ const NEW_TOKEN = `https://github.com/settings/personal-access-tokens/new?${new 
  * it goes to the server once, is stored encrypted and never comes back. GitHub
  * limits such a token to one owner, so an organisation needs its own.
  */
-export function GithubSettingsPanel({ connections, onChange: setConnections }: { connections: GithubConnectionView[]; onChange: (next: GithubConnectionView[]) => void }) {
+export function GithubSettingsPanel({ connections, onChange: setConnections, onSaved }: { connections: GithubConnectionView[]; onChange: (next: GithubConnectionView[]) => void; onSaved?: () => void }) {
   const [token, setToken] = useState("");
   const [owner, setOwner] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -54,6 +54,7 @@ export function GithubSettingsPanel({ connections, onChange: setConnections }: {
       setToken("");
       setOwner("");
       toast.success("GitHub connected");
+      onSaved?.();
     });
   }
 

@@ -241,11 +241,11 @@ export function ProfileForm({ email, initial, lists, ai: initialAi, gmail: initi
         <Modal open={panel !== null} onClose={() => open(null)} title={panel ? PANELS[panel] : ""} size="lg" closeOnBackdrop={false} className="pb-pop">
           <div className="pb-panel">
             {panel === "password" ? <><p className="text-md">After saving, every signed-in device must sign in again.</p><PasswordSettings /></> : null}
-            {panel === "gmail" ? <GmailSettingsPanel status={gmail} onChange={setGmail} resourceTypes={lists.resourceTypes.values} /> : null}
-            {panel === "ai" ? <AiSettingsPanel provider="openrouter" settings={ai} onChange={setAi} /> : null}
-            {panel === "groq" ? <AiSettingsPanel provider="groq" settings={ai} onChange={setAi} /> : null}
+            {panel === "gmail" ? <GmailSettingsPanel status={gmail} onChange={setGmail} onSaved={() => open(null)} resourceTypes={lists.resourceTypes.values} /> : null}
+            {panel === "ai" ? <AiSettingsPanel provider="openrouter" settings={ai} onChange={setAi} onSaved={() => open(null)} /> : null}
+            {panel === "groq" ? <AiSettingsPanel provider="groq" settings={ai} onChange={setAi} onSaved={() => open(null)} /> : null}
             {panel === "claude" ? <ClaudeSettingsPanel connection={claude} onChange={setClaude} /> : null}
-            {panel === "github" ? <GithubSettingsPanel connections={github} onChange={setGithub} /> : null}
+            {panel === "github" ? <GithubSettingsPanel connections={github} onChange={setGithub} onSaved={() => open(null)} /> : null}
           </div>
         </Modal>
       </div>

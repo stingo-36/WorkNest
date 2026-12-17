@@ -33,7 +33,7 @@ const RESULT_TOASTS: Record<string, { ok: boolean; text: string }> = {
  * after that WorkNest checks the label on its own — with the Mac check and
  * when Resources is opened, at most every six hours — and each module in a new email becomes a resource.
  */
-export function GmailSettingsPanel({ status, onChange: setStatus, resourceTypes }: { status: GmailStatusView; onChange: (next: GmailStatusView) => void; resourceTypes: string[] }) {
+export function GmailSettingsPanel({ status, onChange: setStatus, onSaved, resourceTypes }: { status: GmailStatusView; onChange: (next: GmailStatusView) => void; onSaved?: () => void; resourceTypes: string[] }) {
   const [label, setLabel] = useState(status.label);
   const [resourceType, setResourceType] = useState(status.resourceType);
   const [ruleError, setRuleError] = useState<string>();
@@ -69,6 +69,7 @@ export function GmailSettingsPanel({ status, onChange: setStatus, resourceTypes 
       if (!result.ok) { setRuleError(result.error.fields?.label ?? result.error.message); return; }
       setStatus(result.data);
       toast.success("Import rule saved");
+      onSaved?.();
     });
   }
 

@@ -26,6 +26,7 @@ const PAGE_SIZE = 100;
 /** GitHub's search never returns more than this, whatever the total. */
 const SEARCH_LIMIT = 1000;
 const TIMEOUT_MS = 20_000;
+const CLOSE_WAIT_MS = 3_000;
 
 const repoSchema = z.object({
   id: z.number(),
@@ -100,7 +101,8 @@ async function withGithub<T>(token: string, work: (call: <S extends z.ZodType>(t
     if (error instanceof SdkHttpError) throw new GithubError(error.status === 401 || error.status === 403 ? "expired" : error.status === 429 ? "rate" : "offline");
     throw new GithubError("offline");
   } finally {
-    await client.close().catch(() => undefined);
+    // Hanging up is a request too: never let it hold the answer.
+    await Promise.race([client.close(), new Promise((resolve) => setTimeout(resolve, CLOSE_WAIT_MS))]).catch(() => undefined);
   }
 }
 

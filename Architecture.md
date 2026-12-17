@@ -119,6 +119,7 @@ authenticated shell.
 | `GET/POST /api/mobile/resources` | route handler | bearer token; GET → library (newest first) + the user's resource types; POST saves with `createResourceSchema` |
 | `PATCH /api/mobile/resources/[resourceId]` | route handler | bearer token; star/unstar (`toggleResourceFavoriteSchema`) |
 | `GET /api/gmail/connect` | route handler | session; sets a `wn_gmail_state` cookie and redirects to Google consent (`gmail.readonly`, offline) |
+| `GET /api/github/about?owner&repoId` | route handler | session; a repository's Project description (`readAbout`) → `{ state, about }`, 502 when GitHub didn't answer. Not a server action: actions run one at a time, so it waited behind Refresh |
 | `GET /api/gmail/callback` | route handler | session; checks state, stores the sealed refresh token, returns to `/profile?section=gmail&gmail=<result>` and runs the first import with `after()` |
 
 `(app)/layout.tsx` runs `requireUser()` + `getUserSettings()` once, wraps children in
@@ -222,7 +223,7 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `lib/tag-colors.ts` | shared: `tagColor(tag)` — brand colour for known tech tags, else a stable hue (no network call) |
 | `lib/resource-types.ts` | shared (client + server): built-in type labels/plurals (`typeMeta`) and `resourceTypeKey` — types with the same on-screen name are one type |
 | `lib/user-lists.ts` | Profile-editable lists: `DEFAULT_LISTS`, ordered lists, project options/suggestions, tag usage + rename/delete (raw SQL, user-scoped) |
-| `lib/reports.ts` | sprint list, report data per sprint, "5-15 Report" by AI (`generateSprintReport` → ok or failure reason; `normalizeReportBody` tolerates bold/other-level section headings and `*`/`•` bullets), staleness (not for hand-written ones); `saveSprintReport` (an edit, or a new report typed by hand with `model = "you"`; refuses a sprint that hasn't started; regenerate clears `editedAt`); `blankReport` (the empty template); model-less (old code-built) reports ignored |
+| `lib/reports.ts` | sprint list (plus the opened sprint, so one without logs can be written), `earlierSprints` (the last year's sprints, for New report), report data per sprint, "5-15 Report" by AI (`generateSprintReport` → ok or failure reason; `normalizeReportBody` tolerates bold/other-level section headings and `*`/`•` bullets), staleness (not for hand-written ones); `saveSprintReport` (an edit, or a new report typed by hand with `model = "you"`; refuses a sprint that hasn't started; regenerate clears `editedAt`); `blankReport` (the empty template); model-less (old code-built) reports ignored |
 | `lib/achievements.ts` | achievements + certificate files (bytes only read by the download route) |
 | `lib/contributions.ts` | contributions: list, details, writes, and `applyMacCheck` (adds rows and ticks only; respects `heldSteps` and `removedAt`) |
 | `lib/contribution-steps.ts` | shared (client + server): the six steps, `nextStep` (whose turn it is), `localWork` |
@@ -236,7 +237,7 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `lib/gmail.ts` | Gmail import: OAuth URL / code exchange (plain fetch), `getGmailStatus`, `saveGmailRule`, `disconnectGmail` (revokes), `syncGmail` (paginates by label ID, skips processed receipts and known URLs, backfills legacy dates; `onlyIfStale` = 6 h), `latestGmailImport`, `undoGmailImport` |
 | `lib/github.ts` | MCP **client** (`@modelcontextprotocol/client`) for GitHub's server, `https://api.githubcopilot.com/mcp/`, with `X-MCP-Readonly` and only the tools `get_me`, `search_repositories` and `get_file_contents`. `readAbout` (2026-12-17) reads the top folder and the README, only when the repository was pushed since the last read, into `GithubAbout`; `connectGithub` (reads the list before saving the token), `checkGithub` (a failure keeps the old list and stores `problem`), `getGithub` (never the token), `disconnectGithub`. Pages of 100, up to GitHub's 1,000. Never logs errors: a request carries the token |
 | `lib/github-problems.ts` | client-safe: `GithubProblem` and its text, `needsNewToken` |
-| `lib/drupal-digest.ts` | pure: Drupal Module Watch and legacy Drupal digest HTML → `{ title, url, description, moduleOfTheDay }[]` |
+| `lib/drupal-digest.ts` | pure: Drupal Module Watch (`<h3>` cards, or table cells opening with a bold project link) and legacy Drupal digest HTML → `{ title, url, description, moduleOfTheDay }[]` |
 | `lib/resource-types.ts` | type labels/keys plus the shared Resources helpers: `typeSlug`, `folderTones`, `STARRED_KEY`, `matchesSearch`, `orderTypes` (client + server) |
 | `lib/mobile-api.ts` | Kaizen phone link: stateless HMAC token (`wn1.<userId>.<authVersion>.<sig>`, keyed off `AUTH_SECRET`) `createMobileToken` / `verifyMobileToken`, CORS `mobileJson` / `preflight`, `listMobileTracker` (the phone's list shape) |
 | `lib/validation.ts` | all Zod schemas |
@@ -254,7 +255,7 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `actions/notes.ts` | create, update, delete (trash), restore, toggle favourite, `saveNotePage` (one page's body, from the artifact study view; a `live` autosave skips revalidation), `setNoteShared` (public link on / off) |
 | `actions/content.ts` | resources CRUD (create refuses a link already saved) + `toggleResourceFavorite`, `mergeResourceTypes` / `undoMergeResourceTypes` (retype + Profile type list) |
 | `actions/gmail.ts` | `syncGmailNow`, `saveGmailRule`, `disconnectGmail`, `undoGmailImport` |
-| `actions/github.ts` | `connectGithub`, `disconnectGithub`, `checkGithub`; each returns the connections without tokens; `readRepoAbout` (a repository's Project description) |
+| `actions/github.ts` | `connectGithub`, `disconnectGithub`, `checkGithub`; each returns the connections without tokens (the Project description is `GET /api/github/about`) |
 | `lib/readme.ts` | `readmeName` (which file is the README), `aboutFromReadme` (the opening words, without badges, HTML or code; linear time and capped size on hostile input) |
 | `actions/claude.ts` | `createClaudeToken` (returned once), `disconnectClaude` |
 | `actions/profile.ts` | `updateProfile`, self-service `changePassword`, `saveAiKey`, `removeAiKey`, `saveAiModel` |
@@ -311,7 +312,7 @@ User ─┬─ WorkLog ─┬─ Meeting ── MeetingMinutesLink ──► Fol
 | `GithubConnection` | one per user and `owner` (unique): `login` (who made the token), sealed `token`, `repos Json` (the last list), `partial`, `checkedAt?`, `problem?` |
 | `GithubAbout` | one per connection and repository (`@@id([connectionId, repoId])`, cascades with the connection): `about?` (the README's opening words), `state` ok / none / denied, `pushedAt?` (the push it was read after), `readAt` |
 | `ClaudeConnection` | one per user (`userId` PK): `tokenHash` (unique, SHA-256; the token itself is never stored), `authVersion` (the account's when it was made, so a password change or reset ends it), `createdAt`, `lastUsedAt?`. Added 2026-12-09 |
-| `GmailImport` | `(userId, messageId)` PK — emails checked, `added`, `undone`, `checkedVersion`. The first check after migration fetches metadata for legacy successful receipts and retries legacy zero-result receipts once. Undone receipts remain excluded |
+| `GmailImport` | `(userId, messageId)` PK — emails checked, `added`, `undone`, `checkedVersion`. The first check after migration fetches metadata for legacy successful receipts and retries legacy zero-result receipts once. Undone receipts remain excluded. Receipts below `CHECKED_VERSION` (in `lib/gmail.ts`, now 2) are revisited the same way, so bump it when the parser learns a new layout |
 | `SprintReport` | one per `(userId, sprintStart)` (`@db.Date`, UTC midnight like `WorkLog.date`); `content` (Markdown), `model?` (null = built), `generatedAt`, `editedAt?` (owner edited the text; cleared on regenerate) |
 | `Achievement` | `title`, `type` (free text), `status` (`AchievementStatus` InProgress/Completed), `assignedBy?`, `startDate?`/`endDate?` `@db.Date`, `description` |
 | `AchievementFile` | `name`, `mimeType`, `size`, `data Bytes` (≤10 MB); `userId` denormalised for owner-only download. **`data` never selected in lists.** |

@@ -129,6 +129,9 @@ function TrackedEntryBody({ entry, onClose }: { entry: TrackerEntry; onClose: ()
 
   const doneLabel = kind === "Note" ? (isDone ? "Restore" : "Archive") : kind === "FollowUp" ? (isDone ? "Reopen" : "Done") : isDone ? "Reopen" : "Mark done";
   const doneToast = kind === "Note" ? (isDone ? "Restored" : "Archived") : isDone ? "Reopened" : kind === "FollowUp" ? "Closed" : "Done";
+  // A save closes the popup (2026-12-17), like Done, unless something else typed isn't saved yet.
+  const closeUnlessDraft = () => { if (!draft) onClose(); };
+  const closeUnlessEditingTodo = () => { if (!editingTodo) onClose(); };
 
   /** Done finishes the entry and closes the popup (2026-12-11), unless that would lose something typed. */
   function toggleDone() {
@@ -261,7 +264,7 @@ function TrackedEntryBody({ entry, onClose }: { entry: TrackerEntry; onClose: ()
           <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-5">
             <div id={`todo-editor-${entry.id}`} hidden={!editingTodo}>
               {editingTodo ? (
-                <PersonalTodoEditor entry={entry} onDone={() => {
+                <PersonalTodoEditor entry={entry} onSaved={closeUnlessDraft} onDone={() => {
                   setEditingTodo(false);
                   editTodoButton.current?.focus();
                 }} />
@@ -269,9 +272,9 @@ function TrackedEntryBody({ entry, onClose }: { entry: TrackerEntry; onClose: ()
             </div>
             {!editingTodo && body ? <ChecklistBody entry={entry} /> : null}
             <div id={`todo-composer-${entry.id}`} hidden={!addingNote}>
-              {addingNote ? <AddUpdateForm key={entry.updates.length} entry={entry} autoFocus onDraft={setDraft} /> : null}
+              {addingNote ? <AddUpdateForm key={entry.updates.length} entry={entry} autoFocus onDraft={setDraft} onSaved={closeUnlessEditingTodo} /> : null}
             </div>
-            <Timeline entry={entry} className={body || editingTodo || addingNote ? "border-t border-border pt-5" : undefined} />
+            <Timeline entry={entry} onSaved={closeUnlessDraft} className={body || editingTodo || addingNote ? "border-t border-border pt-5" : undefined} />
           </div>
         </div>
       ) : (
@@ -279,9 +282,9 @@ function TrackedEntryBody({ entry, onClose }: { entry: TrackerEntry; onClose: ()
           <div className="flex min-w-0 flex-col gap-6">
             {details}
             {actions}
-            <AddUpdateForm key={entry.updates.length} entry={entry} onDraft={setDraft} />
+            <AddUpdateForm key={entry.updates.length} entry={entry} onDraft={setDraft} onSaved={onClose} />
           </div>
-          <Timeline entry={entry} className="border-t border-border pt-5 md:border-t-0 md:border-l md:pt-0 md:pl-8" />
+          <Timeline entry={entry} onSaved={closeUnlessDraft} className="border-t border-border pt-5 md:border-t-0 md:border-l md:pt-0 md:pl-8" />
         </div>
       )}
 
@@ -303,7 +306,7 @@ function TrackedEntryBody({ entry, onClose }: { entry: TrackerEntry; onClose: ()
 }
 
 /** A personal to-do's title and details, edited in its row and in the dialog. */
-export function PersonalTodoEditor({ entry, onDone }: { entry: TrackerEntry; onDone: () => void }) {
+export function PersonalTodoEditor({ entry, onDone, onSaved }: { entry: TrackerEntry; onDone: () => void; /** After a save, e.g. to close the popup it's in. */ onSaved?: () => void }) {
   const { run, pending } = useRun();
   const initial = splitSticky(entry.subject);
   const [title, setTitle] = useState(initial.title);
@@ -317,8 +320,9 @@ export function PersonalTodoEditor({ entry, onDone }: { entry: TrackerEntry; onD
   const bodyId = `todo-body-${entry.id}`;
   function save() {
     if (pending || !canSave) return;
-    if (title === initial.title && body === initial.body) { onDone(); return; }
-    run(() => editPersonalTodo({ followUpId: entry.id, subject }), "Saved", onDone);
+    const saved = () => { onDone(); onSaved?.(); };
+    if (title === initial.title && body === initial.body) { saved(); return; }
+    run(() => editPersonalTodo({ followUpId: entry.id, subject }), "Saved", saved);
   }
 
   return (
@@ -368,7 +372,7 @@ function NoteTagsEditor({ entry, suggestions }: { entry: TrackerEntry; suggestio
  * Appends to the record. A follow-up picks who spoke — you, or them — so the
  * board knows whether it's still waiting. Earlier rows are edited in the Timeline.
  */
-function AddUpdateForm({ entry, autoFocus, onDraft }: { entry: TrackerEntry; autoFocus?: boolean; /** Whether the box holds unsaved text. */ onDraft: (unsaved: boolean) => void }) {
+function AddUpdateForm({ entry, autoFocus, onDraft, onSaved }: { entry: TrackerEntry; autoFocus?: boolean; /** Whether the box holds unsaved text. */ onDraft: (unsaved: boolean) => void; onSaved?: () => void }) {
   const { run, pending } = useRun();
   const isFollowUp = entry.kind === "FollowUp";
   const [fromThem, setFromThem] = useState(isFollowUp && followStateOf(entry) === "waiting");
@@ -390,6 +394,7 @@ function AddUpdateForm({ entry, autoFocus, onDraft }: { entry: TrackerEntry; aut
     run(
       () => addFollowUpUpdate({ followUpId: entry.id, note: value.text, ...(value.hasContent ? { doc: value.doc } : {}), channel: isFollowUp ? channel : "Other", fromThem: isFollowUp ? fromThem : false }),
       isFollowUp ? (fromThem ? "Reply recorded" : "Message recorded") : "Added",
+      onSaved,
     );
   }
 
@@ -466,13 +471,16 @@ function NoteBody({ entry, tagSuggestions, onClose }: { entry: TrackerEntry; tag
   const main = entries[0] ?? null;
   const appended = entries.slice(1);
   const tags = entry.tags.filter((tag) => tag !== MOM_TAG);
+  // A save closes the popup (2026-12-17), unless new minutes are typed and not saved yet.
+  const closeUnlessDraft = () => { if (!draft.hasContent) onClose(); };
 
   function addEntry() {
     if (!draft.hasContent || pending) return;
     run(
       () => addFollowUpUpdate({ followUpId: entry.id, note: draft.text, doc: draft.doc, channel: "Other", fromThem: false }),
       "Minutes saved",
-      () => setDraft({ doc: null, text: "", hasContent: false }),
+      // A save closes the popup (2026-12-17).
+      onClose,
     );
   }
 
@@ -553,7 +561,7 @@ function NoteBody({ entry, tagSuggestions, onClose }: { entry: TrackerEntry; tag
 
         {main ? (
           <section aria-label="Minutes" className="min-w-0">
-            <NoteEntryText update={main} editing={editing === main.id} onDone={() => setEditing(null)} />
+            <NoteEntryText update={main} editing={editing === main.id} onDone={() => setEditing(null)} onSaved={closeUnlessDraft} />
             {editing !== main.id ? <RevisionHistory update={main} /> : null}
           </section>
         ) : null}
@@ -568,7 +576,7 @@ function NoteBody({ entry, tagSuggestions, onClose }: { entry: TrackerEntry; tag
                 </button>
               ) : null}
             </div>
-            <NoteEntryText update={update} editing={editing === update.id} onDone={() => setEditing(null)} />
+            <NoteEntryText update={update} editing={editing === update.id} onDone={() => setEditing(null)} onSaved={closeUnlessDraft} />
             {editing !== update.id ? <RevisionHistory update={update} /> : null}
           </section>
         ))}
@@ -592,8 +600,8 @@ function NoteBody({ entry, tagSuggestions, onClose }: { entry: TrackerEntry; tag
 }
 
 /** One entry of a note: its text, or the editor when it's being edited. */
-function NoteEntryText({ update, editing, onDone }: { update: TrackerEntry["updates"][number]; editing: boolean; onDone: () => void }) {
-  if (editing) return <EditUpdateForm update={update} minHeight="min-h-[50dvh]" onDone={onDone} />;
+function NoteEntryText({ update, editing, onDone, onSaved }: { update: TrackerEntry["updates"][number]; editing: boolean; onDone: () => void; onSaved?: () => void }) {
+  if (editing) return <EditUpdateForm update={update} minHeight="min-h-[50dvh]" onDone={onDone} onSaved={onSaved} />;
   return update.doc ? <UpdateDoc doc={update.doc} className="text-md" /> : <FormattedNote text={update.note} className="text-md leading-7 text-text" />;
 }
 
@@ -723,13 +731,13 @@ function textToDoc(text: string): JSONContent {
 }
 
 /** Rewrite one message in place: the words only — who, when and where stay. */
-function EditUpdateForm({ update, minHeight = "min-h-24", onDone }: { update: TrackerEntry["updates"][number]; minHeight?: string; onDone: () => void }) {
+function EditUpdateForm({ update, minHeight = "min-h-24", onDone, onSaved }: { update: TrackerEntry["updates"][number]; minHeight?: string; onDone: () => void; onSaved?: () => void }) {
   const { run, pending } = useRun();
   const initial = (update.doc as JSONContent | null) ?? textToDoc(update.note);
   const [value, setValue] = useState<EditorValue>({ doc: initial, text: update.note, hasContent: true });
   function save() {
     if (!value.hasContent || pending) return;
-    run(() => editFollowUpUpdate({ updateId: update.id, note: value.text, ...(value.doc ? { doc: value.doc } : {}) }), "Message updated", onDone);
+    run(() => editFollowUpUpdate({ updateId: update.id, note: value.text, ...(value.doc ? { doc: value.doc } : {}) }), "Message updated", () => { onDone(); onSaved?.(); });
   }
   return (
     <div className="mt-2 flex flex-col gap-2">
@@ -742,7 +750,7 @@ function EditUpdateForm({ update, minHeight = "min-h-24", onDone }: { update: Tr
   );
 }
 
-function Timeline({ entry, className }: { entry: TrackerEntry; className?: string }) {
+function Timeline({ entry, className, onSaved }: { entry: TrackerEntry; className?: string; onSaved?: () => void }) {
   const isFollowUp = entry.kind === "FollowUp";
   const [editingId, setEditingId] = useState<string | null>(null);
   const heading = isFollowUp ? "Conversation" : entry.kind === "Task" ? "Notes" : "Updates";
@@ -789,7 +797,7 @@ function Timeline({ entry, className }: { entry: TrackerEntry; className?: strin
                       {update.note}
                     </p>
                   ) : editingId === update.id ? (
-                    <EditUpdateForm update={update} onDone={() => setEditingId(null)} />
+                    <EditUpdateForm update={update} onDone={() => setEditingId(null)} onSaved={onSaved} />
                   ) : update.doc ? (
                     <UpdateDoc doc={update.doc} className="mt-1 text-md" />
                   ) : update.note ? (
