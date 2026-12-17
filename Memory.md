@@ -25,6 +25,28 @@
 
 ## Decisions
 
+- **2026-12-17 — New report offers earlier sprints without logs, back one year.** Owner: "I should be able to add a
+  previous sprint even if those logs are not present". The shelf still shows only sprints with logs or a report (a
+  year of empty pages would bury them); the extra sprints live in New report's list only, marked "no logs", and can only
+  be written by hand. The page lists the opened sprint too, so it has a label and a shelf page while it's being written.
+
+- **2026-12-17 — The Project description is read through `GET /api/github/about`, not a server action.** It stayed on
+  "Reading the README…": Next runs server actions one at a time, so the read waited behind `checkGithub` (run on open when
+  the list is over 10 minutes old) and behind every README asked for before it, and switching repositories threw finished
+  answers away. A route handler runs alongside, answers are kept whichever repository is open, a failure shows **Try again**,
+  and `withGithub` waits at most 3 s to hang up. Owner: clicking the description opens it whole in a popup.
+
+- **2026-12-17 — Retry empty Gmail imports by bumping `CHECKED_VERSION`, not with a migration.** The
+  Dec 17 Module Watch switched from `<h3>` cards to table cells (`<td><strong><a href=project>Name 1.0.0</a></strong>…`),
+  so it parsed to 0 modules and its receipt was marked checked. Bumping `CHECKED_VERSION` in `lib/gmail.ts`
+  re-parses every zero-result receipt (successful ones only get a cheap date refresh; undone stay skipped)
+  without touching the DB schema. Do the same the next time the digest layout changes.
+
+- **2026-12-17 — A save closes the popup, everywhere.** Owner: "on save every popup should close". Profile's
+  Gmail / OpenRouter / Groq / GitHub panels take `onSaved`, and so do the Tracker entry dialog's message,
+  note, minutes, edit-message and to-do editors. A save doesn't close the dialog while *other* typed text is
+  unsaved, the same guard Done uses (2026-12-11). Check now, Remove and Disconnect aren't saves and leave it open.
+
 - **2026-12-17 — Your log card: grouped summary, one meetings list.** The owner picked this from a mockup. The AI now
   writes a gist line plus `### Done` / `### Still due` / `### Follow-ups`; `lib/summary-parts.ts` splits it, and anything
   without headings (older rows, a model that ignores the shape) falls back to one plain list, so never reject a reply for
@@ -1474,6 +1496,11 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-17 — Reports: New report lists the last year's earlier sprints even with no logs, to write by hand — `lib/reports.ts` (`earlierSprints`, `listReportSprints` opened sprint), `app/(app)/reports/page.tsx`, `components/reports/report-view.tsx`
+- 2026-12-17 — Repositories: Project description no longer sticks on "Reading the README…" (route handler instead of a queued server action, Try again on failure) and opens whole in a popup — `app/api/github/about/route.ts`, `components/repositories/repositories-board.tsx`, `app/(app)/repositories/repositories.css`, `actions/github.ts`, `lib/github.ts`
+- 2026-12-17 — Gmail import reads the new table-layout Drupal Module Watch (Dec 17 issue imported nothing) and retries zero-result emails via `CHECKED_VERSION` 2 — `lib/drupal-digest.ts`, `lib/gmail.ts`
+- 2026-12-17 — Every popup closes after a successful save: Profile connection panels and the Tracker entry dialog — `components/profile/{profile-form,gmail-settings,ai-settings,github-settings}.tsx`, `components/tracker/entry-dialog.tsx`
+- 2026-12-17 — Contributions: each group (Waiting for others, Merged…) lists the newest date first — `components/contributions/contributions-board.tsx`, `PRD.md` §5.15
 - 2026-12-17 — Your log card redesign: AI summary as gist + Done / Still due / Follow-ups with written time, count chips, meetings and minutes in one list — `lib/summary-parts.ts`, `lib/ai-summary.ts`, `components/work-log/day-summary.tsx`, `day-writer.tsx`, `globals.css`, `lib/day-write.ts`
 - 2026-12-17 — AI summary of a work log no longer reads the day's minutes (Tracker notes) — `lib/worklog-summary.ts`, `lib/ai-summary.ts`
 - 2026-12-17 — Security and bugs: sign-in redirect refuses tabs and line breaks; resource links http(s) only; site-wide X-Frame-Options / nosniff / Referrer-Policy; Next 16.4.6, Prisma 7.10.1, TipTap 3.35.2 (14 → 3 advisories); the dark-mode boot script never ran (client-reference bug), now `boot-script.ts`; dark mode: resource cards' titles and the contribution panel's Edit were unreadable — `components/auth/safe-callback-url.ts`, `actions/auth.ts`, `lib/validation.ts`, `next.config.ts`, `package.json`, `components/shell/boot-script.ts`, `globals.css`

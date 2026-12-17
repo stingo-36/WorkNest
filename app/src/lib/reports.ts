@@ -75,8 +75,12 @@ function keyOf(local: Date) {
 
 export type ReportSprint = { key: string; start: Date; end: Date; current: boolean; logCount: number; hasReport: boolean; content: string | null };
 
-/** The current sprint plus every earlier sprint that has work logs, newest first. */
-export async function listReportSprints(userId: string, config: SprintConfig): Promise<ReportSprint[]> {
+/**
+ * The current sprint plus every earlier sprint that has work logs or a report, newest
+ * first. `opened` (the sprint on the page) is listed too, so an earlier sprint without
+ * logs can be opened from New report and written by hand.
+ */
+export async function listReportSprints(userId: string, config: SprintConfig, opened?: Date): Promise<ReportSprint[]> {
   const [logs, reports] = await Promise.all([
     prisma.workLog.findMany({ where: { userId }, select: { date: true } }),
     // Reports without a model were code-built before AI-only (2026-10-02); ignored.
@@ -93,6 +97,8 @@ export async function listReportSprints(userId: string, config: SprintConfig): P
     return entry;
   };
   add(new Date());
+  // A future sprint is refused by `add`.
+  if (opened) add(opened);
   // WorkLog.date's ISO prefix is the calendar day.
   for (const log of logs) {
     const entry = add(localFromKey(formatDateKey(log.date)));
@@ -116,6 +122,24 @@ export function resolveSprint(key: string | undefined, config: SprintConfig) {
   const day = key && /^\d{4}-\d{2}-\d{2}$/.test(key) ? localFromKey(key) : new Date();
   const sprint = getSprint(Number.isNaN(day.getTime()) ? new Date() : day, config);
   return { key: keyOf(sprint.start), start: sprint.start, end: sprint.end };
+}
+
+/** How far back New report offers sprints that have no logs. */
+const EARLIER_DAYS = 365;
+
+/**
+ * Every sprint of the last year before the current one, newest first, logs or not:
+ * New report offers them, so a sprint that was never logged can still get a report
+ * typed by hand (2026-12-17).
+ */
+export function earlierSprints(config: SprintConfig) {
+  const limit = addDays(new Date(), -EARLIER_DAYS);
+  const sprints: { key: string; start: Date; end: Date }[] = [];
+  for (let sprint = getSprint(new Date(), config); ;) {
+    sprint = getSprint(addDays(sprint.start, -1), config);
+    if (sprint.end < limit) return sprints;
+    sprints.push({ key: keyOf(sprint.start), start: sprint.start, end: sprint.end });
+  }
 }
 
 // ---------------------------------------------------------------------------

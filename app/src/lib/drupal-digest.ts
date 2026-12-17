@@ -2,8 +2,9 @@
  * Extracts Drupal project resources from Drupal Module Watch and the older
  * Module Discovery & Release Updates digest. Pure — no I/O.
  *
- * Module Watch uses one heading per module card. The older digest uses labeled
- * lines, with "Module of the Day" marking a module already in the list.
+ * Module Watch uses one heading per module card, or (since 2026-12-17) one
+ * table cell per module that opens with a bold project link. The older digest
+ * uses labeled lines, with "Module of the Day" marking a module already in the list.
  */
 
 export type DigestModule = {
@@ -65,14 +66,34 @@ function projectUrl(line: string, pattern = PROJECT_URL): string | null {
   return bare ? `https://www.drupal.org/project/${bare[1].toLowerCase()}` : null;
 }
 
+/** "MCP Tools — 1.0.0-beta50", "Views Block View Mode 1.0.0" or "X (Stable)" → the module name. */
+function moduleTitle(heading: string) {
+  return plain(htmlToLines(heading).join(" "))
+    .replace(/\s+[—–-]\s+v?\d+\.[\dx].*$/i, "")
+    .replace(/\s+\((?:stable|alpha|beta|rc|release candidate)\)$/i, "")
+    .replace(/\s+v?(?:\d+\.x-)?\d+\.\d[\w.-]*$/i, "");
+}
+
+/** Table layout: `<td><strong><a href=project>Name 1.0.0</a></strong><br>metadata<p>description</p></td>`. */
+function parseModuleWatchTable(html: string, modules: Map<string, DigestModule>) {
+  const cells = html.matchAll(/<td\b[^>]*>\s*<strong\b[^>]*>\s*<a\b[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>\s*<\/strong>([\s\S]*?)<\/td\s*>/gi);
+  for (const [, href, heading, body] of cells) {
+    // Section headings are bold too, but never open with a project link.
+    const url = projectUrl(href, PROJECT_PAGE);
+    const title = moduleTitle(heading);
+    if (!title || !url || modules.has(url)) continue;
+    // As in heading cards, the body starts with the release metadata.
+    const description = plain(htmlToLines(body).slice(1).join(" "));
+    modules.set(url, { title, url, description, moduleOfTheDay: false });
+  }
+}
+
 function parseModuleWatch(html: string): DigestModule[] {
   const modules = new Map<string, DigestModule>();
   const cards = html.matchAll(/<h3\b[^>]*>([\s\S]*?)<\/h3\s*>([\s\S]*?)(?=<(?:h[1-3]|hr)\b|$)/gi);
 
   for (const [, heading, body] of cards) {
-    const title = plain(htmlToLines(heading).join(" "))
-      .replace(/\s+[—–-]\s+v?\d+\.[\dx].*$/i, "")
-      .replace(/\s+\((?:stable|alpha|beta|rc|release candidate)\)$/i, "");
+    const title = moduleTitle(heading);
     const lines = htmlToLines(body);
     // Digests use several labels and sometimes display the URL itself. Limit
     // candidates to project pages within this card, so release notes don't win.
@@ -99,6 +120,7 @@ function parseModuleWatch(html: string): DigestModule[] {
     modules.set(url, { title, url, description, moduleOfTheDay: false });
   }
 
+  if (!modules.size) parseModuleWatchTable(html, modules);
   return [...modules.values()];
 }
 

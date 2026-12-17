@@ -18,7 +18,12 @@ const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 /** Pages load at most this often trigger a background check. */
 const STALE_MS = 6 * 60 * 60 * 1000;
 const MESSAGE_PAGE_SIZE = 500;
-const CHECKED_VERSION = 1;
+/**
+ * Bump when the parser learns a new digest layout: receipts below it that added
+ * nothing are parsed again; successful ones only get their dates refreshed.
+ * 2 — Module Watch table layout (2026-12-17).
+ */
+const CHECKED_VERSION = 2;
 /** The stored rule column is still called `label`; it holds the subject prefix. */
 const DEFAULT_SUBJECT = "Drupal Daily News";
 

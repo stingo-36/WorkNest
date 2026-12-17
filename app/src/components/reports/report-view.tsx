@@ -30,7 +30,7 @@ const toneOf = (sprints: SprintOption[], key: string) => Math.max(0, sprints.len
  * in the user's Google Doc layout, its actions beside it. The clipboard gets rich
  * HTML with the doc's own styles, so a paste lands as-is.
  */
-export function ReportView({ sprintKey, sprints, report, blank, stale, aiOn }: { sprintKey: string; sprints: SprintOption[]; report: Report | null; /** The empty layout a report typed by hand starts from. */ blank: string; stale: boolean; aiOn: boolean }) {
+export function ReportView({ sprintKey, sprints, earlier, report, blank, stale, aiOn }: { sprintKey: string; sprints: SprintOption[]; /** Earlier sprints with no logs or report: New report offers them too. */ earlier: SprintOption[]; report: Report | null; /** The empty layout a report typed by hand starts from. */ blank: string; stale: boolean; aiOn: boolean }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
@@ -176,7 +176,7 @@ export function ReportView({ sprintKey, sprints, report, blank, stale, aiOn }: {
                   <p className="dk-empty-title">{pending ? "Writing the report…" : !selected?.logCount ? "No work logs yet" : selected.current ? "This sprint is still going" : "No report yet"}</p>
                   <p>
                     {!selected?.logCount
-                      ? "Log some days in this sprint first, then come back to write its report."
+                      ? selected?.current ? "Log some days in this sprint first, then come back to write its report." : "This sprint has no work logs, but you can still write its report yourself."
                       : selected.current
                         ? `You have ${logs(selected.logCount)} so far. You can write it now, and again when the sprint ends on ${selected.end}.`
                         : `Your ${logs(selected.logCount)} from this sprint can be turned into one.`}
@@ -233,7 +233,8 @@ export function ReportView({ sprintKey, sprints, report, blank, stale, aiOn }: {
         )}
       </section>
 
-      {adding ? <NewReport sprints={sprints} preferred={sprintKey} aiOn={aiOn} onClose={() => setAdding(false)} onPick={add} /> : null}
+      {/* Keys are yyyy-MM-dd, so they sort by date. */}
+      {adding ? <NewReport sprints={[...sprints, ...earlier].sort((a, b) => b.key.localeCompare(a.key))} preferred={sprintKey} aiOn={aiOn} onClose={() => setAdding(false)} onPick={add} /> : null}
 
       <ConfirmationDialog
         open={confirmRegenerate}
@@ -256,7 +257,7 @@ function NewReport({ sprints, preferred, aiOn, onClose, onPick }: { sprints: Spr
   if (!chosen) {
     return (
       <Modal open onClose={onClose} title="New report">
-        <p className="text-md text-text-muted">Every sprint with logs already has a report. Open one to edit it, or come back when the next sprint starts.</p>
+        <p className="text-md text-text-muted">Every sprint from the last year already has a report. Open one to edit it, or come back when the next sprint starts.</p>
       </Modal>
     );
   }
@@ -275,7 +276,7 @@ function NewReport({ sprints, preferred, aiOn, onClose, onPick }: { sprints: Spr
     >
       <Field label="Sprint" htmlFor="new-report-sprint">
         <Select id="new-report-sprint" value={key} onChange={(event) => setKey(event.target.value)}>
-          {free.map((sprint) => <option key={sprint.key} value={sprint.key}>{`${sprint.label}${sprint.current ? " (now)" : ""}, ${sprint.logCount} ${sprint.logCount === 1 ? "log" : "logs"}`}</option>)}
+          {free.map((sprint) => <option key={sprint.key} value={sprint.key}>{`${sprint.label}${sprint.current ? " (now)" : ""}, ${sprint.logCount ? `${sprint.logCount} ${sprint.logCount === 1 ? "log" : "logs"}` : "no logs"}`}</option>)}
         </Select>
       </Field>
       <p className="mt-4 text-base text-text-muted">

@@ -29,13 +29,18 @@ export function ContributionsBoard({ rows, mac, drupal }: { rows: ContributionRo
   useRefreshOnReturn();
   const { checking, refresh } = useDrupalCheck(drupal);
 
-  const all = rows.map((row) => ({ ...row, next: nextStep(row), local: row.steps.merged || row.closed ? null : localWork(row) }));
+  const all = rows.map((row) => {
+    const next = nextStep(row);
+    // The date the row shows: the reply when it's waiting on you, else the latest step.
+    const last = next.group === "replied" && row.reply ? row.reply.at : lastActivity(row);
+    return { ...row, next, last, sortAt: row.doneAt ?? last ?? "", local: row.steps.merged || row.closed ? null : localWork(row) };
+  });
   const words = query.trim().toLowerCase().split(/\s+/);
   const shown = all.filter((row) => {
     const text = [row.module, row.title, row.issueNumber, row.mergeRequest, row.branch].join(" ").toLowerCase();
     return words.every((word) => text.includes(word));
   });
-  const groups = CONTRIBUTION_STATUSES.map((status) => ({ ...status, rows: shown.filter((row) => statusOf(row.next) === status.key) })).filter((group) => group.rows.length);
+  const groups = CONTRIBUTION_STATUSES.map((status) => ({ ...status, rows: shown.filter((row) => statusOf(row.next) === status.key).sort((a, b) => b.sortAt.localeCompare(a.sortAt)) })).filter((group) => group.rows.length);
   const count = (key: string) => all.filter((row) => statusOf(row.next) === key).length;
   const open = all.find((row) => row.id === openId);
 
@@ -82,7 +87,7 @@ export function ContributionsBoard({ rows, mac, drupal }: { rows: ContributionRo
                 {group.rows.map((row) => {
                   // As far as the last step done: a merged fix is full even when no comment was needed.
                   const reach = CONTRIBUTION_STEPS.findLastIndex(({ key }) => row.steps[key]) + 1;
-                  const last = row.next.group === "replied" && row.reply ? row.reply.at : lastActivity(row);
+                  const { last } = row;
                   const doneOn = row.doneAt ? format(new Date(row.doneAt), "d MMM") : "";
                   return (
                     <li key={row.id}>
