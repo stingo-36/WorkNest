@@ -2,6 +2,7 @@
 
 import { AuthError } from "next-auth";
 
+import { safeCallbackUrl } from "@/components/auth/safe-callback-url";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, signIn, signOut } from "@/lib/auth";
 import { loginSchema, registerSchema } from "@/lib/validation";
@@ -19,16 +20,6 @@ function isRedirectError(error: unknown): boolean {
     typeof (error as { digest: unknown }).digest === "string" &&
     (error as { digest: string }).digest.startsWith("NEXT_REDIRECT")
   );
-}
-
-/**
- * Server-side redirect boundary. The callback URL originates in the browser,
- * so the action must not rely on client-side sanitisation alone.
- */
-function safeRedirectPath(raw: string, fallback: string): string {
-  if (!raw.startsWith("/")) return fallback;
-  if (raw.startsWith("//") || raw.startsWith("/\\")) return fallback;
-  return raw;
 }
 
 /**
@@ -88,9 +79,8 @@ export async function login(
     select: { role: true },
   });
   const defaultDestination = account?.role === "Admin" ? "/admin" : "/tracker";
-  const destination = redirectTo
-    ? safeRedirectPath(redirectTo, defaultDestination)
-    : defaultDestination;
+  // The callback URL comes from the browser, so it is checked again here.
+  const destination = safeCallbackUrl(redirectTo, defaultDestination);
 
   try {
     await signIn("credentials", {

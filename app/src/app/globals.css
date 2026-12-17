@@ -1758,6 +1758,23 @@ dialog.t-modal[open][data-closing]::backdrop { opacity: 0; }
   -webkit-backdrop-filter: blur(20px) saturate(1.4);
   backdrop-filter: blur(20px) saturate(1.4);
 }
+/* Brand and the open/close button. Closed (2026-12-17) is a strip of icons: the words stay for
+   screen readers, and the list scrolls by itself so the account menu isn't cut off. */
+.app-side-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding-left: 0.5rem; }
+.app-side-toggle { display: grid; width: 2.25rem; height: 2.25rem; flex: none; cursor: pointer; place-items: center; border-radius: 0.75rem; color: var(--c-text-muted); transition: background-color var(--duration-quick), color var(--duration-quick); }
+.app-side-toggle:hover { background: rgba(255, 255, 255, 0.7); color: var(--c-text); }
+.app-side-toggle svg { width: 1.125rem; height: 1.125rem; }
+@media (min-width: 64rem) {
+  [data-side="closed"] .app-side { flex-basis: 4.25rem; overflow: visible; padding-inline: 0.75rem; }
+  [data-side="closed"] .app-side-head { flex-direction: column; padding: 0; }
+  [data-side="closed"] .app-side > nav { min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+  [data-side="closed"] .app-side :is(.app-side-text, .app-side-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  [data-side="closed"] .app-side-more { display: none; }
+  [data-side="closed"] .app-side-link { justify-content: center; padding: 0; }
+  [data-side="closed"] .app-side-link[aria-current="page"]::before { content: none; }
+  [data-side="closed"] .app-side-group + .app-side-group { padding-top: 1.25rem; border-top: 1px solid var(--c-sidebar-border); }
+  [data-side="closed"] .app-account-card { justify-content: center; padding: 0.25rem; }
+}
 .app-brand {
   display: inline-flex;
   align-items: center;
@@ -2276,6 +2293,8 @@ body:has([data-look="graphite"]) { --c-primary: #1b63d6; --c-primary-hover: #174
 [data-look="graphite"].app-side { border-right: 0; background: var(--c-sidebar); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .app-shell [data-look="graphite"] :is(a, button):focus-visible { outline-color: var(--c-sidebar-fg); }
 [data-look="graphite"] .app-brand { color: var(--c-sidebar-fg); }
+[data-look="graphite"] .app-side-toggle { color: var(--c-sidebar-muted); }
+[data-look="graphite"] .app-side-toggle:hover { background: var(--c-sidebar-2); color: var(--c-sidebar-fg); }
 .app-shell:has([data-look="graphite"]) :is(.app-mark, .app-avatar, .app-tab-plus) { background: var(--c-primary); box-shadow: none; }
 [data-look="graphite"] .app-quicklog { height: 2.5rem; background: var(--c-primary); box-shadow: none; font-size: var(--text-base); }
 [data-look="graphite"] .app-quicklog:hover { background: var(--c-primary-hover); filter: none; }
@@ -2384,7 +2403,7 @@ body:has([data-look="graphite"]) { --c-primary: #1b63d6; --c-primary-hover: #174
 /* Pastel surfaces (contribution tracks, achievement cards, the Reports desk, repository
    warnings) are coloured paper with their own ink, so in the dark they stay daylight islands. */
 .dark :is(.dk-desk) { color: var(--c-text); } /* .dk sets `color` above, and a computed colour inherits as-is */
-.dark :is(.ct-track, .ay-open, .ay-length, .dk-desk, .gh-trouble) {
+.dark :is(.ct-track, .ct-panel, .ay-open, .ay-length, .dk-desk, .gh-trouble) {
   color-scheme: light;
   --c-surface: #ffffff;
   --c-surface-2: #e2e9f0;
@@ -2469,11 +2488,9 @@ body:has([data-look="graphite"]) { --c-primary: #1b63d6; --c-primary-hover: #174
     .nt-book { grid-template-columns: minmax(0, 1fr) 14.25rem; grid-template-rows: 1fr; }
     .nt-rail { border-bottom: 0; border-left: 1px solid var(--c-border); }
     .nt-rail > div { position: sticky; top: calc(var(--dock-clearance) + 1.125rem); display: flex; max-height: calc(100dvh - var(--dock-clearance) - 2.25rem); flex-direction: column; }
-    [data-note-fullscreen] .nt-book { grid-template-columns: minmax(0, 1fr); }
-    [data-note-fullscreen] .nt-rail { display: none; }
     [data-note-fullscreen] .nt-sheet > * { max-width: 74ch; margin-inline: auto; }
   }
-  @media (min-width: 72rem) { .nt-book { grid-template-columns: minmax(0, 1fr) 17rem; } [data-note-fullscreen] .nt-book { grid-template-columns: minmax(0, 1fr); } }
+  @media (min-width: 72rem) { .nt-book { grid-template-columns: minmax(0, 1fr) 17rem; } }
 }
 /* Outside the layer: these answer unlayered `.app-shell main` rules. */
 .app-shell main .nt-cover .nt-name { color: inherit; font-family: var(--font-heading); letter-spacing: -0.015em; }
@@ -2558,11 +2575,38 @@ body:has([data-look="graphite"]) { --c-primary: #1b63d6; --c-primary-hover: #174
 .app-shell .dw-status[data-status="Blocked"] { background: var(--c-surface); }
 .dw-status option { background: var(--c-surface); color: var(--c-text); }
 .dw-blank { margin-block: auto; padding-block: 1rem; color: var(--c-sidebar-muted); }
-.dw-ai { margin-top: 0.75rem; padding: 0.625rem 0.75rem; border-radius: 0.75rem; background: var(--c-sidebar-2); }
-.dw-ai p { overflow-wrap: anywhere; white-space: pre-line; }
-.dw-ai p + p { margin-top: 0.375rem; color: var(--c-sidebar-muted); font-size: var(--text-sm); }
+/* The AI summary: a one-line gist, then Done / Still due / Follow-ups, each marked by its own colour. */
+.dw-out { --c-mark-done: #7ee2a8; --c-mark-due: var(--c-act-star); --c-mark-follow: var(--c-act-edit); }
+.dw-ai { margin-top: 0.75rem; padding: 0.75rem 0.875rem 0.875rem; border-radius: 0.75rem; background: var(--c-sidebar-2); overflow-wrap: anywhere; }
+.app-shell main .dw-out .dw-ai h3 { display: flex; align-items: center; gap: 0.375rem; font-size: var(--text-sm); }
+.dw-ai p { white-space: pre-line; }
+.dw-ai-note { margin-top: 0.375rem; color: var(--c-sidebar-muted); font-size: var(--text-sm); }
+.dw-gist { margin-top: 0.5rem; font-size: var(--text-base); font-weight: 600; line-height: 1.45; }
+.dw-ai-group { margin-top: 0.75rem; }
+.dw-ai-group:first-child { margin-top: 0.5rem; }
+.app-shell main .dw-ai-group h4 { display: flex; align-items: center; gap: 0.375rem; margin-bottom: 0.125rem; color: var(--c-sidebar-muted); font-family: var(--font-sans); font-size: var(--text-xs); font-weight: 600; letter-spacing: 0; }
+.dw-ai-group li { position: relative; padding: 0.1875rem 0 0.1875rem 1rem; line-height: 1.5; }
+.dw-ai-group li::before { position: absolute; top: 0.6875em; left: 0.125rem; width: 0.375rem; height: 0.375rem; border-radius: 999px; background: var(--c-mark, var(--c-sidebar-muted)); content: ""; }
+.dw-ai-group[data-tone="done"] { --c-mark: var(--c-mark-done); }
+.dw-ai-group[data-tone="due"] { --c-mark: var(--c-mark-due); }
+.dw-ai-group[data-tone="follow"] { --c-mark: var(--c-mark-follow); }
+.app-shell main .dw-ai-group[data-tone] h4 svg.lucide { color: var(--c-mark); }
+/* What the day holds, as small chips beside "Your log". */
+.dw-counts { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.dw-counts li { padding: 0.125rem 0.5rem; border-radius: 999px; background: var(--c-sidebar-3); color: var(--c-sidebar-fg); font-size: var(--text-xs); font-weight: 500; line-height: 1.5; }
+/* Meetings and minutes: one list, the name on the left and what was said on the right. */
+.dw-meets ul { margin-top: 0.25rem; }
+.dw-meet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.125rem 1rem; padding-block: 0.625rem; border-top: 1px solid var(--c-sidebar-3); }
+.dw-meet:last-child { padding-bottom: 0.125rem; }
+.dw-meet > b { font-weight: 600; }
+.dw-tile .dw-meet p { margin-top: 0; }
+.dw-meet p[data-empty] { font-style: italic; }
+.dw-kind { display: inline-block; margin-bottom: 0.125rem; color: var(--c-sidebar-muted); font-size: var(--text-xs); font-weight: 600; }
+@media (min-width: 30rem) {
+  .dw-meet { grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); }
+}
 .dw-ai a { font-weight: 600; text-decoration: underline; text-underline-offset: 0.2em; }
-.dw-ai button { display: inline-flex; min-height: 1.75rem; cursor: pointer; align-items: center; gap: 0.375rem; padding: 0 0.5rem; border-radius: 0.5rem; font-size: var(--text-sm); font-weight: 600; }
+.dw-ai button { display: inline-flex; flex: none; white-space: nowrap; min-height: 1.75rem; cursor: pointer; align-items: center; gap: 0.375rem; padding: 0 0.5rem; border-radius: 0.5rem; font-size: var(--text-sm); font-weight: 600; }
 .dw-ai button:hover:not(:disabled) { background: var(--c-sidebar-3); }
 .dw-ai button:disabled { cursor: default; color: var(--c-sidebar-muted); }
 .dw-x { display: grid; width: 2rem; height: 2rem; flex: none; cursor: pointer; place-items: center; border-radius: 0.5rem; }
@@ -2573,8 +2617,6 @@ body:has([data-look="graphite"]) { --c-primary: #1b63d6; --c-primary-hover: #174
 .dw-group-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .dw-group-head a { display: inline-flex; align-items: center; gap: 0.25rem; font-size: var(--text-sm); font-weight: 600; }
 .dw-group-head a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
-.dw-note { padding-top: 0.25rem; }
-.dw-note + .dw-note { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--c-sidebar-3); }
 .dw-note summary { display: block; cursor: pointer; border-radius: 0.375rem; list-style: none; }
 .dw-note summary::-webkit-details-marker { display: none; }
 .dw-note summary::after { display: block; margin-top: 0.125rem; content: "Show all"; font-size: var(--text-sm); font-weight: 600; }
@@ -2628,7 +2670,6 @@ body:has([data-look="graphite"]) { --c-primary: #1b63d6; --c-primary-hover: #174
 @media (30rem <= width < 64rem) or (min-width: 72rem) {
   .dw-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dw-tile:is([data-wide], :has(details[open])), .dw-tile:not([data-wide]):last-child:nth-last-child(odd of :not([data-wide])):nth-child(odd of :not([data-wide])) { grid-column: 1 / -1; }
-  .dw-tile:nth-child(odd of :not([data-wide])):has(+ .dw-tile-notes details[open]) { grid-column: 1 / -1; }
 }
 @media (min-width: 64rem) {
   .dw-card { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
@@ -2754,7 +2795,7 @@ body:has([data-look="graphite"]) { --c-primary: #1b63d6; --c-primary-hover: #174
   --c-ring: #6fd6a3;
 }
 /* The white sheets are paper, so they keep the daylight text and borders. */
-.dark .rf :is(.rf-folder li a, .rf-rows, .rf-empty) {
+.dark .rf :is(.rf-folder li a, .rf-rows, .rf-sheet, .rf-empty) {
   --c-text: #1f2b25;
   --c-text-muted: #56635c;
   --c-text-subtle: #56635c;
@@ -3030,6 +3071,7 @@ a.rf-sheet-top:hover h3 { text-decoration: underline 3px var(--fo-back); text-un
 :is(.dk, .pb, .ay) [data-tone="6"] { --rp: #c0cbd7; --rp-soft: #e2e9f0; --rp-ink: #2b3440; --rp-line: #566577; }
 .dk-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.125rem; }
 .dk-head p { color: var(--c-desk-ink); font-size: var(--text-md); }
+.dk-head .dk-new { align-self: center; margin-left: auto; min-height: 2.75rem; }
 .dk-shelf { display: flex; gap: 1rem; margin: 0 -0.375rem; padding: 1.5rem 0.375rem 0.25rem; overflow-x: auto; list-style: none; scrollbar-width: thin; }
 .dk-shelf li { flex: 1 0 7.25rem; max-width: 10rem; }
 .dk-shelf button { display: block; width: 100%; cursor: pointer; border-radius: 0.75rem; text-align: center; }
@@ -3279,7 +3321,6 @@ a.rf-sheet-top:hover h3 { text-decoration: underline 3px var(--fo-back); text-un
 .ay-actions a[data-main]:hover { background: var(--c-sidebar-3); }
 .ay-actions a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ay-actions svg { width: 1.0625rem; height: 1.0625rem; flex: none; color: currentColor; }
-.ay-actions [data-quiet] { background: none; color: inherit; }
 
 @media (min-width: 48rem) {
   .ay-year:not([data-undated]) .ay-grid { margin-top: -2.125rem; }
@@ -3303,3 +3344,42 @@ a.rf-sheet-top:hover h3 { text-decoration: underline 3px var(--fo-back); text-un
 .app-shell.nt-shared:not(:has([data-note-fullscreen])) .app-topbar { display: flex; }
 .app-shell.nt-shared main#main { padding-bottom: 3rem; }
 .app-shell.nt-shared:has([data-note-fullscreen]) { --dock-clearance: 0rem; }
+
+/* Action icons carry their own colour on every page (2026-12-17): edit blue, favourite amber,
+   delete red, copy teal. Only these four, only inside something you can press (a star also
+   where it marks a favourite); every other icon keeps the text colour. A surface changes them
+   by setting the tokens, never with another icon rule. The repeated class is there to beat
+   the one-colour rule for the list pages above. */
+.app-shell {
+  --c-act-edit: #1b63d6;
+  --c-act-star: #b45f06;
+  --c-act-delete: #cf2f2f;
+  --c-act-copy: #0b7a75;
+}
+.dark .app-shell,
+.app-shell :is(.bg-sidebar, .bg-sidebar-2, .dw-out, [data-tone="dark"], [data-tone="bar"], .gh-open, .pb-me, .note-code-block) {
+  --c-act-edit: #8ab4ff;
+  --c-act-star: #fbbf4a;
+  --c-act-delete: #ff9088;
+  --c-act-copy: #5fd3cb;
+}
+.dark .app-shell :is(.ct-track, .ct-panel, .ay-open, .ay-length, .dk-desk, .gh-trouble, .rf-sheet, .rf-rows, dialog.ql) { /* daylight islands */
+  --c-act-edit: #1b63d6;
+  --c-act-star: #b45f06;
+  --c-act-delete: #cf2f2f;
+  --c-act-copy: #0b7a75;
+}
+/* On a solid blue or red fill, and in the navigation, the icon stays the label's colour. */
+.app-shell :is(.bg-primary, .bg-danger, .app-side, .app-tabbar, .dw-btn[data-tone="soft"]:hover) {
+  --c-act-edit: currentColor;
+  --c-act-star: currentColor;
+  --c-act-delete: currentColor;
+  --c-act-copy: currentColor;
+}
+.app-shell.app-shell.app-shell :is(a, button, .pb-name-edit) svg:is(.lucide-pencil, .lucide-pencil-line) { color: var(--c-act-edit); }
+.app-shell.app-shell.app-shell svg.lucide-star { color: var(--c-act-star); }
+.app-shell.app-shell.app-shell :is(a, button) svg.lucide-trash-2 { color: var(--c-act-delete); }
+.app-shell.app-shell.app-shell :is(a, button) svg.lucide-copy { color: var(--c-act-copy); }
+/* A notebook cover can be any colour, so its icon buttons sit on a chip of the page's surface. */
+.app-shell .nt-cover .nt-icon:not([data-filled]) { background: var(--c-surface); color: var(--c-text); }
+.app-shell .nt-cover .nt-icon:not([data-filled]):hover { background: var(--c-surface-2); }

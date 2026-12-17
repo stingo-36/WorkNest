@@ -16,7 +16,8 @@ Before editing:
 
 Rules:
 - `userId` from `requireUserId()` in every action and every WHERE; never from the client.
-- Every mutation validated by a schema in `lib/validation.ts`.
+- Every mutation validated by a schema in `lib/validation.ts`; clickable URLs via `webLinkSchema`
+  (http(s) only), redirect targets from the browser via `safeCallbackUrl`.
 - No new edit/delete paths for `TicketWorkUpdate` / `FollowUpUpdate` history. The only
   follow-up edit is `editFollowUpUpdate`, and it must keep saving a `FollowUpUpdateRevision`.
 - Schema changes additive; create migrations with `npm run db:migrate`; never edit an

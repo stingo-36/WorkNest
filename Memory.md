@@ -4,7 +4,7 @@
 > (with the *why*), gotchas that cost time before, and a changelog. Newest first in
 > every section. Update rules are in `AGENTS.md` §2.
 >
-> Last synced with the codebase: **2026-12-12**
+> Last synced with the codebase: **2026-12-17**
 
 ---
 
@@ -24,6 +24,35 @@
   take ~4.5 MB — lower the limit or move files to Vercel Blob (free, hard-capped).
 
 ## Decisions
+
+- **2026-12-17 — Your log card: grouped summary, one meetings list.** The owner picked this from a mockup. The AI now
+  writes a gist line plus `### Done` / `### Still due` / `### Follow-ups`; `lib/summary-parts.ts` splits it, and anything
+  without headings (older rows, a model that ignores the shape) falls back to one plain list, so never reject a reply for
+  its shape. Meeting tiles and the minutes card merged into one `.dw-meets` list; header counts became chips.
+- **2026-12-17 — The AI summary leaves out minutes.** The owner found a day's summary filled with the minutes
+  of one meeting. Tracker notes (minutes) are no longer in `workLogAsText`, nor enough on their own to write a summary;
+  the prompt no longer asks for notes. Meetings were already out (2026-10-09). Old summaries keep their minutes until
+  the day changes or *Update* is pressed.
+- **2026-12-17 — Edit, favourite, delete and copy icons are coloured on every page.** The owner asked for "no black and
+  white" on them; it reverses the one-colour mockup for these four icons only (`--c-act-*`, Design-System "Action icons").
+  Other icons still follow the text colour on the list pages.
+- **2026-12-17 — The sidebar can close to a strip of icons.** Wide screens only; the phone bars are unchanged. Remembered
+  per device in `localStorage`, like dark mode, and set before first paint.
+- **2026-12-17 — Security pass: same-site sign-in returns, http(s) links, framing headers, patched packages.**
+  `safeCallbackUrl` let `/<tab>/evil.com` through (browsers drop the tab, giving `//evil.com`); it now refuses control
+  characters and backslashes, and the `login` action uses the same check. Resource links accepted `javascript:` and
+  `data:`; they now must be http(s), like work-log links. `next.config.ts` adds `X-Frame-Options: SAMEORIGIN` (not DENY:
+  notes frame their artifacts), `nosniff` and a referrer policy. Next 16.3.5 → 16.4.6, Prisma 7.10.1, TipTap 3.35.2
+  (happy-dom 21, which parses what Claude saves into notes). Left: `effect`, used only by the Prisma command line, and
+  no sign-in rate limit (a lockout could shut the owner out too, so it needs the owner's call).
+
+- **2026-12-17 — The GitHub token may read files, only for READMEs.** The owner wanted each repository's description kept in
+  step with its README. `readAbout` (`lib/github.ts`) reads the top folder and the README through the MCP server, again only
+  when the last push changed. The words are cut out by `lib/readme.ts`, not AI, so private READMEs stay in WorkNest.
+- **2026-12-17 — A report can be typed by hand.** Reverses "AI only": New report offers both. Hand-written ones have
+  `model = "you"`; null still means an old code-built report, which stays hidden.
+- **2026-12-17 — A personal to-do's main tick ticks its items, with Undo.** Reopening leaves them ticked; Undo restores them.
+- **2026-12-17 — Notes full screen keeps the pages list.** The owner missed it (it was hidden on purpose before).
 
 - **2026-12-12 — Dark mode is back, for the signed-in workspace only.** The owner asked for it, which is the
   "deliberate project" the late-September note said it would take. An account-menu row ("Dark mode" / "Light mode",
@@ -1193,6 +1222,13 @@ is done on the real rendered app.
 
 ## Gotchas
 
+- **A server component that imports a constant from a "use client" file gets a client reference, not the value.**
+  `app/(app)/layout.tsx` inlined `THEME_BOOT_SCRIPT` from `theme.tsx`, so every page ran `function() { throw … }` (a
+  console SyntaxError) and dark mode flashed light on load. Constants the server needs live in plain modules
+  (`components/shell/boot-script.ts`).
+- **The browser pane runs transitions slowly.** Reading colours right after switching themes there gives the old
+  values; switch transitions off first when measuring.
+
 - **drupal.org's API is cached for 15 minutes and answers 412 to unknown query parameters.** Refresh missed a reply posted a minute earlier. `read()` in `lib/drupal-check.ts` puts a leading `limit=<Date.now()>` in front of the URL: it changes the cache key, and a later `limit` still wins.
 
 - **A computed `color` inherits as a value, not as `var(--c-text)`.** `.dk { color: var(--c-text) }` fixes the colour
@@ -1438,6 +1474,11 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-17 — Your log card redesign: AI summary as gist + Done / Still due / Follow-ups with written time, count chips, meetings and minutes in one list — `lib/summary-parts.ts`, `lib/ai-summary.ts`, `components/work-log/day-summary.tsx`, `day-writer.tsx`, `globals.css`, `lib/day-write.ts`
+- 2026-12-17 — AI summary of a work log no longer reads the day's minutes (Tracker notes) — `lib/worklog-summary.ts`, `lib/ai-summary.ts`
+- 2026-12-17 — Security and bugs: sign-in redirect refuses tabs and line breaks; resource links http(s) only; site-wide X-Frame-Options / nosniff / Referrer-Policy; Next 16.4.6, Prisma 7.10.1, TipTap 3.35.2 (14 → 3 advisories); the dark-mode boot script never ran (client-reference bug), now `boot-script.ts`; dark mode: resource cards' titles and the contribution panel's Edit were unreadable — `components/auth/safe-callback-url.ts`, `actions/auth.ts`, `lib/validation.ts`, `next.config.ts`, `package.json`, `components/shell/boot-script.ts`, `globals.css`
+- 2026-12-17 — Sidebar open/close (icon strip, remembered); coloured edit / favourite / delete / copy icons on every page, icons added to Achievements' and the ticket panel's Edit and Delete — `components/shell/{sidebar-toggle,app-nav}.tsx`, `app/(app)/layout.tsx`, `globals.css`, `tracker.css`, `components/{achievements/achievements-board,tickets/ticket-panel}.tsx`; code map gained `PageTitle.tsx` and `lib/claude-notes.ts` (already missing)
+- 2026-12-17 — Personal: main tick ticks every item (Undo), pasted lines become checkboxes, Copy all; Minutes always show With; Reports: New report, by AI or by hand; Repositories: Project description from the README (migration `github_about`); Notes full screen keeps its pages list — `lib/{checklist,follow-ups,reports,github,readme}.ts`, `components/{tracker,reports,repositories}/*`, `globals.css`
 - 2026-12-12 — Contributions list: an "Issue #123 ↗" link on a second line inside each capsule opens the drupal.org issue. The capsule is a div holding the open button (stretched over it with `::after`) and the link, since a link can't sit inside a button. Step dividers are dotted lines behind the words. The header and step counts are sticky (wide screens only) in `.ct-sticky` — `components/contributions/contributions-board.tsx`, `globals.css`
 - 2026-12-12 — Refresh skips drupal.org's 15-minute API cache so a reply posted just now shows — `lib/drupal-check.ts`
 - 2026-12-12 — Dark mode for the signed-in workspace: account-menu toggle, no-flash boot script, night values for Graphite and ice, Resources, Dashboard, Work Log; pastel surfaces stay daylight — `components/shell/{theme,app-nav}.tsx`, `app/(app)/layout.tsx`, `app/layout.tsx`, `globals.css`, `dashboard.css`, `log.css`

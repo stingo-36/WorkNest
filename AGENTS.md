@@ -100,7 +100,11 @@ App-only scripts: `npm --prefix app run <script>` — see `Architecture.md` §8.
 **Code**
 - Keep the layering: client component → `actions/*` (auth → Zod → `lib/*` →
   `revalidatePath` → `ActionResult`) → `lib/*` (`server-only`, explicit `userId`).
-- Validate every mutation server-side with a schema in `lib/validation.ts`.
+- Validate every mutation server-side with a schema in `lib/validation.ts`. Clickable URLs
+  use `webLinkSchema` (http(s) only); a redirect target from the browser goes through
+  `safeCallbackUrl`.
+- A server component never imports a constant from a `"use client"` file (it gets a client
+  reference, not the value): put shared constants in a plain module.
 - Sprint maths only via `lib/sprint.ts`; work-log dates via the helpers in
   `lib/worklogs.ts`.
 - Next.js 16 differs from older versions (`proxy.ts` not `middleware.ts`, async
@@ -118,6 +122,8 @@ App-only scripts: `npm --prefix app run <script>` — see `Architecture.md` §8.
 - For visual work, follow `Design-System.md` first; the project design skills in
   `.claude/skills/` (see `skills.md` §13) are the deeper reference.
 - Visible labels, keyboard access, visible focus, reduced-motion support.
+- Edit / favourite / delete / copy icons are coloured by the `--c-act-*` tokens
+  (`Design-System.md` "Action icons"); other icons follow the text colour.
 
 ## 5. Verifying work
 

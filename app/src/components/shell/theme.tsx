@@ -3,17 +3,12 @@
 import { Moon, Sun } from "lucide-react";
 import { useEffect, useSyncExternalStore } from "react";
 
+import { THEME_KEY as KEY } from "@/components/shell/boot-script";
 import { menuItemClass } from "@/components/shell/menu";
 
-const KEY = "wn-theme";
 const EVENT = "wn-theme-change";
 
-/**
- * Runs before first paint (inline in the workspace layout) so a dark choice
- * never flashes white. Same rule as `wantsDark`: a saved choice wins, else the
- * device setting.
- */
-export const THEME_BOOT_SCRIPT = `try{var t=localStorage.getItem("${KEY}");if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`;
+// The script that sets dark mode before first paint is in boot-script.ts.
 
 function wantsDark() {
   try {

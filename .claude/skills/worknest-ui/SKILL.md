@@ -12,7 +12,7 @@ Full reference: `Design-System.md` (~660 lines). Open only the section you need:
 | Workspace colours / tokens (`.app-shell`, Teal & Ink) | DS §2 |
 | Type scale, page header, page layouts, Work Logs page, Graphite and ice, Tracker/Notes layouts | DS §2 subsections |
 | Sign-in / register look | DS §3 · Homepage DS §4 |
-| Fonts, icon colours, hierarchy ladder | DS §5 |
+| Fonts, icon colours (incl. action icons), hierarchy ladder | DS §5 |
 | Spacing, radius, elevation | DS §6 · Motion (GSAP families) DS §7 |
 | Which component to reuse | DS §8 · MUI inside Tailwind DS §9 |
 | **Non-negotiable rules** | DS §10 — read before shipping |
@@ -34,7 +34,13 @@ Full reference: `Design-System.md` (~660 lines). Open only the section you need:
   never toast on autosave.
 - **Access:** visible label (`Field`), keyboard reachable, visible focus, 44px touch
   targets on phones, inputs ≥ 16px on phones, reduced-motion support.
-- `globals.css` is ~2.9k lines: `grep -n "<class or token>"`, don't read it whole.
+- **Action icons** (edit, favourite, delete, copy) are coloured by `--c-act-*` (DS §5 "Action icons");
+  a new dark or pastel surface sets those tokens instead of adding icon rules.
+- **Sidebar** opens and closes (`data-side="closed"` on `<html>`, ≥ 1024 only): new sidebar
+  content needs its words in `.app-side-text` so the icon strip hides them.
+- Anything the server layout inlines (boot scripts, constants) lives in a plain module, never
+  in a "use client" file — the server would get a client reference instead of the value.
+- `globals.css` is ~3.4k lines: `grep -n "<class or token>"`, don't read it whole.
 
 ## Deeper design skills (project, in `.claude/skills/`)
 

@@ -35,8 +35,6 @@
 .tkd .tk-add input { font-size: 1.0625rem; }
 .tkd .tk-add button[type="submit"] { border-radius: 0.75rem; background: var(--tk-ink); }
 .tkd .tk-add button[type="submit"]:hover { background: var(--tk-ink-2); }
-.app-shell .tkd :is(.tk-add, .tk-field) button.text-warning { color: var(--c-text-muted); }
-.app-shell .tkd :is(.tk-add, .tk-field) button.text-warning[aria-pressed="true"] { color: var(--c-text); }
 
 /* Shared parts */
 .tkd-panel { min-width: 0; border: 1px solid var(--tk-line); border-radius: 1.5rem; background: var(--c-surface); }
@@ -60,7 +58,6 @@
 .tkd [role="checkbox"]:where(:not(.todo-tick)) > span { width: 1.5rem; height: 1.5rem; border-width: 2px; border-radius: 0.5rem; }
 .tkd [role="checkbox"]:where(:not(.todo-tick))[aria-checked="false"] > span { border-color: #7d8a99; }
 .tkd [role="checkbox"]:where(:not(.todo-tick))[aria-checked="false"]:hover > span { border-color: var(--c-primary); }
-.tkd button[aria-pressed="true"] > .lucide-star { color: var(--tk-ink); }
 .tkd-bar-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.625rem 1rem; margin-bottom: 0.875rem; }
 .tkd-bar-row > p { color: var(--c-text-muted); font-size: 1.0625rem; }
 

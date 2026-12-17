@@ -21,8 +21,12 @@ import { formatDateKey } from "@/lib/worklogs";
  *   ## Problems or Blockers  → ### group → bullets
  *
  * The title and date lines are always written here; the body comes from AI
- * (OpenRouter, same key as work-log summaries). AI only — no code-built report.
+ * (OpenRouter, same key as work-log summaries) or is typed by the owner (2026-12-17).
+ * Never built by code.
  */
+
+/** `model` of a report the owner typed, so the page reads "Written by you". Null still means an old code-built one. */
+const BY_HAND = "you";
 
 const MAX_INPUT_CHARS = 40_000;
 const MAX_REPORT_CHARS = 15_000;
@@ -95,6 +99,11 @@ export async function listReportSprints(userId: string, config: SprintConfig): P
     if (entry) entry.logCount++;
   }
   const reported = new Map(reports.map((r) => [formatDateKey(r.sprintStart), r.content]));
+  // A report can be typed for a sprint with no logs. One saved under an older sprint calendar is left out, as before.
+  for (const key of reported.keys()) {
+    const start = localFromKey(key);
+    if (keyOf(getSprint(start, config).start) === key) add(start);
+  }
   for (const entry of byKey.values()) {
     entry.content = reported.get(entry.key) ?? null;
     entry.hasReport = entry.content !== null;
@@ -214,6 +223,11 @@ function reportHeader(name: string, start: Date, end: Date) {
   return `# ${name} 5-15 Report\n\n(${format(start, "dd-MM-yyyy")} to ${format(end, "dd-MM-yyyy")})`;
 }
 
+/** What a report typed by hand starts from: the title, the dates and the two sections. */
+export function blankReport(name: string, start: Date, end: Date) {
+  return `${reportHeader(name, start, end)}\n\n## Completed This Week\n\n- \n\n## Problems or Blockers\n\n- None.`;
+}
+
 export async function getSprintReport(userId: string, start: Date, end: Date) {
   const [report, lastEdit] = await Promise.all([
     prisma.sprintReport.findUnique({ where: { userId_sprintStart: { userId, sprintStart: storageDay(start) } } }),
@@ -227,21 +241,29 @@ export async function getSprintReport(userId: string, start: Date, end: Date) {
   const shown = report?.model ? report : null;
   return {
     report: shown,
-    // A log in the sprint was edited after the report was made.
-    stale: Boolean(shown && lastEdit && lastEdit.updatedAt > shown.generatedAt),
+    // A log in the sprint was edited after AI read it.
+    stale: Boolean(shown && shown.model !== BY_HAND && lastEdit && lastEdit.updatedAt > shown.generatedAt),
   };
 }
 
 /**
- * Save the owner's edit of a sprint's report (2026-11-21). Only an AI report
- * that exists can be edited — there is no hand-written report from scratch.
+ * Save the owner's text of a sprint's report: an edit (2026-11-21), or a new report
+ * typed by hand (2026-12-17). `editedAt` is set either way, so Write again asks
+ * before replacing it. False for a sprint that hasn't started.
  */
-export async function editSprintReport(userId: string, start: Date, content: string) {
-  const result = await prisma.sprintReport.updateMany({
-    where: { userId, sprintStart: storageDay(start), model: { not: null } },
-    data: { content: content.slice(0, MAX_REPORT_CHARS), editedAt: new Date() },
+export async function saveSprintReport(userId: string, start: Date, text: string) {
+  const now = new Date();
+  if (start > now) return false;
+  const sprintStart = storageDay(start);
+  const content = text.slice(0, MAX_REPORT_CHARS);
+  const edited = await prisma.sprintReport.updateMany({
+    where: { userId, sprintStart, model: { not: null } },
+    data: { content, editedAt: now },
   });
-  return result.count > 0;
+  if (edited.count) return true;
+  const data = { content, model: BY_HAND, generatedAt: now, editedAt: now };
+  await prisma.sprintReport.upsert({ where: { userId_sprintStart: { userId, sprintStart } }, create: { userId, sprintStart, ...data }, update: data });
+  return true;
 }
 
 export type SprintReportResult =

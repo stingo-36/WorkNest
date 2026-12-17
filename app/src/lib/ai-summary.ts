@@ -90,17 +90,19 @@ function failureFor(status: number, body: string): AiFailure {
 }
 
 // Everything in the log, one line per item, scannable (owner, 2026-10-09: tickets,
-// work done, to-dos, follow-ups and notes; meetings are not in the input).
+// work done, to-dos and follow-ups; meetings, and since 2026-12-17 minutes, are not in the input).
 const SYSTEM_PROMPT = `Summarise this developer's work log for one day so they can recall all of it at a glance.
-Reply with ONLY Markdown bullet points ("- "), one per item, each under 20 words, at most 170 words in total.
-Cover every section present, in this order: ticket work (start with the ticket key, e.g. "25917:"), other work done,
-to-dos finished, to-dos still due or overdue (start those with "Overdue:" or "Due:"), follow-ups (who, about what, where it stands), notes.
-No headings, no section labels, no intro or closing line, no reasoning. Merge repeated items.
-Skip any section with nothing in it — never write a line saying there is nothing (no "No to-dos…", "No notes").
-Use only facts in the log.`;
+Reply with ONLY Markdown in this shape, at most 180 words in total.
+First line: one plain sentence under 20 words, the gist of the day (no bullet, no heading).
+Then up to three sections, in this order, each a "### " heading followed by "- " bullet points, one per item, each under 20 words:
+### Done — ticket work (start with the ticket key, e.g. "25917:"), other work done, to-dos finished
+### Still due — to-dos still due or overdue (start those with "Overdue:" or "Due:")
+### Follow-ups — who, about what, where it stands
+Use exactly those three headings. Leave out a section with nothing in it — never write a line saying there is nothing (no "No to-dos…", "No follow-ups").
+No intro or closing line, no reasoning. Merge repeated items. Use only facts in the log.`;
 
 /** Longer than this means the model ignored the brief (often it's its reasoning). */
-const MAX_SUMMARY_CHARS = 1400;
+const MAX_SUMMARY_CHARS = 1600;
 
 // A log title in the style the owner writes by hand: "Indexing Issue Fixed | Field Limit Module Doc".
 const TITLE_PROMPT = `Write a title for this developer's work day.

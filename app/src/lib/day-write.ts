@@ -96,6 +96,7 @@ export function toWriteDay(date: string, log: Log | null, ctx: LineContext): Wri
     files: log?.attachments.filter((item) => item.kind === "File").map(({ id, name }) => ({ id, name })) ?? [],
     // Summaries without a model are old code-built ones, hidden everywhere.
     summary: log?.summaryModel ? log.summary : null,
+    summaryGeneratedAt: log?.summaryModel ? (log.summaryGeneratedAt?.toISOString() ?? null) : null,
     summaryStale: Boolean(log?.summaryGeneratedAt && log.updatedAt > log.summaryGeneratedAt),
     updatedAt: log?.updatedAt.toISOString() ?? null,
   };

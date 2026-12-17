@@ -5,11 +5,12 @@ import { z } from "zod";
 
 import { GITHUB_PROBLEMS, type GithubProblem } from "@/lib/github-problems";
 import { prisma } from "@/lib/prisma";
+import { aboutFromReadme, readmeName } from "@/lib/readme";
 import { open, seal } from "@/lib/secret-box";
 
 /**
  * Profile → GitHub and /repositories, through GitHub's own MCP server. WorkNest is
- * the MCP client: no AI is involved. The server is told to offer two read-only tools
+ * the MCP client: no AI is involved. The server is told to offer three read-only tools
  * and nothing else, on top of the token itself being read-only.
  *
  * GitHub has no "list my repositories" tool, so each owner is searched by name. The
@@ -19,7 +20,8 @@ import { open, seal } from "@/lib/secret-box";
  */
 
 const SERVER = new URL("https://api.githubcopilot.com/mcp/");
-const TOOLS = "get_me,search_repositories";
+/** `get_file_contents` only ever reads a repository's top folder and its README (`readAbout`). */
+const TOOLS = "get_me,search_repositories,get_file_contents";
 const PAGE_SIZE = 100;
 /** GitHub's search never returns more than this, whatever the total. */
 const SEARCH_LIMIT = 1000;
@@ -74,7 +76,7 @@ function problemIn(message: string): GithubProblem {
 }
 
 /** Connects with the token, runs `work`, and always hangs up. Throws only GithubError. */
-async function withGithub<T>(token: string, work: (call: <S extends z.ZodType>(tool: string, schema: S, args?: Record<string, unknown>) => Promise<z.output<S>>) => Promise<T>): Promise<T> {
+async function withGithub<T>(token: string, work: (call: <S extends z.ZodType>(tool: string, schema: S, args?: Record<string, unknown>) => Promise<z.output<S>>, readFile: (args: Record<string, unknown>) => Promise<string>) => Promise<T>): Promise<T> {
   const client = new Client({ name: "worknest", version: "1.0.0" });
   const transport = new StreamableHTTPClientTransport(SERVER, {
     requestInit: { headers: { Authorization: `Bearer ${token}`, "X-MCP-Readonly": "true", "X-MCP-Tools": TOOLS } },
@@ -86,6 +88,12 @@ async function withGithub<T>(token: string, work: (call: <S extends z.ZodType>(t
       const text = result.content.map((part) => (part.type === "text" ? part.text : "")).join("");
       if (result.isError) throw new GithubError(problemIn(text));
       return schema.parse(JSON.parse(text));
+    }, async (args) => {
+      // A file comes as an attached resource; the text beside it is only a note.
+      const result = await client.callTool({ name: "get_file_contents", arguments: args }, { timeout: TIMEOUT_MS });
+      if (result.isError) throw new GithubError(problemIn(result.content.map((part) => (part.type === "text" ? part.text : "")).join("")));
+      for (const part of result.content) if (part.type === "resource" && "text" in part.resource) return part.resource.text;
+      return "";
     });
   } catch (error) {
     if (error instanceof GithubError) throw error;
@@ -197,6 +205,43 @@ export async function checkGithub(userId: string) {
       await prisma.githubConnection.updateMany({ where: same, data: { checkedAt: new Date(), problem: error.problem } });
     }
   }
+}
+
+export type RepoAbout = { state: "ok" | "none" | "denied"; about: string };
+
+/**
+ * What a repository is about, from its README (lib/readme.ts). Kept until the
+ * repository is pushed to, which is the only way its README can change. Null when it
+ * isn't on the saved list or GitHub didn't answer, so the next look tries again.
+ */
+export async function readAbout(userId: string, owner: string, repoId: number): Promise<RepoAbout | null> {
+  const row = await prisma.githubConnection.findUnique({ where: { userId_owner: { userId, owner } }, select: { id: true, token: true, repos: true } });
+  const repo = row && reposOf(row.repos).find((item) => item.id === repoId);
+  if (!row || !repo) return null;
+  const key = { connectionId: row.id, repoId: String(repoId) };
+  const pushedAt = repo.pushedAt ?? repo.updatedAt;
+  const saved = await prisma.githubAbout.findUnique({ where: { connectionId_repoId: key } });
+  // "denied" is tried again: the token may have been replaced by one that can read files.
+  if (saved && saved.state !== "denied" && saved.pushedAt === pushedAt) return { state: saved.state as RepoAbout["state"], about: saved.about };
+
+  const token = open(row.token);
+  if (!token) return null;
+  let found: RepoAbout;
+  try {
+    const readme = await withGithub(token, async (call, readFile) => {
+      const files = await call("get_file_contents", z.array(z.object({ name: z.string(), type: z.string() })), { owner: repo.owner, repo: repo.name, path: "/" });
+      const name = readmeName(files.filter((file) => file.type === "file").map((file) => file.name));
+      return name ? readFile({ owner: repo.owner, repo: repo.name, path: name }) : "";
+    });
+    const about = aboutFromReadme(readme);
+    found = { state: about ? "ok" : "none", about };
+  } catch (error) {
+    if (!(error instanceof GithubError) || error.problem !== "owner") return null;
+    found = { state: "denied", about: "" };
+  }
+  const data = { ...found, pushedAt, readAt: new Date() };
+  await prisma.githubAbout.upsert({ where: { connectionId_repoId: key }, create: { ...key, ...data }, update: data });
+  return found;
 }
 
 /** Forgets the token and the saved list. The token itself is deleted on GitHub, by its owner. */

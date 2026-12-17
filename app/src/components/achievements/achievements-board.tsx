@@ -1,7 +1,7 @@
 "use client";
 
 import { differenceInCalendarDays, format, getDaysInYear, parseISO } from "date-fns";
-import { Award, FileText, Loader2, Paperclip, Plus, UploadCloud, X } from "lucide-react";
+import { Award, FileText, Loader2, Paperclip, Pencil, Plus, Trash2, UploadCloud, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 
@@ -235,8 +235,8 @@ function AchievementDetail({ entry: { item, days, tone }, onEdit, onDelete }: { 
               <span>{item.files.length === 1 ? "View certificate" : file.name}</span>
             </a>
           ))}
-          <button type="button" onClick={onEdit} aria-label={`Edit ${item.title}`}>Edit</button>
-          <button type="button" onClick={onDelete} aria-label={`Delete ${item.title}`} data-quiet>Delete</button>
+          <button type="button" onClick={onEdit} aria-label={`Edit ${item.title}`}><Pencil aria-hidden="true" />Edit</button>
+          <button type="button" onClick={onDelete} aria-label={`Delete ${item.title}`}><Trash2 aria-hidden="true" />Delete</button>
         </div>
       </div>
     </article>

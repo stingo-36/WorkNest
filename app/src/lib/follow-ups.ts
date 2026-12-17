@@ -1,7 +1,7 @@
 import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
-import { tickChecklist } from "@/lib/checklist";
+import { tickAll, tickChecklist } from "@/lib/checklist";
 import { prisma } from "@/lib/prisma";
 import { EntryKind, FollowUpStatus } from "@/generated/prisma/enums";
 import { withEffectiveDue } from "@/lib/tracker-rules";
@@ -278,11 +278,13 @@ export async function setFollowUpStatus(
 ) {
   const before = await prisma.followUp.findFirst({
     where: { id: followUpId, userId },
-    select: { kind: true, status: true },
+    select: { kind: true, status: true, personal: true },
   });
   if (!before) return null;
 
   const now = new Date();
+  // Before the status, so a finished list is never seen with items still open.
+  if (before.personal && status === FollowUpStatus.Done) await tickAllItems(userId, followUpId);
   await prisma.followUp.updateMany({
     where: { id: followUpId, userId },
     data: {
@@ -378,6 +380,18 @@ export async function tickPersonalTodo(userId: string, followUpId: string, tick:
     if (result.count) return true;
   }
   return false;
+}
+
+/** Finishing a personal to-do ticks every item in it. Written only over the text it was read from, like a single tick. */
+async function tickAllItems(userId: string, followUpId: string) {
+  const where = { id: followUpId, userId, kind: EntryKind.Task, personal: true };
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const entry = await prisma.followUp.findFirst({ where, select: { subject: true } });
+    const subject = entry && tickAll(entry.subject);
+    if (!entry || subject === null || subject === entry.subject) return;
+    const result = await prisma.followUp.updateMany({ where: { ...where, subject: entry.subject }, data: { subject } });
+    if (result.count) return;
+  }
 }
 
 /**

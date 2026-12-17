@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { cn } from "@/components/cn";
 import { ChecklistBody } from "@/components/tracker/checklist-body";
 import { PersonalTodoEditor } from "@/components/tracker/entry-dialog";
-import { DeleteEntry, DoneCircle, Empty, FavouriteToggle, FinishedGroup, LatestLine, type TrackerEntry, byCompleted, important, isOpen, matches, splitSticky } from "@/components/tracker/kit";
+import { CopyEntry, DeleteEntry, DoneCircle, Empty, FavouriteToggle, FinishedGroup, LatestLine, type TrackerEntry, byCompleted, important, isOpen, matches, splitSticky } from "@/components/tracker/kit";
 import { FinishedRow, statusLine } from "@/components/tracker/rows";
 
 /**
@@ -57,6 +57,7 @@ function PersonalRow({ entry, today, onOpen }: { entry: TrackerEntry; today: str
       </div>
       <span className="tkd-mine-acts">
         <DeleteEntry entry={entry} />
+        <CopyEntry entry={entry} />
         <button type="button" aria-label={`Edit: ${title || body}`} title="Edit" onClick={() => setEditing(true)} className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-text-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-text">
           <Pencil className="size-4.5" strokeWidth={1.8} aria-hidden="true" />
         </button>

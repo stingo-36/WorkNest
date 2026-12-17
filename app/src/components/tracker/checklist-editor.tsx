@@ -8,12 +8,12 @@ import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useRef } from "react";
 
 import { cn } from "@/components/cn";
-import { formatChecklist, parseChecklist, type ChecklistBlock } from "@/lib/checklist";
+import { formatChecklist, parseChecklist, pastedItems, type ChecklistBlock } from "@/lib/checklist";
 
 /**
  * The body of a personal to-do (2026-12-11). Enter turns the line into a checkbox and
- * starts the next one; Shift+Enter is a new line in the same item; Enter on an empty
- * checkbox goes back to plain text. Saving is the form's button, never Enter. Plain
+ * starts the next one; pasted lines become a checkbox each (2026-12-17); Shift+Enter is a
+ * new line in the same item; Enter on an empty checkbox goes back to plain text. Saving is the form's button, never Enter. Plain
  * text in and out (`lib/checklist.ts`), so there is no formatting here on purpose.
  */
 
@@ -87,11 +87,30 @@ export function ChecklistEditor({ id, label, initial, placeholder, onChange, onS
         if (event.metaKey || event.ctrlKey) { event.preventDefault(); submit.current(); return true; }
         return !event.shiftKey && makeItem.current(view.state.selection.$from.parent.textContent, view.state.selection.$from.depth);
       },
+      handlePaste: (_view, event) => pasteItems.current(event.clipboardData?.getData("text/plain") ?? ""),
     },
     onUpdate: ({ editor: current }) => onChange(toBody(current.getJSON())),
   });
   /** Enter on a written plain line (depth 1, so not in an item yet). */
   const makeItem = useRef<(text: string, depth: number) => boolean>(() => false);
+  /** Two lines or more: a checkbox for each. One line pastes as plain text. */
+  const pasteItems = useRef<(text: string) => boolean>(() => false);
+  useEffect(() => {
+    pasteItems.current = (text) => {
+      const items = pastedItems(text);
+      if (!editor || items.length < 2) return false;
+      const chain = editor.chain().deleteSelection();
+      if (!editor.isActive("taskItem")) chain.toggleTaskList();
+      items.forEach((item, index) => {
+        if (index) chain.splitListItem("taskItem");
+        chain.insertContent({ type: "text", text: item.text });
+        if (item.checked) chain.updateAttributes("taskItem", { checked: true });
+      });
+      chain.run();
+      // Handled either way: `run` can say false after doing the work, and the raw text would be pasted too.
+      return true;
+    };
+  }, [editor]);
   useEffect(() => {
     makeItem.current = (text, depth) => Boolean(editor && depth === 1 && text.trim() && editor.chain().toggleTaskList().splitListItem("taskItem").run());
     const field = editor?.view.dom;

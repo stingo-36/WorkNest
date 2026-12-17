@@ -177,7 +177,8 @@ function MinutesRow({ entry, onOpen }: { entry: TrackerEntry; onOpen: () => void
   const { day, title, person } = meetingOf(entry);
   const when = parseISO(day);
   const about = [
-    person && !title.toLowerCase().includes(person.toLowerCase()) ? `With ${person}` : "",
+    // Always, even when the title already names them, so every row reads the same (owner, 2026-12-17).
+    person ? `With ${person}` : "",
     entry.updates.length ? "" : "Nothing written yet",
     ...entry.tags.flatMap((tag) => (tag === MOM_TAG ? [] : `#${tag}`)),
   ].filter(Boolean).join(" · ");

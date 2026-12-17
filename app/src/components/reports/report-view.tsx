@@ -1,7 +1,7 @@
 "use client";
 
 import { format } from "date-fns";
-import { Check, CircleAlert, Copy, Pencil, RefreshCw, Sparkles } from "lucide-react";
+import { Check, CircleAlert, Copy, Pencil, Plus, RefreshCw, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -9,6 +9,9 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { editReport, generateReport } from "@/actions/reports";
 import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
+import { Field } from "@/components/ui/field";
+import { Modal } from "@/components/ui/modal";
+import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 import { parseReport, reportToHtml, reportToText, type ParsedReport, type ReportLine } from "@/components/reports/report-format";
 
@@ -22,12 +25,12 @@ const toneOf = (sprints: SprintOption[], key: string) => Math.max(0, sprints.len
 
 /**
  * /reports — a "5-15 Report" per sprint in the user's doc format, written on
- * demand by AI (OpenRouter) — no AI, no report: the page says why — and
- * stored. Every sprint is a small page on a desk; the chosen one lies open below it
+ * demand by AI (OpenRouter) or typed by hand, and stored. New report picks a
+ * sprint without one and how to write it (2026-12-17). Every sprint is a small page on a desk; the chosen one lies open below it
  * in the user's Google Doc layout, its actions beside it. The clipboard gets rich
  * HTML with the doc's own styles, so a paste lands as-is.
  */
-export function ReportView({ sprintKey, sprints, report, stale, aiOn }: { sprintKey: string; sprints: SprintOption[]; report: Report | null; stale: boolean; aiOn: boolean }) {
+export function ReportView({ sprintKey, sprints, report, blank, stale, aiOn }: { sprintKey: string; sprints: SprintOption[]; report: Report | null; /** The empty layout a report typed by hand starts from. */ blank: string; stale: boolean; aiOn: boolean }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
@@ -41,18 +44,24 @@ export function ReportView({ sprintKey, sprints, report, stale, aiOn }: { sprint
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   // Edit errors sit under the text box; the banner above is about generating.
   const [editError, setEditError] = useState<string>();
+  const [adding, setAdding] = useState(false);
+  // New report was asked for another sprint: what to do once that sprint is open.
+  const [next, setNext] = useState<{ key: string; by: "ai" | "hand" } | null>(null);
   const draftParsed = useMemo(() => (editing ? parseReport(draft) : null), [editing, draft]);
 
   function startEdit() {
-    if (!report) return;
-    setDraft(report.content);
+    setDraft(report?.content ?? blank);
     setEditError(undefined);
     setEditing(true);
   }
 
   function saveEdit() {
-    if (!draft.trim()) { setEditError("The report can't be empty — cancel and use Write again to start over."); return; }
-    if (draft === report?.content) { setEditing(false); return; }
+    if (!draft.trim()) { setEditError(report ? "The report can't be empty. Cancel and use Write again to start over." : "Write something first."); return; }
+    if (draft === (report?.content ?? blank)) {
+      if (report) setEditing(false);
+      else setEditError("Write something first.");
+      return;
+    }
     startSaving(async () => {
       const result = await editReport({ sprint: sprintKey, content: draft });
       if (!result.ok) { setEditError(result.error.message); return; }
@@ -74,6 +83,24 @@ export function ReportView({ sprintKey, sprints, report, stale, aiOn }: { sprint
       router.refresh();
     });
   }
+
+  function add(key: string, by: "ai" | "hand") {
+    setAdding(false);
+    setError(undefined);
+    setNext({ key, by });
+    if (key !== sprintKey) router.push(`/reports?sprint=${key}`);
+  }
+  const ready = next?.key === sprintKey ? next.by : null;
+  useEffect(() => {
+    if (!ready) return;
+    // After this render: both start from the sprint that is on the page now.
+    const timer = window.setTimeout(() => {
+      setNext(null);
+      if (ready === "ai") generate(); else startEdit();
+    }, 0);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
 
   /** "doc" = formatted for Google Docs (rich HTML + text fallback); "text" = plain text only. */
   async function copy(kind: "doc" | "text") {
@@ -109,15 +136,16 @@ export function ReportView({ sprintKey, sprints, report, stale, aiOn }: { sprint
         <div className="dk-head">
           <h1>Reports</h1>
           {missing.length ? <p>{missing.length === 1 ? `${missing[0]!.label} has no report yet.` : `${missing.length} finished sprints have no report yet.`}</p> : null}
+          <Button size="lg" className="dk-new" disabled={editing || pending} onClick={() => setAdding(true)}><Plus aria-hidden="true" />New report</Button>
         </div>
         <SprintShelf sprints={sprints} current={sprintKey} disabled={editing || pending} onPick={(key) => router.push(`/reports?sprint=${key}`)} />
       </div>
 
       <section aria-labelledby="report-heading" aria-busy={pending} className="dk-work" data-tone={toneOf(sprints, sprintKey)} data-editing={editing || undefined}>
-        {report && editing ? (
+        {editing ? (
           <div className="dk-edit">
             <div className="flex min-w-0 flex-col gap-2">
-              <h2 id="report-heading">Edit {selected?.label}</h2>
+              <h2 id="report-heading">{report ? "Edit" : "New report,"} {selected?.label}</h2>
               <label htmlFor="report-markdown" className="text-sm font-semibold text-text">Report text</label>
               <p id="report-markdown-hint" className="text-sm text-text-muted">
                 <code>##</code> section, <code>###</code> ticket or group, <code>-</code> bullet, <code>**bold**</code>. ⌘/Ctrl + Enter saves.
@@ -159,6 +187,7 @@ export function ReportView({ sprintKey, sprints, report, stale, aiOn }: { sprint
                       {pending ? "Writing…" : selected.current ? "Write it now" : "Write report"}
                     </Button>
                   ) : null}
+                  {pending ? null : <Button variant="secondary" size="lg" onClick={startEdit}><Pencil aria-hidden="true" />Write it myself</Button>}
                 </div>
               )}
             </div>
@@ -167,12 +196,12 @@ export function ReportView({ sprintKey, sprints, report, stale, aiOn }: { sprint
               <h2 id="report-heading">{selected?.label ?? "Report"}</h2>
               <p className="text-text-muted" aria-live="polite">
                 {selected ? `${logs(selected.logCount)}. ` : null}
-                {report ? <>Written by {report.model} on {day(report.generatedAt)}.{report.editedAt ? <> Edited {day(report.editedAt)}.</> : null}</> : null}
+                {report ? <>Written by {report.model} on {day(report.generatedAt)}.{report.editedAt && report.editedAt !== report.generatedAt ? <> Edited {day(report.editedAt)}.</> : null}</> : null}
               </p>
               {!aiOn ? (
                 <p role="status" className="dk-note">
                   <CircleAlert aria-hidden="true" />
-                  <span>Reports are written by AI, and AI isn’t set up. Add your OpenRouter key in <Link href="/profile?section=ai">Profile → AI</Link>.</span>
+                  <span>AI can write reports from your logs once it’s set up. Add your OpenRouter key in <Link href="/profile?section=ai">Profile → AI</Link>.</span>
                 </p>
               ) : error ? (
                 <p role="alert" className="dk-note">
@@ -204,6 +233,8 @@ export function ReportView({ sprintKey, sprints, report, stale, aiOn }: { sprint
         )}
       </section>
 
+      {adding ? <NewReport sprints={sprints} preferred={sprintKey} aiOn={aiOn} onClose={() => setAdding(false)} onPick={add} /> : null}
+
       <ConfirmationDialog
         open={confirmRegenerate}
         title="Write this report again?"
@@ -214,6 +245,43 @@ export function ReportView({ sprintKey, sprints, report, stale, aiOn }: { sprint
         onCancel={() => setConfirmRegenerate(false)}
       />
     </div>
+  );
+}
+
+/** Pick a sprint that has no report yet, then who writes it. */
+function NewReport({ sprints, preferred, aiOn, onClose, onPick }: { sprints: SprintOption[]; preferred: string; aiOn: boolean; onClose: () => void; onPick: (key: string, by: "ai" | "hand") => void }) {
+  const free = sprints.filter((sprint) => !sprint.outline);
+  const [key, setKey] = useState((free.find((sprint) => sprint.key === preferred) ?? free[0])?.key ?? "");
+  const chosen = free.find((sprint) => sprint.key === key);
+  if (!chosen) {
+    return (
+      <Modal open onClose={onClose} title="New report">
+        <p className="text-md text-text-muted">Every sprint with logs already has a report. Open one to edit it, or come back when the next sprint starts.</p>
+      </Modal>
+    );
+  }
+  const canAi = aiOn && chosen.logCount > 0;
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="New report"
+      footer={
+        <>
+          <Button variant="secondary" onClick={() => onPick(key, "hand")}><Pencil aria-hidden="true" />Write it myself</Button>
+          <Button disabled={!canAi} onClick={() => onPick(key, "ai")}><Sparkles aria-hidden="true" />Write with AI</Button>
+        </>
+      }
+    >
+      <Field label="Sprint" htmlFor="new-report-sprint">
+        <Select id="new-report-sprint" value={key} onChange={(event) => setKey(event.target.value)}>
+          {free.map((sprint) => <option key={sprint.key} value={sprint.key}>{`${sprint.label}${sprint.current ? " (now)" : ""}, ${sprint.logCount} ${sprint.logCount === 1 ? "log" : "logs"}`}</option>)}
+        </Select>
+      </Field>
+      <p className="mt-4 text-base text-text-muted">
+        {canAi ? "AI writes it from that sprint’s work logs. You can edit it after." : aiOn ? "This sprint has no work logs, so AI has nothing to write from. You can write it yourself." : "AI isn’t set up, so write it yourself, or add a key in Profile → AI first."}
+      </p>
+    </Modal>
   );
 }
 
