@@ -196,8 +196,9 @@ _Avoid_: starred, bookmarks
 ### Reporting and AI
 
 **5-15 report**:
-The per-**Sprint** report of what was completed and what is blocked, written by AI from
-the sprint's **Work logs** and **To-dos**, ready to paste into the **Owner**'s own doc.
+The report of what was completed and what is blocked over a **Sprint**, or any From–To dates the
+**Owner** picks (2026-12-17), written by AI from those days' **Work logs** and **To-dos** or typed by
+hand, ready to paste into the **Owner**'s own doc.
 _Avoid_: sprint report (in UI copy), status report, retro
 
 **Ask**:

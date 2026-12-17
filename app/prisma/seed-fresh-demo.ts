@@ -480,7 +480,7 @@ async function main() {
 
   // 9. 5-15 reports for the three previous sprints.
   await prisma.sprintReport.createMany({ data: [
-    { userId, sprintStart: day("2026-09-30"), model: "demo-seed", generatedAt: at("2026-10-13", 17), content: [
+    { userId, sprintStart: day("2026-09-30"), endDate: day("2026-10-13"), model: "demo-seed", generatedAt: at("2026-10-13", 17), content: [
       "# 5-15 Report", "(30 Sep – 13 Oct 2026)",
       "## Completed This Week",
       "### LUM-131 — Lab results performance", "- Added a composite index; page load 4.1s → 380ms on staging", "- Cursor pagination for long histories; released (p95 520ms)",
@@ -488,7 +488,7 @@ async function main() {
       "### LUM-138 — Invoice tax rounding", "- Tax computed once on the total, remainder on the last instalment",
       "## Problems or Blockers", "- Staging database is slow under QA load",
     ].join("\n") },
-    { userId, sprintStart: day("2026-10-14"), model: "demo-seed", generatedAt: at("2026-10-27", 17), content: [
+    { userId, sprintStart: day("2026-10-14"), endDate: day("2026-10-27"), model: "demo-seed", generatedAt: at("2026-10-27", 17), content: [
       "# 5-15 Report", "(14 Oct – 27 Oct 2026)",
       "## Completed This Week",
       "### LUM-142 — Payment retry dashboard", "- Read model, filters and idempotent retry-now", "- On staging for QA and support review",
@@ -496,7 +496,7 @@ async function main() {
       "### LUM-138 — Invoice tax rounding", "- Released; finance reconciled last week's invoices",
       "## Problems or Blockers", "- Waiting on staging DB credential rotation (Kenji)",
     ].join("\n") },
-    { userId, sprintStart: day("2026-10-28"), model: "demo-seed", generatedAt: at("2026-11-10", 17), content: [
+    { userId, sprintStart: day("2026-10-28"), endDate: day("2026-11-10"), model: "demo-seed", generatedAt: at("2026-11-10", 17), content: [
       "# 5-15 Report", "(28 Oct – 10 Nov 2026)",
       "## Completed This Week",
       "### LUM-142 — Payment retry dashboard", "- Age filter now uses the clinic's timezone; back in QA with Marcus",
