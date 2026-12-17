@@ -16,7 +16,7 @@ import { type ArtifactDestination, noteArtifactSchema } from "@/lib/validation";
 const key = (title: string) => title.trim().replace(/\s+/g, " ").toLowerCase();
 
 /** The one item an id or title means; several with the same title can't be told apart. */
-function pick<T extends { id: string; title: string }>(items: T[], wanted: string, what: string): ActionResult<T | null> {
+export function pick<T extends { id: string; title: string }>(items: T[], wanted: string, what: string): ActionResult<T | null> {
   const byId = items.find((item) => item.id === wanted);
   if (byId) return ok(byId);
   const matches = items.filter((item) => key(item.title) === key(wanted));
@@ -26,7 +26,7 @@ function pick<T extends { id: string; title: string }>(items: T[], wanted: strin
   return ok(matches[0] ?? null);
 }
 
-const titles = (items: Array<{ title: string }>) => items.map((item) => `"${item.title}"`).join(", ");
+export const titles = (items: Array<{ title: string }>) => items.map((item) => `"${item.title}"`).join(", ");
 
 type Plan = {
   noteId: string | null;

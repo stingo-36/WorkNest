@@ -6,14 +6,16 @@ import { z } from "zod";
 
 import { planArtifactSave, saveArtifactPage } from "@/lib/claude-artifacts";
 import { saveNotePage } from "@/lib/claude-notes";
+import { MAX_READ_CHARS, readForClaude } from "@/lib/claude-read";
 import { type ClaudeCaller, createUploadPass, UPLOAD_PASS_MINUTES } from "@/lib/claude-connection";
 import { listNotebookOutline } from "@/lib/note-store";
 import { type ArtifactDestination, artifactDestinationSchema } from "@/lib/validation";
 
 /**
  * What Claude can do in WorkNest, and all of it: see the names of notebooks and
- * sections, and save an artifact to a page. Nothing here deletes, or reads what
- * the user wrote.
+ * sections, read a notebook's pages (read_note, added 2026-12-17 at the owner's
+ * request), and save a note or an artifact to a page. Nothing here deletes or
+ * edits what the user wrote.
  */
 
 const text = (message: string, isError = false) => ({ content: [{ type: "text" as const, text: message }], ...(isError ? { isError } : {}) });
@@ -44,7 +46,7 @@ async function saveNoteForClaude(caller: ClaudeCaller, to: Omit<ArtifactDestinat
 export function createClaudeServer(caller: ClaudeCaller, origin: string) {
   const server = new McpServer(
     { name: "worknest", title: "WorkNest", version: "1.0.0" },
-    { instructions: "WorkNest is the user's personal workspace. Use it to keep notes and artifacts in their notebooks, when they ask to save one: markdown or plain text goes in with save_note (an editable page), and only a finished self-contained HTML page goes in with save_artifact. Notebooks hold sections, and sections hold pages; each artifact goes on its own page." },
+    { instructions: "WorkNest is the user's personal workspace. Use it to keep notes and artifacts in their notebooks, when they ask to save one: markdown or plain text goes in with save_note (an editable page), and only a finished self-contained HTML page goes in with save_artifact. Notebooks hold sections, and sections hold pages; each artifact goes on its own page. To see what a page says, use read_note." },
   );
 
   server.registerTool(
@@ -57,6 +59,26 @@ export function createClaudeServer(caller: ClaudeCaller, origin: string) {
     async () => {
       const notebooks = await listNotebookOutline(caller.userId);
       return text(notebooks.length ? JSON.stringify(notebooks, null, 1) : "There are no notebooks yet. Ask the user what to call the first one and its section, then save with create_missing.");
+    },
+  );
+
+  server.registerTool(
+    "read_note",
+    {
+      title: "Read note",
+      description:
+        "Read what the user wrote in one of their notebooks, as Markdown. Give notebook alone for its sections and page titles; add section for every page in it, page for one page, or both. " +
+        `Long reads stop at ${MAX_READ_CHARS.toLocaleString("en")} characters and say which pages were left out. HTML artifacts on a page show only as their title.`,
+      inputSchema: z.object({
+        notebook: z.string().trim().min(1).max(200).describe("The notebook's title or id."),
+        section: z.string().trim().min(1).max(200).optional().describe("The section's title or id, inside that notebook."),
+        page: z.string().trim().min(1).max(200).optional().describe("The page's title or id."),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (to) => {
+      const read = await readForClaude(caller.userId, to, origin);
+      return read.ok ? text(read.data) : text(read.error.message, true);
     },
   );
 
