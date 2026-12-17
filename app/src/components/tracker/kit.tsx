@@ -2,11 +2,11 @@
 
 import Autocomplete from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
-import { CalendarDays, Check, ChevronDown, Plus, Star, Trash2 } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, Copy, Plus, Star, Trash2 } from "lucide-react";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { differenceInCalendarDays, format, isValid, parseISO } from "date-fns";
-import { createFollowUp, deleteFollowUp, pingFollowUp, setFollowUpPinned, setFollowUpStatus } from "@/actions/follow-ups";
+import { createFollowUp, deleteFollowUp, editPersonalTodo, pingFollowUp, setFollowUpPinned, setFollowUpStatus } from "@/actions/follow-ups";
 import { cn } from "@/components/cn";
 import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
@@ -14,7 +14,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
-import { PERSONAL_TITLE_MAX, isChecklistLine } from "@/lib/checklist";
+import { PERSONAL_TITLE_MAX, checklistAsText, isChecklistLine, parseChecklist } from "@/lib/checklist";
 import { isStatusNote } from "@/lib/rich-text";
 import { neededSince as neededSinceOf, readEntry, spokeLast } from "@/lib/tracker-rules";
 import type { EntryKind, FollowUpStatus } from "@/generated/prisma/enums";
@@ -392,6 +392,23 @@ export function Row({ muted = false, needs = false, wide = false, highlight = fa
   );
 }
 
+/**
+ * Marks an entry done. A personal list's open items are ticked with it (the server
+ * does that), so its toast can put the list back as it was.
+ */
+export function finish(entry: TrackerEntry, run: ReturnType<typeof useRun>["run"], after?: () => void, message = entry.kind === "FollowUp" ? "Closed" : "Done") {
+  const left = entry.personal ? parseChecklist(entry.subject).filter((block) => block.checked === false).length : 0;
+  if (!left) return run(markDone(entry), message, after);
+  const undo = async () => {
+    const reopened = await markOpen(entry)();
+    return reopened.ok ? editPersonalTodo({ followUpId: entry.id, subject: entry.subject }) : reopened;
+  };
+  run(markDone(entry), undefined, () => {
+    toast.success(`${message}. ${left} ${plural(left, "item")} ticked`, { action: { label: "Undo", onClick: () => run(undo, "Back as it was") } });
+    after?.();
+  });
+}
+
 /** The round tick before a row: done / close in one click, or reopen. */
 export function DoneCircle({ entry }: { entry: TrackerEntry }) {
   const { run, pending } = useRun();
@@ -405,7 +422,7 @@ export function DoneCircle({ entry }: { entry: TrackerEntry }) {
       aria-label={done ? `Reopen: ${entryName(entry)}` : `${verb}: ${entryName(entry)}`}
       title={done ? "Reopen" : verb}
       disabled={pending}
-      onClick={() => run(done ? markOpen(entry) : markDone(entry), done ? "Reopened" : entry.kind === "FollowUp" ? "Closed" : "Done")}
+      onClick={() => (done ? run(markOpen(entry), "Reopened") : finish(entry, run))}
       className="group -my-2 -ml-2.5 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full disabled:cursor-wait"
     >
       <span className={cn("grid size-5.5 place-items-center rounded-full border-2 transition-colors duration-150", done ? "border-primary bg-primary text-primary-fg" : "border-text-subtle group-hover:border-primary")}>
@@ -474,6 +491,32 @@ export function DeleteEntry({ entry }: { entry: TrackerEntry }) {
         onConfirm={() => { setAsking(false); run(() => deleteFollowUp({ followUpId: entry.id }), "Deleted"); }}
       />
     </>
+  );
+}
+
+/** Copies a personal to-do, title and list, as text. */
+export function CopyEntry({ entry }: { entry: TrackerEntry }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(checklistAsText(entry.subject));
+      setCopied(true);
+      toast.success("Copied");
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      toast.error("Couldn't copy. Your browser blocked the clipboard.");
+    }
+  }
+  return (
+    <button
+      type="button"
+      aria-label={`Copy: ${entryName(entry)}`}
+      title="Copy all"
+      onClick={() => void copy()}
+      className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-text-subtle transition-colors duration-150 hover:bg-surface-2"
+    >
+      {copied ? <Check className="size-4.5" strokeWidth={2.4} aria-hidden="true" /> : <Copy className="size-4.5" strokeWidth={1.8} aria-hidden="true" />}
+    </button>
   );
 }
 

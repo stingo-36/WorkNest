@@ -66,3 +66,20 @@ export function tickChecklist(subject: string, index: number, line: string, done
   });
   return changed ? next.join("\n") : null;
 }
+
+/** Every item ticked: the to-do's own tick finishes its items with it (2026-12-17). */
+export const tickAll = (subject: string) => subject.split("\n").map((row) => row.replace(/^\[ \](?= |$)/, "[x]")).join("\n");
+
+/** A pasted line, with or without a bullet or a box in front: "- [x] Done", "• Milk", "Milk". */
+const PASTED = /^\s*(?:[-*•+]\s+)?(?:\[([ xX])\](?:\s+|$))?(.*)$/;
+
+/** Pasted text as items, one for each written line. */
+export function pastedItems(text: string): Array<{ checked: boolean; text: string }> {
+  return text.split(/\r?\n/).flatMap((line) => {
+    const [, box, words = ""] = PASTED.exec(line) ?? [];
+    return words.trim() ? [{ checked: box !== undefined && box !== " ", text: words.trim() }] : [];
+  });
+}
+
+/** A to-do's whole text to paste elsewhere: items become "- [ ] …", the Markdown most apps read. */
+export const checklistAsText = (subject: string) => subject.split("\n").map((row) => (isChecklistLine(row) ? `- ${row}` : row)).join("\n").trim();

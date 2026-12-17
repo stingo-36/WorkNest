@@ -11,6 +11,7 @@ import { InstallAppMenuItem } from "@/components/pwa/install-app";
 import { useQuickLog } from "@/components/quick-log/quick-log";
 import { Menu, MenuSeparator, menuItemClass } from "@/components/shell/menu";
 import { isActivePath, navFor, type NavItem } from "@/components/shell/nav-items";
+import { SidebarToggle, useSidebarClosed } from "@/components/shell/sidebar-toggle";
 import { ThemeMenuItem } from "@/components/shell/theme";
 
 export type ShellUser = {
@@ -51,7 +52,7 @@ const isGraphite = (pathname: string) => pathname === "/work-logs" || pathname =
  *   < 1024  a slim top header (brand, account menu — which also lists Dashboard, Tickets,
  *           Resources, Favourites and the account pages) + a bottom tab bar:
  *           Tracker · Work Logs · Quick log (raised) · Notes · Ask
- *   ≥ 1024  a sticky left sidebar (brand, Quick log, Workspace, You, account)
+ *   ≥ 1024  a sticky left sidebar (brand, open/close, Quick log, Workspace, You, account)
  *           and a top bar over the content (`AppDeskBar`: where you are, Ask)
  */
 export function AppNav({ user }: { user: ShellUser }) {
@@ -63,16 +64,19 @@ export function AppNav({ user }: { user: ShellUser }) {
   return (
     <>
       <aside id="app-dock" aria-label="Sidebar" data-look={graphite ? "graphite" : undefined} data-area={areaOf(pathname)} className="app-side max-lg:hidden">
-        <Link href="/dashboard" className="app-brand px-2">
-          <span className="app-mark" aria-hidden="true">W</span>
-          WorkNest
-        </Link>
+        <div className="app-side-head">
+          <Link href="/dashboard" className="app-brand">
+            <span className="app-mark" aria-hidden="true">W</span>
+            <span className="app-side-text">WorkNest</span>
+          </Link>
+          <SidebarToggle />
+        </div>
         <div className="flex flex-col gap-2">
           <QuickLogSideButton />
           {graphite ? (
-            <button type="button" onClick={openAsk} className="app-side-ask">
+            <button type="button" onClick={openAsk} title="Ask" className="app-side-ask">
               <Sparkles aria-hidden="true" />
-              Ask
+              <span className="app-side-text">Ask</span>
             </button>
           ) : null}
         </div>
@@ -182,17 +186,18 @@ export function AppDeskBar({ user }: { user: ShellUser }) {
 }
 
 function SideGroup({ label, items, pathname }: { label: string; items: NavItem[]; pathname: string }) {
+  const closed = useSidebarClosed();
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="app-side-group flex flex-col gap-0.5">
       <p className="app-side-label">{label}</p>
       <ul className="flex flex-col gap-0.5">
         {items.map((item) => {
           const active = isActivePath(pathname, item);
           return (
             <li key={item.href}>
-              <Link href={item.href} prefetch aria-current={active ? "page" : undefined} className="app-side-link">
+              <Link href={item.href} prefetch title={closed ? item.label : undefined} aria-current={active ? "page" : undefined} className="app-side-link">
                 <item.icon aria-hidden="true" />
-                <span className="truncate">{item.label}</span>
+                <span className="app-side-text truncate">{item.label}</span>
               </Link>
             </li>
           );
@@ -207,7 +212,7 @@ function QuickLogSideButton() {
   return (
     <button type="button" onClick={() => open()} className="app-quicklog" title="Quick log — write anything down">
       <Zap aria-hidden="true" />
-      Quick log
+      <span className="app-side-text">Quick log</span>
     </button>
   );
 }
@@ -223,11 +228,11 @@ function AccountMenu({ user, side, variant }: { user: ShellUser; side: "top" | "
         variant === "card" ? (
           <button {...props} type="button" aria-label="Account menu" className="app-account-card">
             <Avatar name={user.name} email={user.email} />
-            <span className="flex min-w-0 flex-1 flex-col text-left">
+            <span className="app-side-text flex min-w-0 flex-1 flex-col text-left">
               <span className="truncate text-sm font-semibold text-text">{user.name ?? "Signed in"}</span>
               {user.email ? <span className="truncate text-xs text-text-subtle">{user.email}</span> : null}
             </span>
-            <ChevronsUpDown className="size-4 shrink-0 text-text-subtle" aria-hidden="true" />
+            <ChevronsUpDown className="app-side-more size-4 shrink-0 text-text-subtle" aria-hidden="true" />
           </button>
         ) : (
           <button {...props} type="button" aria-label="Account menu" className="app-icon-btn">

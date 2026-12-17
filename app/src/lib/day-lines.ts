@@ -325,6 +325,8 @@ export type WriteDay = {
   files: Array<{ id: string; name: string }>;
   /** The AI summary, if one was written. */
   summary: string | null;
+  /** When the summary was written (ISO), for "written 6:40 pm". */
+  summaryGeneratedAt: string | null;
   /** The log was edited after the summary was written. */
   summaryStale: boolean;
   updatedAt: string | null;

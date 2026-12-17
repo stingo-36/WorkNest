@@ -10,7 +10,7 @@ description: File-level map of the WorkNest codebase — which route, action, li
 > section in the last column if you need the *why*. `npm run docs:check` fails when a
 > file is missing from this map or a listed path no longer exists — keep it green.
 >
-> Last synced with the codebase: **2026-12-11**
+> Last synced with the codebase: **2026-12-17**
 
 Paths are relative to `app/src/` unless they start with `app/` or `/`.
 Docs: **PRD** = `PRD.md`, **Arch** = `Architecture.md`, **DS** = `Design-System.md`,
@@ -49,7 +49,7 @@ Models: `WorkLog`, `Meeting`, `MeetingMinutesLink` (→ Tracker Note = MoM), `Wo
 - Routes: `app/(app)/work-logs/page.tsx` (typed day + sprint tiles), `app/(app)/work-logs/[workLogId]/page.tsx` (detail), `app/(app)/work-logs/[workLogId]/edit/page.tsx`; both share `app/(app)/work-logs/[workLogId]/log.css` (`.lg`)
 - API: `app/api/work-logs/[workLogId]/attachments/route.ts`, `app/api/work-logs/[workLogId]/ai-refresh/route.ts`, `app/api/attachments/[attachmentId]/route.ts`
 - Actions: `actions/worklog.ts`
-- Lib: `lib/day-lines.ts` (typed lines ↔ log, client-safe), `lib/day-write.ts` (`saveDay`), `lib/worklogs.ts`, `lib/worklog-summary.ts` (AI input), `lib/day-tracker.ts` (day's Tracker items), `lib/meeting-minutes.ts` (MoM link/create)
+- Lib: `lib/day-lines.ts` (typed lines ↔ log, client-safe), `lib/day-write.ts` (`saveDay`), `lib/worklogs.ts`, `lib/worklog-summary.ts` (AI input), `lib/summary-parts.ts` (summary → gist + Done / Still due / Follow-ups, client-safe), `lib/day-tracker.ts` (day's Tracker items), `lib/meeting-minutes.ts` (MoM link/create)
 - Sprint page: `components/work-log/day-writer.tsx` (`DayWriter`), `line-starts.tsx` (buttons under the box: shortcuts, T-, M-, attach), `day-summary.tsx` (AI summary in Your log, `useDaySummaries`), `sprint-strip.tsx` (tiles + search), `day-tracker-lists.tsx`, `day-drafts.ts` (unsaved text per day); `day-todos.tsx` is the detail page's list
 - Editor: `components/work-log/work-log-editor.tsx`, `save-status.tsx` (autosave provider), `markdown-editor.tsx`, `meeting-section.tsx`, `meeting-minutes.tsx` (MoM links + picker), `learning-section.tsx`, `attachments-section.tsx`, `attachment-utils.ts`, `section-heading.tsx` (`StepHeading`), `day-type-toggle.tsx`, `day-type.ts`
 - Tickets inside a log: `components/work-log/ticket-search.tsx`, `ticket-work-card.tsx`, `ticket-history.tsx`
@@ -76,10 +76,10 @@ Models: `Note` → `NoteSection` → `NotePage` (TipTap JSON), `NoteArtifact` (H
 - Routes: `app/(app)/notes/page.tsx`, `app/(app)/notes/new/page.tsx`, `app/(app)/notes/[noteId]/page.tsx`, `app/(app)/notes/[noteId]/edit/page.tsx`
 - Public link: `app/share/[token]/page.tsx` + `not-found.tsx`, `app/api/shared-notes/[token]/[artifactId]/route.ts`, `components/notes/ShareDialog.tsx` (popup), `components/notes/reader-props.tsx` (note → `NoteReader` props), `getSharedNote` / `setNoteShared` in `lib/note-store.ts`
 - Actions: `actions/notes.ts` (incl. `importNotebook` and `saveNotebookDetails` for Ask) · Lib: `lib/note-store.ts` (data), `lib/notes.ts` (shapes/schemas), `lib/note-import.ts` (pasted document → pages), `lib/note-icons.ts`, `lib/note-colors.ts`
-- List: `components/notes/NoteLibrary.tsx` · Section tabs for reading and editing: `SectionTabs.tsx` · Read: `NoteReader.tsx`, `NoteViewer.tsx`, `smooth-scroll.ts`, `doc-height.ts`
+- List: `components/notes/NoteLibrary.tsx` · Section tabs for reading and editing: `SectionTabs.tsx` · Read: `NoteReader.tsx`, `NoteViewer.tsx`, `smooth-scroll.ts`, `doc-height.ts` · `PageTitle.tsx` (an agent's dot at the start of a page title shown as its logo)
 - Edit: `components/notes/NoteForm.tsx`, `SectionPanel.tsx` (section name, its pages), `PageEditor.tsx`, `RichTextEditor.tsx`, `editor-extensions.ts`, `CodeBlock.tsx`, `NoteIcon.tsx`, `NoteIconPicker.tsx`
 - Artifacts (Claude HTML exports): `components/notes/ArtifactBlock.tsx` (editor block + reading card), `ArtifactDialog.tsx` (add / replace), `ArtifactStudy.tsx` (artifact beside My notes, full screen), `page-notes.ts` (page text apart from its artifacts) · Lib: `lib/note-artifacts.ts` (sandbox, limits, helper script), `lib/note-artifact-store.ts` · Routes: `app/api/note-artifacts/route.ts`, `app/api/note-artifacts/[artifactId]/route.ts`
-- Claude saves artifacts itself (MCP, PRD §5.7): `app/api/mcp/route.ts` (the address), `app/api/mcp/upload/route.ts` (the exact file) · Lib: `lib/claude-connection.ts` (token, upload passes), `lib/claude-tools.ts` (the two tools), `lib/claude-artifacts.ts` (which notebook, section, page) · Profile card: `components/profile/claude-settings.tsx`, `actions/claude.ts` · Model: `ClaudeConnection`
+- Claude saves artifacts itself (MCP, PRD §5.7): `app/api/mcp/route.ts` (the address), `app/api/mcp/upload/route.ts` (the exact file) · Lib: `lib/claude-connection.ts` (token, upload passes), `lib/claude-tools.ts` (the two tools), `lib/claude-artifacts.ts` (which notebook, section, page), `lib/claude-notes.ts` (`markdownToDoc`, `saveNotePage`: Markdown saved as an editable page) · Profile card: `components/profile/claude-settings.tsx`, `actions/claude.ts` · Model: `ClaudeConnection`
 
 ### Resources — PRD §5.5
 Models: `Resource` (+ `UserList` for types), `GmailConnection`, `GmailImport`
@@ -110,9 +110,9 @@ Models: `Contribution`, `MacConnection`, `DrupalAccount`
 - Mac check: `app/public/mac-check.mjs` (the script on the owner's Mac) → `app/api/contributions/check/route.ts` → `lib/mac-check.ts` (its token)
 
 ### Repositories (GitHub) — PRD §5.16 · DS page table
-Model: `GithubConnection`
+Models: `GithubConnection`, `GithubAbout`
 - Route: `app/(app)/repositories/page.tsx`, `app/(app)/repositories/loading.tsx`, styles `app/(app)/repositories/repositories.css` · Actions: `actions/github.ts`
-- Lib: `lib/github.ts` (MCP client for GitHub's server, tokens, saved lists), `lib/github-problems.ts` (what went wrong, in words; client-safe)
+- Lib: `lib/github.ts` (MCP client for GitHub's server, tokens, saved lists), `lib/github-problems.ts` (what went wrong, in words; client-safe), `lib/readme.ts` (README → what the project is about)
 - UI: `components/repositories/repositories-board.tsx` · Connecting: `components/profile/github-settings.tsx`
 
 ### Reports (5-15) — PRD §5.9
@@ -149,7 +149,7 @@ Bearer token, no cookie; `/api/mobile/*` is public in the proxy and checks its o
 - UI: `components/home/home-page.tsx`, `feature-showcase.tsx`, `doodles.tsx`, `recap-avatar.tsx`, `screen-motion.tsx`
 
 ### Shell & navigation — DS §8 "Shell" · Recipes §4
-- `components/shell/app-shell.tsx`, `app-nav.tsx`, `nav-items.ts` (`PRIMARY_NAV`, `navFor`), `menu.tsx`, `page-head.tsx` (`PageHead`), `page-motion.tsx` (pathname-keyed wrapper; entrance is CSS `.app-page-motion`), `theme.tsx` (`ThemeSync`, `ThemeMenuItem`, `THEME_BOOT_SCRIPT`: dark mode for the workspace)
+- `components/shell/app-shell.tsx`, `app-nav.tsx`, `nav-items.ts` (`PRIMARY_NAV`, `navFor`), `menu.tsx`, `page-head.tsx` (`PageHead`), `page-motion.tsx` (pathname-keyed wrapper; entrance is CSS `.app-page-motion`), `theme.tsx` (`ThemeSync`, `ThemeMenuItem`: dark mode for the workspace), `sidebar-toggle.tsx` (`SidebarToggle`, `useSidebarClosed`: the sidebar's open/close button), `boot-script.ts` (`BOOT_SCRIPT`, `THEME_KEY`, `SIDEBAR_KEY`: sets dark mode and a closed sidebar before first paint; a plain module, not "use client", so the server layout gets the text)
 - Shared loading placeholder for every signed-in page (enables prefetch of dynamic routes): `app/(app)/loading.tsx`
 - Redirect to Profile: `app/(app)/settings/page.tsx`
 

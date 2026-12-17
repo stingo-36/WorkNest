@@ -4,7 +4,7 @@
 > changes scope, or is retired, update the matching section here (see
 > `AGENTS.md → Keeping the docs current`).
 >
-> Last synced with the codebase: **2026-12-12**
+> Last synced with the codebase: **2026-12-17**
 
 ---
 
@@ -79,7 +79,8 @@ a Quick log button, **Workspace** (Dashboard · Work Logs · Tickets (only if en
 Resources · Contributions · Repositories · Favourites), **You** (Reports · Achievements · Profile & settings · Admin for
 admins) and the account card (Install WorkNest when available, Log out) — plus a top bar over
 the content (breadcrumb, **Ask**). On `/work-logs` there is no top bar: **Ask** sits in the sidebar
-(2026-12-10). Below 1024px a slim top header (brand, account menu with
+(2026-12-10). A button beside the logo **closes the sidebar to a strip of icons** (names on hover) and opens it again;
+the choice is kept on that device (2026-12-17). Below 1024px a slim top header (brand, account menu with
 Dashboard, Tickets, Resources, Repositories, Favourites and every account page) and a **bottom tab bar**: Tracker ·
 Logs · raised **+** (Quick log) · Notes · Ask.
 
@@ -129,7 +130,13 @@ update.*
   - **Attach PDF or file** (10 MB each) stores files at once, creating the log if needed; **Add link** adds a
     link line. Files open from Your log and can be removed, after a confirm, while editing.
   - Your log starts with the **AI summary**: rewritten after each save when the content changed, or with
-    *Update* / *Write summary*; a failure says why and keeps the old one.
+    *Update* / *Write summary*; a failure says why and keeps the old one. It reads tickets, Work done and the
+    day's to-dos and follow-ups — **not meetings or minutes** (minutes left out 2026-12-17; they have their own cards).
+    Since 2026-12-17 it reads as a one-line gist, then **Done**, **Still due** and **Follow-ups**, each with its own
+    colour marker, and says when it was written. Older summaries show as one plain list until updated.
+  - Beside the "Your log" heading, small chips count what the day holds (tickets, meetings, minutes, follow-ups…).
+    Meetings and that day's minutes share one **Meetings** list: the name on the left, what was said on the right
+    (minutes marked *Minutes*, with *Show all* only when they run long, and *Open minutes →* in the header).
   - Words such as "merged", "sent to QA" and "blocked" set that day's ticket status; each status is a
     picker, so a wrong guess is one click to fix. An edit to an older day never moves the ticket's
     current status once a later day has an update.
@@ -269,7 +276,7 @@ inline (Tab/Enter accepts), while still accepting a new name.
 |---|---|---|---|---|
 | **To-do** (`Task`, `todo`) | overdue/due-today to-dos + follow-ups that need you | title · due date · ★ | see **To-do tab** below | round tick · **Move to** the next working day (late or due today) · ★ and delete on hover (phones: in the dialog); follow-ups: I pinged them, or Reply and Done |
 | **Follow-ups** (`FollowUp`) | replies + pings due | **New follow-up** popup (2026-11-17): type · title · who + where (channel) · date | three columns with big counts (2026-12-11; one column below 1280): *Your turn* · *Time to ping* · *Waiting on them*, then the collapsed closed line | I pinged them · Done (= close); replied: Done. **Time to ping** runs on the *effective* reminder (2026-11-21): a reminder dated on or before your last message is out of date, so the ping falls 2 working days after that message (`lib/tracker-rules.ts`; Tracker, Kaizen API and Ask) |
-| **Minutes** (`Note`, `notes`; was Notes until 2026-12-11) | none | **New minutes** popup: With · meeting date · title (optional, else "Meeting with Ashwini on 4 Nov 2026") · body · tags · ★ | one white list: filter by who (and any extra tags), then **Favourites** and a group per month, newest meeting first. Each row: the meeting's day, its title without the date it repeats, who it was with. The text stays inside; collapsed archive at the bottom. The header search covers the text | ★ (Restore on archived) |
+| **Minutes** (`Note`, `notes`; was Notes until 2026-12-11) | none | **New minutes** popup: With · meeting date · title (optional, else "Meeting with Ashwini on 4 Nov 2026") · body · tags · ★ | one white list: filter by who (and any extra tags), then **Favourites** and a group per month, newest meeting first. Each row: the meeting's day, its title without the date it repeats, and always "With …" who it was with (2026-12-17: it was hidden when the title already named them). The text stays inside; collapsed archive at the bottom. The header search covers the text | ★ (Restore on archived) |
 
 - **To-do tab** (2026-12-11; called Dashboard for a few hours, until the Dashboard got its own page):
   - **Today**: late oldest first, then due today, then follow-ups that need you (six shown, "Show N more"; the to-do you
@@ -286,7 +293,10 @@ inline (Tab/Enter accepts), while still accepting a new name.
   **Checklists (2026-12-11):** in the body, Enter turns the line into a checkbox and Shift+Enter is a new
   line in the same item (as in Quick log → Personal); Enter in the title moves to the list, and only the
   button saves. Items are ticked right in the row or in the opened to-do, saved at once, with "2 of 5 done"
-  under them. Ticking every item does not finish the to-do: its own tick does that. Each row has **Edit**
+  under them. Ticking every item does not finish the to-do: its own tick does that, and it **ticks every item
+  too** (2026-12-17), with "Done. N items ticked" and **Undo**, which puts the items back as they were; reopening
+  leaves them ticked. **Pasting** several lines into the list makes each one a checkbox (`- [x]` stays ticked).
+  Each row has **Copy** (the title and items as `- [ ]` text; also in the opened to-do), **Edit**
   (pencil): the same title and list in place, as in the dialog.
   Only personal to-dos are editable this way; work to-dos stay one-line and as recorded.
   Done ones fold into "✓ N done · Show".
@@ -423,8 +433,8 @@ inline (Tab/Enter accepts), while still accepting a new name.
   list sits above the notes. `#page-…` and `#section-…` links open the right section.
   Headings inside a page show as bands (level 1 graphite, 2 soft blue, 3 ice grey). Pages mount
   as they come near the screen, so long notebooks stay quick.
-  **Full screen (2026-11-28)** hides the app's sidebar, top bar and tab bar and the page list,
-  and asks the browser for full screen where it can; the same button or Esc leaves it.
+  **Full screen (2026-11-28)** hides the app's sidebar, top bar and tab bar (since 2026-12-17 the
+  notebook's own pages list stays), and asks the browser for full screen where it can; the same button or Esc leaves it.
 - **Editing a note (2026-12-10):** the same bar, where the icon, title and description are edited
   in place, with the save state, *Cancel* (asks first when something would be lost) and *Save*
   (also ⌘S / Ctrl+S). Sections are tabs with **+ Section**; **one page is open at a time** on the
@@ -636,7 +646,10 @@ with nothing starred at all, one panel explains what can be starred and where.
   **Problems or Blockers**. Source: the sprint's work logs (ticket updates, Work done)
   and to-dos completed / still overdue at sprint end (archived to-dos don't count as overdue, 2026-11-27). **No meetings section** — meeting
   notes are only context the AI may fold into related work.
-- **AI only** via OpenRouter (same key as summaries). With no key the page says so and
+- **New report** (2026-12-17) in the header picks a sprint (one that has started) and **Write with AI** or
+  **Write it myself**, which opens the empty template in the editor; an empty sprint offers both too. A
+  hand-written report says "Written by you" and is never marked out of date.
+- **AI** via OpenRouter (same key as summaries). With no key the page says so and
   there is no Write button; if a request fails or the reply ignores the format,
   the reason is shown and nothing is saved (an existing report stays). No code-built
   report; older ones are hidden. Stored per sprint; *Write again* replaces it; a note
@@ -644,7 +657,7 @@ with nothing starred at all, one panel explains what can be starred and where.
 - **Edit** (2026-11-21) opens the saved report's text (its Markdown: `##` section, `###`
   ticket, `-` bullet) beside a live preview; **Save report** stores it (⌘/Ctrl+Enter) and the
   line beside it adds "Edited …". The copy buttons copy the edited text. *Write again* on an edited
-  report asks first, since it replaces the edits. Only an existing AI report can be edited.
+  report asks first, since it replaces the edits.
 - Beside the report: **Copy for Google Docs** (formatted) and **Copy as
   plain text**. The preview and the formatted copy follow the doc's layout: centred bold title with the
   date line, light-blue section bands, bold group titles, bullets. The clipboard gets
@@ -909,6 +922,8 @@ Every GitHub repository the connected tokens can see, public and private (§5.7 
   panel has the full description, the last push date, the language, Fork or Archived, **Open on
   GitHub** (new tab) and the clone address with **Copy**. The owner shows once there is more than
   one. Below 64rem the details open under the row that was tapped.
+- **Project description (2026-12-17):** the opened repository shows what it is about, in the words of its README. It is read
+  when the repository is opened and again after a push. A private repository needs a token that may read files (Contents, read).
 - **All / Public / Private** filter and count; **Sort by** last push, name or language. Search
   matches owner, name, description and language, and the counts follow it.
 - Dates are GitHub's **last push** (`pushed_at`), not its "updated" date, which doesn't follow pushes.
@@ -927,7 +942,10 @@ Every GitHub repository the connected tokens can see, public and private (§5.7 
   Admin role checked by `requireAdmin()`; destructive mutations also verify the target email.
 - **Security:** bcrypt (cost 12) passwords; constant-time login (dummy-hash compare)
   to prevent email enumeration; Zod validation on every mutation server-side; secrets
-  only in env; uploaded files served with `nosniff` and only safe types inline.
+  only in env; uploaded files served with `nosniff` and only safe types inline. Sign-in only
+  returns to a same-site path (2026-12-17: also refusing tabs and line breaks, which browsers drop);
+  saved links must be http(s); every page is sent with `X-Frame-Options: SAMEORIGIN`, `nosniff` and a
+  `strict-origin-when-cross-origin` referrer policy. No sign-in rate limit yet.
 - **Responsive:** 360 / 768 / 1024 / 1440. No horizontal page scroll.
 - **Accessibility:** visible labels, keyboard operable, focus-visible rings, 3:1
   control boundaries, 4.5:1 text, `prefers-reduced-motion` respected.

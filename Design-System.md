@@ -5,7 +5,7 @@
 > and `app/src/app/(auth)/auth-motion.css` (login / register). This file explains the system and the rules. If you change a token,
 > update the table here in the same change.
 >
-> Last synced with the codebase: **2026-12-12**
+> Last synced with the codebase: **2026-12-17**
 
 ---
 
@@ -141,7 +141,7 @@ on 32px lines; the lines are a `local` background so they scroll with the text) 
 `.dw-removed`, `.dw-save`. `.dw-notice` is the stale-version bar. On top of the page, `.dw-strip`: `.dw-search`, `.dw-arrow`, and
 `.dw-day[data-state]` tiles, ten across from 78rem and five below that. Logged = filled, missing or today =
 dashed, future = plain and inert, open = blue. On phones a tile shows only number and weekday; its
-label stays for screen readers. `.dw-tracker` holds the day's to-dos and follow-ups in columns, without cards. That day's Tracker minutes are in Your log (`.dw-note`: title, tags, two lines, *Show all*).
+label stays for screen readers. `.dw-tracker` holds the day's to-dos and follow-ups in columns, without cards. That day's Tracker minutes are in Your log (`.dw-note`: title, tags, two lines, *Show all* only when longer than two lines). Since 2026-12-17 the Your log card is: count chips (`.dw-counts`, `--c-sidebar-3` pills) beside the heading; the AI summary (`.dw-ai`) as a bold gist (`.dw-gist`) and groups (`.dw-ai-group[data-tone=done|due|follow]`, small heading with an icon, dot markers in `--c-mark-done` / `--c-mark-due` (= `--c-act-star`) / `--c-mark-follow` (= `--c-act-edit`), all ≥4.8:1 on the card); then one wide `.dw-meets` tile where meetings and minutes are rows (`.dw-meet`: name column 11rem from 30rem up, stacked below). `.dw-out` takes the dark-surface `--c-act-*` values.
 
 ### One day's log: reading and editing (2026-12-11)
 
@@ -390,6 +390,27 @@ solid tracker/status chips — and `[role="checkbox"]` ticks (hidden with
 `text-transparent` until checked). Inline-styled icons (tag icons, brand logos) keep
 their own colour.
 
+### Action icons (2026-12-17)
+
+The owner asked for colour on edit, favourite, delete and copy everywhere (it reverses the
+one-colour rule for those four only). A block at the end of `globals.css` colours
+`lucide-pencil` / `-pencil-line`, `lucide-star`, `lucide-trash-2` and `lucide-copy` inside a link
+or button (a star anywhere), by token:
+
+| Token | Light | Dark | Icon |
+|---|---|---|---|
+| `--c-act-edit` | `#1b63d6` | `#8ab4ff` | pencil |
+| `--c-act-star` | `#b45f06` | `#fbbf4a` | star (outline, filled when favourite) |
+| `--c-act-delete` | `#cf2f2f` | `#ff9088` | bin |
+| `--c-act-copy` | `#0b7a75` | `#5fd3cb` | copy |
+
+Dark surfaces (`.bg-sidebar`, `[data-tone="dark"|"bar"]`, `.gh-open`, `.pb-me`, code blocks) take the
+dark values in light mode too; daylight islands (`.ct-track`, `.ct-panel`, `.ay-open`, `.dk-desk`,
+`.rf-sheet`, `.rf-rows`, the Quick log dialog…) keep the light ones at night. On a solid blue or red
+fill, in the sidebar and the tab bar the four tokens are `currentColor`. A surface changes them by
+setting the tokens, never with another icon rule. A notebook cover's icon buttons sit on a chip of
+the page surface, since the cover can be any colour. Checked ≥ 3:1 on every surface in both themes.
+
 ### Palette-only pages (2026-10-01)
 
 Every workspace page has **one ink anchor** (the dark `--c-sidebar` chrome) and no
@@ -449,7 +470,11 @@ What the eye should hit, in order — one step per level, never two the same siz
     (`.app-quicklog`), groups **Workspace** (sections from `navFor`) and **You** (Reports,
     Achievements, Claude (`/profile?section=claude`), Profile & settings, Admin for admins) as `.app-side-link`s — the current
     one is white with a sky→aqua bar on its left — and the account card at the bottom
-    (menu opens upwards: Install, Log out).
+    (menu opens upwards: Install, Log out). **Open / close (2026-12-17):** `SidebarToggle`
+    (`.app-side-toggle`, panel icon) beside the brand sets `data-side="closed"` on `<html>`: a
+    4.25rem strip of centred icons, words visually hidden (`.app-side-text`, labels), a `title` on
+    each link, a hairline between groups, the list scrolling on its own so the account menu isn't
+    cut. Kept in `localStorage` (`wn-sidebar`) and set before paint by `boot-script.ts`.
   - **< 1024**: a sticky 3.5rem **top header** (`.app-topbar`: brand, Quick log icon,
     account avatar menu with every account page and Favourites) and a fixed **bottom tab
     bar** (`.app-tabbar`, `--tabbar-h` 4.25rem + safe area) with at most five sections

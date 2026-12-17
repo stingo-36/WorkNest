@@ -18,7 +18,7 @@ import { isStatusNote, TODO_STATUS_NOTES } from "@/lib/rich-text";
 import { tagChipClass, tagChipStyle } from "@/components/ui/tag-chip";
 import { ChecklistBody } from "@/components/tracker/checklist-body";
 import { ChecklistEditor } from "@/components/tracker/checklist-editor";
-import { ChannelSelect, FOLLOW_STATE, ListsContext, MOM_TAG, STICKY_TITLE_MAX_LENGTH, PersonAutocomplete, type TrackerEntry, defaultChannel, entryLabel, entryName, followStateOf, localDay, meetingOf, splitSticky, todayIso, tone, useRun } from "@/components/tracker/kit";
+import { ChannelSelect, CopyEntry, FOLLOW_STATE, ListsContext, MOM_TAG, STICKY_TITLE_MAX_LENGTH, PersonAutocomplete, type TrackerEntry, defaultChannel, entryLabel, entryName, finish, followStateOf, localDay, meetingOf, splitSticky, todayIso, tone, useRun } from "@/components/tracker/kit";
 
 export function EntryEyebrow({ entry }: { entry: TrackerEntry }) {
   const hasTitle = !entry.personal || Boolean(splitSticky(entry.subject).title);
@@ -133,8 +133,9 @@ function TrackedEntryBody({ entry, onClose }: { entry: TrackerEntry; onClose: ()
   /** Done finishes the entry and closes the popup (2026-12-11), unless that would lose something typed. */
   function toggleDone() {
     const unsaved = draft || editingTodo;
-    const toastText = !isDone && unsaved ? `${doneToast}. Your text isn't saved yet.` : doneToast;
-    run(() => setFollowUpStatus({ followUpId: entry.id, status: isDone ? "Open" : "Done" }), toastText, isDone || unsaved ? undefined : onClose);
+    const toastText = !isDone && unsaved ? `${doneToast}. Your text isn't saved yet` : doneToast;
+    if (isDone) run(() => setFollowUpStatus({ followUpId: entry.id, status: "Open" }), toastText);
+    else finish(entry, run, unsaved ? undefined : onClose, toastText);
   }
 
   // Notes archive through their main button (status); to-dos and follow-ups have their own.
@@ -220,6 +221,7 @@ function TrackedEntryBody({ entry, onClose }: { entry: TrackerEntry; onClose: ()
         </Button>
       ) : null}
       <div className="ml-auto flex items-center gap-1">
+        {entry.personal ? <CopyEntry entry={entry} /> : null}
         <Button
           size="sm"
           variant="ghost"

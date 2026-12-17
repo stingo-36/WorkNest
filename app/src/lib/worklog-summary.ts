@@ -8,8 +8,9 @@ import type { WorkflowStatus } from "@/lib/workflow-status";
 /**
  * Prepares one work log for the AI (lib/ai-summary.ts): whether it has anything
  * to summarise, and the plain text the model reads for the summary and title.
- * Meetings are left out on purpose (owner, 2026-10-09); the day's Tracker
- * to-dos, follow-ups and notes are in. There is no non-AI summary.
+ * Meetings are left out on purpose (owner, 2026-10-09), and so are the day's
+ * minutes (Tracker notes, owner 2026-12-17: they have their own cards); the day's
+ * to-dos and follow-ups are in. There is no non-AI summary.
  */
 
 export type SummaryInput = {
@@ -21,15 +22,15 @@ export type SummaryInput = {
     ticket: { ticketId: string; title: string; projectName: string | null };
   }>;
   ticketsEnabled: boolean;
-  /** The Tracker as it stood that day (same as the Work Logs day card). */
+  /** The Tracker as it stood that day (same as the Work Logs day card). Its `notes` (minutes) are not read. */
   tracker: DayTracker;
 };
 
 /** True when there's anything worth summarising. */
 export function workLogHasContent(log: SummaryInput): boolean {
   if (log.dayType !== "Work") return false;
-  const { todos, followUps, notes } = log.tracker;
-  return Boolean(log.learningNotes.trim() || (log.ticketsEnabled && log.ticketUpdates.length) || todos.length || followUps.length || notes.length);
+  const { todos, followUps } = log.tracker;
+  return Boolean(log.learningNotes.trim() || (log.ticketsEnabled && log.ticketUpdates.length) || todos.length || followUps.length);
 }
 
 const TODO_HEADING = {
@@ -42,7 +43,7 @@ const TODO_HEADING = {
 /** The whole log as plain text — what the AI reads. Unclipped. */
 export function workLogAsText(log: SummaryInput): string {
   const tickets = log.ticketsEnabled ? log.ticketUpdates : [];
-  const { todos, followUps, notes } = log.tracker;
+  const { todos, followUps } = log.tracker;
   const bullets = (items: string[]) => items.map((item) => `- ${item}`).join("\n");
   return [
     tickets.length
@@ -60,7 +61,6 @@ export function workLogAsText(log: SummaryInput): string {
     followUps.length
       ? `Follow-ups that day\n${bullets(followUps.map((f) => `${f.person ?? "Someone"}: ${f.subject}${f.ticketKey ? ` (${f.ticketKey})` : ""}${f.note ? ` — ${f.fromThem ? "they replied" : "I said"}: ${f.note}` : ""}${f.done ? " [closed]" : ""}`))}`
       : "",
-    notes.length ? `Notes that day\n${bullets(notes.map((n) => `${n.subject}${n.note ? ` — ${n.note}` : ""}`))}` : "",
   ]
     .filter(Boolean)
     .join("\n\n");

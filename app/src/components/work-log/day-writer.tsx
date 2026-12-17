@@ -376,13 +376,16 @@ export function DayWriter({
   const { now, tickets, removed } = reading;
   const dayOff = now.dayType !== "Work";
   const empty = !dayOff && !now.tickets.length && !now.meetings.length && !now.other.length && !now.links.length;
+  const { notes, followUps } = open.tracker;
   const counts = [
     dayOff && DAY_LABEL[now.dayType],
     tickets.length && plural(tickets.length, "ticket"),
     now.meetings.length && plural(now.meetings.length, "meeting"),
+    notes.length && (notes.length === 1 ? "Minutes" : `${notes.length} minutes`),
+    followUps.length && plural(followUps.length, "follow-up"),
     now.other.length && `${now.other.length} other`,
     now.links.length && plural(now.links.length, "link"),
-  ].filter(Boolean).join(", ");
+  ].filter((count): count is string => Boolean(count));
   const dayNumber = days.indexOf(open) + 1;
   const when = open.isToday ? `Today, sprint day ${dayNumber} of ${days.length}` : `Sprint day ${dayNumber} of ${days.length}`;
   const canSave = dirty && !stale && (!empty || Boolean(saved.workLogId));
@@ -444,11 +447,13 @@ export function DayWriter({
         <section className="dw-out" aria-labelledby={`${fieldId}-out`}>
           <div className="flex flex-wrap items-baseline justify-between gap-x-4">
             <h2 id={`${fieldId}-out`} className="dw-h2">Your log</h2>
-            <p className="text-sm text-sidebar-muted">{counts || "Empty"}</p>
+            {counts.length ? (
+              <ul className="dw-counts" aria-label="On this day">{counts.map((count) => <li key={count}>{count}</li>)}</ul>
+            ) : <p className="text-sm text-sidebar-muted">Empty</p>}
           </div>
 
           {saved.workLogId && !dayOff && (saved.text || saved.summary) ? (
-            <DaySummary summary={saved.summary} stale={saved.summaryStale} aiOn={aiOn} job={summaries.jobs[saved.workLogId]} onUpdate={() => void summaries.update(saved.workLogId!, true)} />
+            <DaySummary summary={saved.summary} writtenAt={saved.summaryGeneratedAt} stale={saved.summaryStale} aiOn={aiOn} job={summaries.jobs[saved.workLogId]} onUpdate={() => void summaries.update(saved.workLogId!, true)} />
           ) : null}
           {dayOff ? <p className="dw-blank">{now.dayType === "Holiday" ? "A holiday." : "A day of leave."} Delete that line to make it a work day.</p> : null}
           {empty ? <p className="dw-blank">{saved.workLogId && !dirty ? "Nothing written for this day yet." : "Start typing and your log appears here."}</p> : null}
@@ -473,13 +478,7 @@ export function DayWriter({
                 <p>{ticket.text ? plain(ticket.text) : "Add a few words after the key."}</p>
               </div>
             ))}
-            {now.meetings.map((meeting) => (
-              <div key={meeting.name} className="dw-tile" data-line={`${meeting.name}: `}>
-                <h3>Meeting</h3>
-                <b>{meeting.name}</b>
-                {meeting.text ? <p>{plain(meeting.text)}</p> : null}
-              </div>
-            ))}
+            {now.meetings.length || notes.length ? <DayMeetings meetings={now.meetings} notes={notes} /> : null}
             {now.other.length ? (
               <div className="dw-tile">
                 <h3>Other work</h3>
@@ -506,7 +505,6 @@ export function DayWriter({
                 </ul>
               </div>
             ) : null}
-            {open.tracker.notes.length ? <DayNotes notes={open.tracker.notes} /> : null}
           </div>
           {removed.length ? <p className="dw-removed"><b>Saving takes off:</b> {removed.join(", ")}</p> : null}
 
@@ -543,31 +541,37 @@ export function DayWriter({
 }
 
 /** Minutes written in the Tracker that day. Read here, edited there. */
-function DayNotes({ notes }: { notes: DayTracker["notes"] }) {
+/** Meetings and the day's minutes as one list: name on the left, what was said on the right. */
+function DayMeetings({ meetings, notes }: { meetings: Array<{ name: string; text: string }>; notes: DayTracker["notes"] }) {
   return (
-    <div className="dw-tile dw-tile-notes">
+    <div className="dw-tile dw-meets" data-wide>
       <div className="dw-group-head">
-        <h3>Minutes</h3>
-        <Link href="/tracker?view=notes">Open minutes <ArrowRight className="size-3.5" aria-hidden="true" /></Link>
+        <h3>{meetings.length ? "Meetings" : "Minutes"}</h3>
+        {notes.length ? <Link href="/tracker?view=notes">Open minutes <ArrowRight className="size-3.5" aria-hidden="true" /></Link> : null}
       </div>
       <ul>
+        {meetings.map((meeting) => (
+          <li key={meeting.name} className="dw-meet" data-line={`${meeting.name}: `}>
+            <b>{meeting.name}</b>
+            <p data-empty={meeting.text ? undefined : ""}>{meeting.text ? plain(meeting.text) : "Nothing written"}</p>
+          </li>
+        ))}
         {notes.map((note) => {
           const body = noteBody(note.subject, note.note);
           const tags = note.tags.map((tag) => `#${tag}`).join(" ");
           return (
-            <li key={note.id} className="dw-note">
-              {body ? (
-                <details>
-                  <summary>
-                    <b>{note.subject}</b>
-                    {tags ? <span className="dw-tags">{tags}</span> : null}
-                    <span className="dw-peek">{body.replace(/\s+/g, " ").slice(0, 300)}</span>
-                  </summary>
-                  <p>{body}</p>
-                </details>
-              ) : (
-                <><b>{note.subject}</b>{tags ? <span className="dw-tags">{tags}</span> : null}</>
-              )}
+            <li key={note.id} className="dw-meet dw-note">
+              <b>{note.subject}{tags ? <span className="dw-tags">{tags}</span> : null}</b>
+              <div>
+                <span className="dw-kind">Minutes</span>
+                {/* "Show all" only when the peek can't hold it all. */}
+                {body && (body.length > 140 || body.includes("\n")) ? (
+                  <details>
+                    <summary><span className="dw-peek">{body.replace(/\s+/g, " ").slice(0, 300)}</span></summary>
+                    <p>{body}</p>
+                  </details>
+                ) : body ? <p>{body}</p> : null}
+              </div>
             </li>
           );
         })}

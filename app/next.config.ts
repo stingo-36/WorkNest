@@ -27,6 +27,17 @@ const nextConfig: NextConfig = {
   // running after a deploy (Next.js PWA guide).
   async headers() {
     return [
+      // Other sites can't frame WorkNest (clickjacking), files are never guessed to be
+      // something else, and links out don't carry the page's address (2026-12-17).
+      // SAMEORIGIN, not DENY: notes show saved artifacts in a frame.
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
       {
         source: "/sw.js",
         headers: [

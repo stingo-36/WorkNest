@@ -248,14 +248,17 @@ export const generateWorkLogSummarySchema = z.object({
   tzOffset: z.number().int().min(-840).max(840).optional(),
 });
 
+/** A link people click. `url()` alone also accepts `javascript:` and `data:`. */
+const webLinkSchema = z
+  .string()
+  .trim()
+  .max(2000)
+  .url("Enter a full link, e.g. https://example.com")
+  .refine((value) => /^https?:\/\//i.test(value), "Only http(s) links are allowed");
+
 export const addWorkLogLinkSchema = z.object({
   workLogId: idSchema,
-  url: z
-    .string()
-    .trim()
-    .max(2000)
-    .url("Enter a full link, e.g. https://example.com")
-    .refine((value) => /^https?:\/\//i.test(value), "Only http(s) links are allowed"),
+  url: webLinkSchema,
   label: optionalCleanLine(160),
 });
 
@@ -341,7 +344,7 @@ export const createResourceSchema = z.object({
   title: cleanLine(300),
   description: richText(5_000),
   type: resourceTypeSchema.optional(),
-  url: z.string().trim().url("Enter a valid URL").max(2000).nullish().or(z.literal("")),
+  url: webLinkSchema.nullish().or(z.literal("")),
   content: richText(100_000),
   tags: tagsSchema,
 });
@@ -723,6 +726,8 @@ export const connectGithubSchema = z.object({
     .regex(/^[A-Za-z0-9_-]{0,64}$/, "Use the name from its GitHub address, like acme in github.com/acme")
     .transform((value) => value || undefined),
 });
+
+export const readAboutSchema = z.object({ owner: z.string().min(1).max(64), repoId: z.number().int().positive() });
 
 export const disconnectGithubSchema = z.object({ id: idSchema });
 

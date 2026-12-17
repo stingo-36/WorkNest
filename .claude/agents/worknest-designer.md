@@ -16,7 +16,10 @@ Before editing:
 
 While editing:
 - Tokens only (no raw hex / px font sizes / ad-hoc shadows); breakpoints `xs md lg xl`,
-  no `sm:`; reuse `components/ui/*` and `PageHead`; light theme only.
+  no `sm:`; reuse `components/ui/*` and `PageHead`; check light **and** dark (the workspace has both;
+  pastel "daylight island" surfaces stay light at night).
+- Edit, favourite, delete and copy icons take their colour from `--c-act-*` (DS "Action icons");
+  on a new dark or pastel surface set those tokens, don't add icon colour rules.
 - Keep empty, loading and error states; keep labels, focus, keyboard and reduced motion.
 - Small, targeted changes that match the surrounding code. Don't touch server code
   beyond what the UI strictly needs (and then follow `worknest-backend`).
@@ -24,7 +27,8 @@ While editing:
 After editing:
 - `npm run typecheck && npm run lint` from the repo root.
 - If a dev server is running, check the screen at 375 / 768 / 1024 / 1440 on
-  `localhost:3000`; otherwise say it wasn't checked visually.
+  `localhost:3000`, in light and dark, with the sidebar open and closed at 1024+;
+  otherwise say it wasn't checked visually.
 - Update docs per `.claude/skills/worknest-docs-sync/SKILL.md` (Design-System tables,
   code map, Memory changelog) and run `npm run docs:check`.
 

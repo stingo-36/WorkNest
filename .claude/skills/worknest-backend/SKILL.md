@@ -32,6 +32,10 @@ Copy the pattern from `actions/content.ts`. Full recipes: `skills.md` §2 (actio
   indexes on new models; `npm run db:migrate`; never edit an applied migration or
   `src/generated/prisma`. Merging to `main` migrates the live DB (Production build).
 - **Uploads** > 1 MB go through a route handler under `app/api/`, not an action.
+- **Links and redirects:** a URL people click is validated with `webLinkSchema` (http(s) only;
+  `z.url()` alone accepts `javascript:`), and any redirect target from the browser goes through
+  `safeCallbackUrl` (`components/auth/safe-callback-url.ts`). Site-wide security headers live in
+  `next.config.ts`; keep `X-Frame-Options` at SAMEORIGIN (notes frame their artifacts).
 - **Mobile API** (`/api/mobile/*`): public in the proxy, so every handler starts with
   `verifyMobileToken(request)` and answers via `mobileJson` / `preflight` from
   `lib/mobile-api.ts`. Reuse the same Zod schemas and lib functions as the web actions.

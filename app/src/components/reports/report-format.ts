@@ -27,7 +27,8 @@ export function parseReport(markdown: string): ParsedReport {
 
   for (const raw of markdown.split("\n")) {
     const line = raw.trim();
-    if (!line) continue;
+    // A bullet or heading with nothing typed after it yet isn't a line.
+    if (!line || /^(?:[-*+•]|#{1,6})$/.test(line)) continue;
     const heading = line.match(/^(#{1,6})\s+(.+)$/);
     if (heading) {
       const level = heading[1]!.length;

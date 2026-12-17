@@ -5,7 +5,7 @@ import { ArrowUpRight, Check, Copy, FolderGit2, Globe, Lock, RefreshCw, Search, 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 
-import { checkGithub } from "@/actions/github";
+import { checkGithub, readRepoAbout } from "@/actions/github";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "@/components/ui/toast";
@@ -36,8 +36,19 @@ type Sort = keyof typeof SORTS;
 const whenOf = (repo: Repo) => repo.pushedAt ?? repo.updatedAt;
 const keyOf = (repo: Repo) => `${repo.owner}/${repo.id}`;
 
+type About = { state: "ok" | "none" | "denied" | "failed"; about: string };
+
+/** "Project description": the README's own words, or why there are none. */
+function aboutText(about: About | undefined) {
+  if (!about) return "Reading the README…";
+  if (about.state === "ok") return about.about;
+  if (about.state === "none") return "No description in its README yet.";
+  if (about.state === "denied") return "Your GitHub token can’t read this README. Make a new one in Profile → GitHub.";
+  return "Couldn’t read the README just now.";
+}
+
 /** Everything about the chosen repository, on graphite. Beside the list from 64rem, under its row before that. */
-function RepoDetails({ repo, manyOwners, inline }: { repo: Repo; manyOwners: boolean; inline?: boolean }) {
+function RepoDetails({ repo, about, manyOwners, inline }: { repo: Repo; about: About | undefined; manyOwners: boolean; inline?: boolean }) {
   const [copied, setCopied] = useState(false);
   const when = whenOf(repo);
   const address = `${repo.url}.git`;
@@ -59,7 +70,11 @@ function RepoDetails({ repo, manyOwners, inline }: { repo: Repo; manyOwners: boo
         {inline ? null : <h2>{repo.name}</h2>}
         {manyOwners || repo.isFork || repo.isArchived ? <p className="gh-extra">{[manyOwners ? `Belongs to ${repo.owner}.` : "", repo.isFork ? "A fork of another repository." : "", repo.isArchived ? "Archived, so it can’t change." : ""].filter(Boolean).join(" ")}</p> : null}
       </div>
-      <p className="gh-about">{repo.description || "No description on GitHub yet."}</p>
+      <div className="gh-about">
+        {repo.description ? <p>{repo.description}</p> : null}
+        <h3>Project description</h3>
+        <p className="whitespace-pre-line" aria-live="polite">{aboutText(about)}</p>
+      </div>
       <dl>
         <div><dt>{repo.pushedAt ? "Last push" : "Last change"}</dt><dd>{when ? <time dateTime={when}>{format(new Date(when), "d MMM yyyy")}</time> : "Unknown"}</dd></div>
         <div><dt>Language</dt><dd>{repo.language || "None"}</dd></div>
@@ -85,6 +100,8 @@ export function RepositoriesBoard({ connections, repos, now }: { connections: Co
   const [picked, setPicked] = useState<string | null>(null);
   const [checking, startCheck] = useTransition();
   const opened = useRef(false);
+  // By repository and its last push, so a new push reads the README again.
+  const [abouts, setAbouts] = useState<Record<string, About>>({});
 
   useEffect(() => {
     if (opened.current) return;
@@ -102,6 +119,27 @@ export function RepositoriesBoard({ connections, repos, now }: { connections: Co
     });
   }
 
+  const words = query.trim().toLowerCase().split(/\s+/);
+  const matching = repos.filter((repo) => {
+    const text = `${repo.owner}/${repo.name} ${repo.description} ${repo.language}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+  const visible = matching.filter((repo) => shown === "all" || repo.isPrivate === (shown === "private")).sort(SORTS[sort].compare);
+  const chosen = visible.find((repo) => keyOf(repo) === picked) ?? visible[0];
+  const aboutKey = (repo: Repo) => `${keyOf(repo)}@${whenOf(repo)}`;
+  const wanted = chosen && !abouts[aboutKey(chosen)] ? aboutKey(chosen) : null;
+  useEffect(() => {
+    if (!wanted || !chosen) return;
+    let gone = false;
+    // A short wait, so typing a search doesn't read a README per letter.
+    const timer = window.setTimeout(async () => {
+      const result = await readRepoAbout({ owner: chosen.owner, repoId: chosen.id }).catch(() => null);
+      if (!gone) setAbouts((current) => ({ ...current, [wanted]: result?.ok ? result.data : { state: "failed", about: "" } }));
+    }, 300);
+    return () => { gone = true; window.clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted]);
+
   if (!connections.length) {
     return (
       <div className="gh tk-focus">
@@ -116,14 +154,7 @@ export function RepositoriesBoard({ connections, repos, now }: { connections: Co
     );
   }
 
-  const words = query.trim().toLowerCase().split(/\s+/);
-  const matching = repos.filter((repo) => {
-    const text = `${repo.owner}/${repo.name} ${repo.description} ${repo.language}`.toLowerCase();
-    return words.every((word) => text.includes(word));
-  });
   const counts = { all: matching.length, public: matching.filter((repo) => !repo.isPrivate).length, private: matching.filter((repo) => repo.isPrivate).length };
-  const visible = matching.filter((repo) => shown === "all" || repo.isPrivate === (shown === "private")).sort(SORTS[sort].compare);
-  const chosen = visible.find((repo) => keyOf(repo) === picked) ?? visible[0];
   const troubled = connections.filter((item) => item.problem);
   const partial = connections.filter((item) => item.partial);
   const manyOwners = new Set(repos.map((repo) => repo.owner)).size > 1;
@@ -187,14 +218,14 @@ export function RepositoriesBoard({ connections, repos, now }: { connections: Co
                           <span className="gh-lang">{repo.language}</span>
                           <span className="gh-when">{ago}</span>
                         </button>
-                        {key === picked ? <RepoDetails repo={repo} manyOwners={manyOwners} inline /> : null}
+                        {key === picked ? <RepoDetails repo={repo} about={abouts[aboutKey(repo)]} manyOwners={manyOwners} inline /> : null}
                       </li>
                     );
                   })}
                 </ul>
               ) : <p role="status" className="gh-none">{query.trim() ? `Nothing matches “${query.trim()}”.` : `No ${shown} repositories.`}</p>}
             </section>
-            {chosen ? <aside aria-label="Chosen repository" className="gh-side"><RepoDetails key={keyOf(chosen)} repo={chosen} manyOwners={manyOwners} /></aside> : null}
+            {chosen ? <aside aria-label="Chosen repository" className="gh-side"><RepoDetails key={keyOf(chosen)} repo={chosen} about={abouts[aboutKey(chosen)]} manyOwners={manyOwners} /></aside> : null}
           </div>
           {partial.length ? <p className="gh-note">GitHub didn’t send the whole list for {partial.map((item) => item.owner).join(", ")}. Its search stops at 1,000 repositories, so the ones changed longest ago may be missing.</p> : null}
         </>

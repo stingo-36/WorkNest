@@ -24,12 +24,13 @@ export type GithubConnectionView = {
   privateCount: number;
 };
 
-/** GitHub's own form with the name, the length and the one permission filled in. */
+/** GitHub's own form with the name, the length and the two read permissions filled in. */
 const NEW_TOKEN = `https://github.com/settings/personal-access-tokens/new?${new URLSearchParams({
   name: "WorkNest",
-  description: "Lets WorkNest list my repositories. Read only.",
+  description: "Lets WorkNest list my repositories and read their READMEs. Read only.",
   expires_in: "366",
   metadata: "read",
+  contents: "read",
 })}`;
 
 /**
@@ -68,7 +69,7 @@ export function GithubSettingsPanel({ connections, onChange: setConnections }: {
 
   return (
     <>
-      <p className="max-w-[70ch] text-md">Shows all your public and private repositories in WorkNest. It can only look at the list. It can&apos;t open your code or change anything.</p>
+      <p className="max-w-[70ch] text-md">Shows all your public and private repositories in WorkNest. WorkNest reads the list and each README, to say what a project is about. It can&apos;t change anything.</p>
 
       {connections.map((connection) => (
         <div key={connection.id} className="pb-status flex-wrap items-center">
@@ -95,7 +96,7 @@ export function GithubSettingsPanel({ connections, onChange: setConnections }: {
             <a href={NEW_TOKEN} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 font-semibold underline underline-offset-4">
               Open GitHub&apos;s token page<ExternalLink className="size-4 shrink-0" aria-hidden="true" />
             </a>
-            <p>The name and the read-only permission are filled in for you.</p>
+            <p>The name and the read-only permissions are filled in for you.</p>
           </li>
           <li className="pl-1">Under “Repository access”, choose <b>All repositories</b>. Then press <b>Generate token</b> and copy it.</li>
           <li className="pl-1">Paste it here.</li>

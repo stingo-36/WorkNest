@@ -1,7 +1,7 @@
 "use client";
 
 import { format } from "date-fns";
-import { Loader2, X } from "lucide-react";
+import { Loader2, Pencil, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
@@ -224,7 +224,7 @@ export function TicketPanel({ ticket, daysOff, draft, onDraft, onRecord, onChang
       <p className="mt-1 flex flex-wrap items-center gap-x-3.5 text-text-muted">
         <span>{ticket.projectName ?? "No project"}</span>
         {openFor ? <span>{openFor}</span> : null}
-        <button type="button" onClick={() => setEditing(true)} className="dw-link cursor-pointer">Edit details</button>
+        <button type="button" onClick={() => setEditing(true)} className="dw-link cursor-pointer gap-1.5"><Pencil className="size-4" aria-hidden="true" />Edit details</button>
       </p>
 
       <section aria-label="History" className="mt-4">
@@ -251,7 +251,7 @@ export function TicketPanel({ ticket, daysOff, draft, onDraft, onRecord, onChang
                   {entry.workLog ? (
                     <Link href={`/work-logs/${entry.workLog.id}`} title={entry.workLog.title} aria-label={`Open the work log for ${day}`} className="dw-link">Log</Link>
                   ) : (
-                    <button type="button" onClick={() => setDeleteId(entry.id)} aria-label={`Delete the update from ${day}`} className="dw-link cursor-pointer">Delete</button>
+                    <button type="button" onClick={() => setDeleteId(entry.id)} aria-label={`Delete the update from ${day}`} className="dw-link cursor-pointer gap-1.5"><Trash2 className="size-4" aria-hidden="true" />Delete</button>
                   )}
                 </li>
               );

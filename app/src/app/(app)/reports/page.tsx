@@ -3,7 +3,7 @@ import { format } from "date-fns";
 import { reportOutline } from "@/components/reports/report-format";
 import { ReportView } from "@/components/reports/report-view";
 import { getAiSettings } from "@/lib/ai-settings";
-import { getSprintReport, listReportSprints, resolveSprint } from "@/lib/reports";
+import { blankReport, getSprintReport, listReportSprints, resolveSprint } from "@/lib/reports";
 import { requireUser } from "@/lib/session";
 import { getUserSettings } from "@/lib/user-settings";
 
@@ -31,6 +31,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         outline: s.content ? reportOutline(s.content) : null,
       }))}
       report={report ? { content: report.content, model: report.model, generatedAt: report.generatedAt.toISOString(), editedAt: report.editedAt?.toISOString() ?? null } : null}
+      blank={blankReport(settings.name || user.name || user.email || "My", sprint.start, sprint.end)}
       stale={stale}
       aiOn={ai.aiOn}
     />

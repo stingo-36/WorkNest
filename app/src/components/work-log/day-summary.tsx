@@ -1,9 +1,12 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
+import { format, isToday } from "date-fns";
+import { CircleCheck, Clock, MessageCircle, RefreshCw, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+
+import { summaryParts, type SummaryTone } from "@/lib/summary-parts";
 
 type Job = { busy: boolean; error: string | null };
 type Run = { force: boolean };
@@ -73,12 +76,19 @@ async function request(workLogId: string, force: boolean): Promise<string | null
   }
 }
 
-export function DaySummary({ summary, stale, aiOn, job, onUpdate }: { summary: string | null; stale: boolean; aiOn: boolean; job?: Job; onUpdate: () => void }) {
+export function DaySummary({ summary, writtenAt, stale, aiOn, job, onUpdate }: { summary: string | null; writtenAt: string | null; stale: boolean; aiOn: boolean; job?: Job; onUpdate: () => void }) {
   const busy = job?.busy ?? false;
+  const written = summary && writtenAt ? new Date(writtenAt) : null;
   return (
     <section className="dw-ai" aria-label="AI summary" aria-busy={busy}>
       <div className="flex items-center justify-between gap-3">
-        <h3>AI summary</h3>
+        <h3>
+          <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            AI summary
+            {written ? <> · written <time dateTime={writtenAt!} suppressHydrationWarning>{format(written, isToday(written) ? "h:mm a" : "d MMM, h:mm a")}</time></> : null}
+          </span>
+        </h3>
         {aiOn ? (
           <button type="button" disabled={busy} onClick={onUpdate}>
             <RefreshCw className={busy ? "size-3.5 motion-safe:animate-spin" : "size-3.5"} aria-hidden="true" />
@@ -87,14 +97,35 @@ export function DaySummary({ summary, stale, aiOn, job, onUpdate }: { summary: s
         ) : null}
       </div>
       <div aria-live="polite">
-        {summary ? <p>{plain(summary)}</p> : null}
+        {summary ? <SummaryBody text={summary} /> : null}
         {job?.error ? (
-          <p>{job.error}{/Profile/.test(job.error) ? <> <Link href="/profile?section=ai">Open AI settings</Link></> : null}</p>
+          <p className="dw-ai-note">{job.error}{/Profile/.test(job.error) ? <> <Link href="/profile?section=ai">Open AI settings</Link></> : null}</p>
         ) : !summary ? (
-          <p>{!aiOn ? <>AI isn’t set up. <Link href="/profile?section=ai">Add a key in Profile</Link></> : busy ? "Reading your day…" : "Not written yet."}</p>
-        ) : stale && !busy ? <p>The day changed after this was written.</p> : null}
+          <p className="dw-ai-note">{!aiOn ? <>AI isn’t set up. <Link href="/profile?section=ai">Add a key in Profile</Link></> : busy ? "Reading your day…" : "Not written yet."}</p>
+        ) : stale && !busy ? <p className="dw-ai-note">The day changed after this was written.</p> : null}
       </div>
     </section>
+  );
+}
+
+const TONE_ICON: Record<SummaryTone, typeof Clock> = { done: CircleCheck, due: Clock, follow: MessageCircle };
+
+/** The gist on its own line, then Done / Still due / Follow-ups, each with its own colour. */
+function SummaryBody({ text }: { text: string }) {
+  const { gist, groups } = summaryParts(text);
+  return (
+    <>
+      {gist ? <p className="dw-gist">{gist}</p> : null}
+      {groups.map((group, index) => {
+        const Icon = group.tone ? TONE_ICON[group.tone] : null;
+        return (
+          <div key={index} className="dw-ai-group" data-tone={group.tone ?? undefined}>
+            {group.title ? <h4>{Icon ? <Icon className="size-3.5 shrink-0" aria-hidden="true" /> : null}{group.title}</h4> : null}
+            <ul>{group.items.map((item, at) => <li key={at}>{item}</li>)}</ul>
+          </div>
+        );
+      })}
+    </>
   );
 }
 
