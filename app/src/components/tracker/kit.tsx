@@ -14,7 +14,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
-import { PERSONAL_TITLE_MAX, checklistAsText, isChecklistLine, parseChecklist } from "@/lib/checklist";
+import { PERSONAL_MAX, PERSONAL_TITLE_MAX, checklistAsText, isChecklistLine, parseChecklist } from "@/lib/checklist";
 import { isStatusNote } from "@/lib/rich-text";
 import { neededSince as neededSinceOf, readEntry, spokeLast } from "@/lib/tracker-rules";
 import type { EntryKind, FollowUpStatus } from "@/generated/prisma/enums";
@@ -620,7 +620,7 @@ export function AddPill({ label, inputId, placeholder, value, onChange, onSubmit
               id={inputId}
               rows={1}
               value={value}
-              maxLength={1000}
+              maxLength={PERSONAL_MAX}
               placeholder={placeholder}
               aria-invalid={error ? true : undefined}
               aria-describedby={`${inputId}-keys`}

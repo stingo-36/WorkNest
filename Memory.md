@@ -4,7 +4,7 @@
 > (with the *why*), gotchas that cost time before, and a changelog. Newest first in
 > every section. Update rules are in `AGENTS.md` §2.
 >
-> Last synced with the codebase: **2026-12-17**
+> Last synced with the codebase: **2026-12-18**
 
 ---
 
@@ -24,6 +24,15 @@
   take ~4.5 MB — lower the limit or move files to Vercel Blob (free, hard-capped).
 
 ## Decisions
+
+- **2026-12-18 — Personal to-dos have no practical length limit and are Markdown.** The owner hit the
+  1,000-character cap pasting upgrade notes and wants to keep anything there. `PERSONAL_MAX` is now 500,000
+  (a guard against runaway pastes; a server action body tops out at 1 MB anyway; the column is `text`). The
+  text stays plain Markdown in the database and the editor; only the saved view renders it, via `marked`'s
+  lexer into React elements (`markdown-text.tsx`) — never `dangerouslySetInnerHTML`, so raw HTML shows as
+  text and only http(s)/mailto links are clickable. `noteLines` now keeps each line's indentation and inner
+  spaces (it used to collapse them, which broke nested lists and code). Pasted Markdown keeps its lines;
+  only `- [ ]` lines become checkboxes.
 
 - **2026-12-17 — Claude can read notebook pages (`read_note`), reversing "names only".** Owner asked for it
   after Claude couldn't check a note's content over MCP. Read-only, owner-scoped through `getNote`; pages come
@@ -1510,6 +1519,7 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-18 — Personal to-dos: length cap lifted (1,000 → 500,000) and Markdown rendered in the saved view; Markdown paste kept as written — `app/src/lib/checklist.ts`, `app/src/lib/validation.ts`, `app/src/components/tracker/{markdown-text.tsx,checklist-body.tsx,checklist-editor.tsx,entry-dialog.tsx,kit.tsx,tabs/personal.tsx}`, `app/src/app/globals.css`
 - 2026-12-17 — Claude MCP: `read_note` reads a notebook's outline, a section or a page as Markdown — `lib/claude-read.ts`, `lib/claude-tools.ts`, `lib/claude-artifacts.ts` (`pick`, `titles` exported)
 - 2026-12-17 — New report picks From and To dates; each report has its own dates and shelf page; unwritten pages coloured — `prisma/schema.prisma`, migration `20261217170000_report_date_range`, `lib/reports.ts`, `lib/validation.ts`, `actions/reports.ts`, `app/(app)/reports/page.tsx`, `components/reports/report-view.tsx`, `globals.css`, `prisma/seed-fresh-demo.ts`
 - 2026-12-17 — Reports: New report lists the last year's earlier sprints even with no logs, to write by hand — `lib/reports.ts` (`earlierSprints`, `listReportSprints` opened sprint), `app/(app)/reports/page.tsx`, `components/reports/report-view.tsx`

@@ -8,13 +8,14 @@ import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useRef } from "react";
 
 import { cn } from "@/components/cn";
-import { formatChecklist, parseChecklist, pastedItems, type ChecklistBlock } from "@/lib/checklist";
+import { formatChecklist, looksLikeMarkdown, markdownBody, parseChecklist, pastedItems, type ChecklistBlock } from "@/lib/checklist";
 
 /**
  * The body of a personal to-do (2026-12-11). Enter turns the line into a checkbox and
  * starts the next one; pasted lines become a checkbox each (2026-12-17); Shift+Enter is a
  * new line in the same item; Enter on an empty checkbox goes back to plain text. Saving is the form's button, never Enter. Plain
- * text in and out (`lib/checklist.ts`), so there is no formatting here on purpose.
+ * text in and out (`lib/checklist.ts`), so there is no formatting here on purpose: Markdown is
+ * typed or pasted as text and rendered once saved (`markdown-text.tsx`, 2026-12-18).
  */
 
 const extensions = (placeholder: string) => [
@@ -93,10 +94,14 @@ export function ChecklistEditor({ id, label, initial, placeholder, onChange, onS
   });
   /** Enter on a written plain line (depth 1, so not in an item yet). */
   const makeItem = useRef<(text: string, depth: number) => boolean>(() => false);
-  /** Two lines or more: a checkbox for each. One line pastes as plain text. */
+  /** Two lines or more: a checkbox for each. One line pastes as plain text. Markdown pastes as written. */
   const pasteItems = useRef<(text: string) => boolean>(() => false);
   useEffect(() => {
     pasteItems.current = (text) => {
+      if (editor && text.includes("\n") && looksLikeMarkdown(text)) {
+        editor.chain().deleteSelection().insertContent(toDoc(markdownBody(text)).content ?? []).run();
+        return true;
+      }
       const items = pastedItems(text);
       if (!editor || items.length < 2) return false;
       const chain = editor.chain().deleteSelection();

@@ -5,8 +5,12 @@
  * Pure: used by the editor, the rows and the server.
  */
 
-/** A personal to-do's whole text: title, new line, body. */
-export const PERSONAL_MAX = 1000;
+/**
+ * A personal to-do's whole text: title, new line, body. No real limit (2026-12-18: the
+ * old 1,000 cut off pasted notes); this only guards against a runaway paste. The column
+ * is `text` and a server action body tops out at 1 MB anyway.
+ */
+export const PERSONAL_MAX = 500_000;
 export const PERSONAL_TITLE_MAX = 80;
 
 const ITEM = /^\[([ xX])\](?: (.*))?$/;
@@ -72,6 +76,22 @@ export const tickAll = (subject: string) => subject.split("\n").map((row) => row
 
 /** A pasted line, with or without a bullet or a box in front: "- [x] Done", "• Milk", "Milk". */
 const PASTED = /^\s*(?:[-*•+]\s+)?(?:\[([ xX])\](?:\s+|$))?(.*)$/;
+
+/**
+ * Pasted text that reads as Markdown (a heading, code, bold, a link, a numbered list, a
+ * table or a quote): it pastes as written, so it renders (2026-12-18). Only its "- [ ]"
+ * lines become checkboxes. A plain list of lines still pastes as one checkbox each.
+ */
+export const looksLikeMarkdown = (text: string) =>
+  /^\s*(#{1,6}\s|```|>\s|\d+[.)]\s|\|.*\|)|\*\*[^*\n]+\*\*|`[^`\n]+`|\[[^\]\n]+\]\([^)\s]+\)/m.test(text);
+
+/** Markdown as a to-do body: "- [ ] x" lines become items, every other line stays as written. */
+export function markdownBody(text: string): string {
+  return formatChecklist(text.split(/\r?\n/).map((line) => {
+    const task = /^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/.exec(line);
+    return task ? { checked: task[1] !== " ", text: task[2] } : { checked: null, text: line.trimEnd() };
+  }));
+}
 
 /** Pasted text as items, one for each written line. */
 export function pastedItems(text: string): Array<{ checked: boolean; text: string }> {

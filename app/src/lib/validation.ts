@@ -3,6 +3,7 @@ import {
   EntryKind,
   FollowUpStatus,
 } from "@/generated/prisma/enums";
+import { PERSONAL_MAX } from "@/lib/checklist";
 import { CONTRIBUTION_STEP_KEYS } from "@/lib/contribution-steps";
 import { looksLikeHtml } from "@/lib/note-artifacts";
 import { tiptapContent } from "@/lib/notes";
@@ -91,14 +92,18 @@ const cleanLine = (max: number) =>
     .max(max)
     .transform((s) => s.replace(/\s+/g, " "));
 
-/** Sticky-note text: keeps line breaks (at most one blank line), tidies spaces inside each line. */
+/**
+ * Sticky-note text: keeps line breaks (at most one blank line). It is Markdown
+ * (2026-12-18), so each line keeps its indentation and inner spaces (nested lists,
+ * code); only trailing spaces go.
+ */
 const noteLines = (max: number) =>
   z
     .string()
     .transform((s) =>
       s
         .split(/\r?\n/)
-        .map((line) => line.replace(/\s+/g, " ").trim())
+        .map((line) => line.trimEnd())
         .join("\n")
         .replace(/\n{3,}/g, "\n\n")
         .trim(),
@@ -414,7 +419,7 @@ export const createFollowUpSchema = z
     /** Optional here, then required for FollowUp in the refinement below. */
     person: z.string().trim().max(120).optional(),
     /** Line breaks survive only on a personal to-do (a sticky note); see the transform below. */
-    subject: noteLines(1_000),
+    subject: noteLines(PERSONAL_MAX),
     ticketKey: z.string().trim().max(64).nullish().or(z.literal("")),
     dueDate: followUpDueDateSchema,
     /** Optional: a thread can be opened before there is anything to record. */
@@ -460,10 +465,10 @@ export const createFollowUpSchema = z
 export const renameFollowUpSchema = z.object({ followUpId: idSchema, subject: cleanLine(300) });
 
 /** Rewrite a personal to-do's text: title and details together, line breaks kept. */
-export const editPersonalTodoSchema = z.object({ followUpId: idSchema, subject: noteLines(1_000) });
+export const editPersonalTodoSchema = z.object({ followUpId: idSchema, subject: noteLines(PERSONAL_MAX) });
 
 /** Tick one checklist item in a personal to-do; `line` is its first line as the user saw it. */
-export const tickPersonalTodoSchema = z.object({ followUpId: idSchema, index: z.number().int().min(0).max(1_000), line: z.string().max(1_000), done: z.boolean() });
+export const tickPersonalTodoSchema = z.object({ followUpId: idSchema, index: z.number().int().min(0).max(PERSONAL_MAX), line: z.string().max(PERSONAL_MAX), done: z.boolean() });
 
 /**
  * A change from the phone (`PATCH /api/mobile/tracker/:id`), one at a time, the
@@ -473,7 +478,7 @@ export const tickPersonalTodoSchema = z.object({ followUpId: idSchema, index: z.
 export const mobileTrackerPatchSchema = z
   .object({
     status: followUpStatusSchema.optional(),
-    subject: noteLines(1_000).optional(),
+    subject: noteLines(PERSONAL_MAX).optional(),
     pinned: z.boolean().optional(),
     /** "YYYY-MM-DD", or null to clear. Kept raw so "absent" and "clear" differ; parse with `followUpDueDateSchema`. */
     dueDate: z.union([z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected a YYYY-MM-DD date"), z.null()]).optional(),

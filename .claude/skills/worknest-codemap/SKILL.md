@@ -10,7 +10,7 @@ description: File-level map of the WorkNest codebase — which route, action, li
 > section in the last column if you need the *why*. `npm run docs:check` fails when a
 > file is missing from this map or a listed path no longer exists — keep it green.
 >
-> Last synced with the codebase: **2026-12-17**
+> Last synced with the codebase: **2026-12-18**
 
 Paths are relative to `app/src/` unless they start with `app/` or `/`.
 Docs: **PRD** = `PRD.md`, **Arch** = `Architecture.md`, **DS** = `Design-System.md`,
@@ -69,7 +69,7 @@ Models: `FollowUp`, `FollowUpUpdate` (append-only), `FollowUpFile`
 - Route: `app/(app)/tracker/page.tsx`
 - Actions: `actions/follow-ups.ts` · Lib: `lib/follow-ups.ts`, `lib/tracker-rules.ts` (every Tracker state rule — `readEntry`: follow state, Needs you, effective Reminder, archived, tab — shared by the board, Ask, the Kaizen API and `lib/follow-ups.ts`)
 - UI (split 2026-11-27 — open only the tab you're changing): `components/tracker/tracker-board.tsx` (frame: header, tabs, search, `?open=`), `components/tracker/tabs/todo.tsx` (Today, Coming up, finished), `components/tracker/add-todo.tsx` (add bar, greeting), `app/(app)/tracker/tracker.css` (the page's `.tkd` styles), `components/tracker/tabs/personal.tsx` (ruled sheets), `components/tracker/tabs/follow-ups.tsx` (Your turn / Time to ping / Waiting, New follow-up), `components/tracker/tabs/minutes.tsx` (minutes by month, who filter, New minutes; `meetingOf` in `kit.tsx`), `components/tracker/tabs/archived.tsx`, `components/tracker/entry-dialog.tsx` (the opened entry: details, messages, revisions, timeline), `components/tracker/rows.tsx` (`EntryRow`, `FinishedRow`, `statusLine`), `components/tracker/kit.tsx` (types, row parts, pills, add pill, date panel, `useRun`, `useCreate`), `components/tracker/update-editor.tsx` (rich editor + renderer), `components/tracker/note-text.tsx` (legacy plain text)
-- Personal checklist: `components/tracker/checklist-editor.tsx` (writing, also in Quick log), `components/tracker/checklist-body.tsx` (ticking), `lib/checklist.ts` (text format)
+- Personal checklist: `components/tracker/checklist-editor.tsx` (writing, also in Quick log), `components/tracker/checklist-body.tsx` (ticking), `components/tracker/markdown-text.tsx` (Markdown → React, no HTML strings), `lib/checklist.ts` (text format)
 
 ### Notes — PRD §5.4 · DS "Notes F layout"
 Models: `Note` → `NoteSection` → `NotePage` (TipTap JSON), `NoteArtifact` (HTML pages, by id from the JSON)
