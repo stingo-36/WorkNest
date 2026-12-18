@@ -1,6 +1,6 @@
 "use client";
 
-import { Award, ChevronRight, ChevronsUpDown, FileText, FolderGit2, LayoutDashboard, LibraryBig, ListChecks, LogOut, NotebookPen, Plus, ShieldCheck, Sparkles, Star, Ticket, UserRound, Zap } from "lucide-react";
+import { Award, ChevronRight, ChevronsUpDown, FileText, FolderGit2, LayoutDashboard, LibraryBig, ListChecks, LogOut, NotebookPen, PenTool, Plus, ShieldCheck, Sparkles, Star, Ticket, UserRound, Zap } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -41,9 +41,10 @@ const isNotes = (pathname: string) => pathname === "/notes" || pathname.startsWi
 const isResources = (pathname: string) => pathname === "/resources" || pathname.startsWith("/resources/");
 const isContributions = (pathname: string) => pathname === "/contributions" || pathname.startsWith("/contributions/");
 const isReports = (pathname: string) => pathname === "/reports";
+const isWhiteboard = (pathname: string) => pathname === "/whiteboard" || pathname.startsWith("/whiteboard/");
 /** The page's own tokens in globals.css; Work Logs and Tickets need none. The Dashboard uses the Tracker's. */
 const areaOf = (pathname: string) =>
-  isNotes(pathname) ? "notes" : isResources(pathname) ? "resources" : isContributions(pathname) ? "contributions" : isReports(pathname) ? "reports" : pathname === "/profile" ? "profile" : pathname === "/achievements" ? "achievements" : pathname === "/tracker" || pathname === "/dashboard" ? "tracker" : pathname === "/favourites" ? "favourites" : pathname === "/repositories" ? "repositories" : pathname.startsWith("/work-logs/") ? "log" : pathname === "/admin" ? "admin" : undefined;
+  isNotes(pathname) ? "notes" : isResources(pathname) ? "resources" : isContributions(pathname) ? "contributions" : isReports(pathname) ? "reports" : pathname === "/profile" ? "profile" : pathname === "/achievements" ? "achievements" : pathname === "/tracker" || pathname === "/dashboard" ? "tracker" : pathname === "/favourites" ? "favourites" : pathname === "/repositories" ? "repositories" : pathname.startsWith("/work-logs/") ? "log" : pathname === "/admin" ? "admin" : isWhiteboard(pathname) ? "whiteboard" : undefined;
 const isGraphite = (pathname: string) => pathname === "/work-logs" || pathname === "/tickets" || areaOf(pathname) !== undefined;
 
 /**
@@ -157,6 +158,7 @@ const PAGE_LABELS: Array<[RegExp, string]> = [
   [/^\/notes\/[^/]+\/edit$/, "Edit notebook"],
   [/^\/notes\/[^/]+$/, "Notebook"],
   [/^\/contributions\/[^/]+$/, "Contribution"],
+  [/^\/whiteboard\/[^/]+$/, "Board"],
 ];
 
 /** The desktop top bar (≥ 1024): where you are on the left, Ask on the right. */
@@ -277,6 +279,10 @@ function AccountMenu({ user, side, variant }: { user: ShellUser; side: "top" | "
         <Link href="/resources" role="menuitem" className={menuItemClass}>
           <LibraryBig aria-hidden="true" />
           Resources
+        </Link>
+        <Link href="/whiteboard" role="menuitem" className={menuItemClass}>
+          <PenTool aria-hidden="true" />
+          Whiteboard
         </Link>
         <Link href="/repositories" role="menuitem" className={menuItemClass}>
           <FolderGit2 aria-hidden="true" />

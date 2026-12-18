@@ -15,7 +15,7 @@
 - **Agent kit:** start every task from the `worknest-codemap` skill; `worknest-*` skills
   and agents live in `.claude/`; `npm run docs:check` + a Stop hook keep the map honest.
 - **Live features:** homepage, auth, Work Logs, Tickets (toggleable), Dashboard (landing), Tracker (was landing
-  page), Notes, Resources, Favourites, Profile, Achievements, Contributions, Repositories, Reports (5-15), optional AI
+  page), Notes, Resources, Whiteboard, Favourites, Profile, Achievements, Contributions, Repositories, Reports (5-15), optional AI
   summaries, Quick log, Ask your workspace, Kaizen phone API. Coming soon: Settings. Retired: Tasks, Links, Dashboard, `/banner`. Details in
   `PRD.md` §4.
 - **Hosting:** prepared for Vercel Hobby (root dir `app`) + Neon Free — the owner wants
@@ -33,6 +33,16 @@
   text and only http(s)/mailto links are clickable. `noteLines` now keeps each line's indentation and inner
   spaces (it used to collapse them, which broke nested lists and code). Pasted Markdown keeps its lines;
   only `- [ ]` lines become checkboxes.
+
+- **2026-12-18 — The Whiteboard's canvas is Excalidraw, not one built in-house.** The owner liked the Whiteboard
+  mockup and chose Excalidraw (MIT, `@excalidraw/excalidraw` 0.18) over a canvas in WorkNest's own style: many tools
+  from day one, at the cost of its hand-drawn look and a big package — loaded only on a board page (`next/dynamic`,
+  no SSR). Kept out: live collaboration and its AI tools (they send the board to Excalidraw's servers), the theme
+  switch (the board follows WorkNest's dark mode), opening files. Fonts are served by WorkNest
+  (`public/excalidraw/fonts`, copied on install) except the 12 MB CJK family, which falls back to Excalidraw's CDN.
+  A board saves through a route handler, not an action (pictures pass the 1 MB action limit), capped at 4 MB for
+  Vercel's 4.5 MB body limit. Scroll and zoom aren't saved: a board opens fitted to the screen it's opened on (zoom
+  out to 80% of the canvas when needed, never in), so a board drawn on a desktop isn't off-screen on a phone.
 
 - **2026-12-17 — New report offers earlier sprints without logs, back one year.** Owner: "I should be able to add a
   previous sprint even if those logs are not present". The shelf still shows only sprints with logs or a report (a
@@ -1253,6 +1263,17 @@ is done on the real rendered app.
 
 ## Gotchas
 
+- **Excalidraw measures text when elements are made.** `convertToExcalidrawElements` run before Excalidraw's fonts
+  have loaded sizes labels in a fallback font, and they then show clipped ("Do the thin"). The Whiteboard draws a
+  template only after Excalidraw has mounted (its first `onChange`) and `document.fonts.load()` has the families.
+  Calling the API (`scrollToContent`) before mount is ignored, with "Can't call setState on a component that is not
+  yet mounted". In `next dev` the console also shows "Failed to construct 'Worker' … subset-worker.chunk.js": the
+  dev bundler can't serve Excalidraw's font-subsetting worker, so it falls back to the main thread; harmless.
+  Two more from the dummy boards: a bound label takes its container's `strokeColor` unless the label sets its own
+  (sticky notes have a transparent outline, so their text was invisible), and `convertToExcalidrawElements`
+  rewrites the ids inside the skeleton objects it is given — the templates are shared constants, so the editor
+  converts a `structuredClone` of them.
+
 - **A server component that imports a constant from a "use client" file gets a client reference, not the value.**
   `app/(app)/layout.tsx` inlined `THEME_BOOT_SCRIPT` from `theme.tsx`, so every page ran `function() { throw … }` (a
   console SyntaxError) and dark mode flashed light on load. Constants the server needs live in plain modules
@@ -1506,6 +1527,9 @@ is done on the real rendered app.
 ## Changelog
 
 - 2026-12-18 — Personal to-dos: length cap lifted (1,000 → 500,000) and Markdown rendered in the saved view; Markdown paste kept as written — `app/src/lib/checklist.ts`, `app/src/lib/validation.ts`, `app/src/components/tracker/{markdown-text.tsx,checklist-body.tsx,checklist-editor.tsx,entry-dialog.tsx,kit.tsx,tabs/personal.tsx}`, `app/src/app/globals.css`
+- 2026-12-18 — Whiteboard templates: sticky-note text visible (own label colour), templates converted from a copy; six dummy boards added to the owner's local account — `app/src/lib/whiteboard-templates.ts`, `app/src/components/whiteboard/excalidraw-canvas.tsx`
+- 2026-12-18 — Whiteboard: new section with Excalidraw boards — Your boards (picture, ticket, copy, delete), Start a board with six templates and an optional ticket, a full-height board that saves as you draw and follows dark mode; new `Whiteboard` model and migration `whiteboard`; Excalidraw fonts copied on install — `app/src/app/(app)/whiteboard/*`, `app/src/components/whiteboard/*`, `app/src/actions/whiteboards.ts`, `app/src/lib/whiteboards.ts`, `app/src/lib/whiteboard-templates.ts`, `app/src/app/api/whiteboards/[whiteboardId]/route.ts`, `app/src/lib/validation.ts`, `app/src/components/shell/{nav-items.ts,app-nav.tsx}`, `app/src/app/globals.css`, `app/prisma/schema.prisma`, `app/scripts/copy-excalidraw-assets.mjs`, `app/package.json`
+
 - 2026-12-17 — Reports: New report lists the last year's earlier sprints even with no logs, to write by hand — `lib/reports.ts` (`earlierSprints`, `listReportSprints` opened sprint), `app/(app)/reports/page.tsx`, `components/reports/report-view.tsx`
 - 2026-12-17 — Repositories: Project description no longer sticks on "Reading the README…" (route handler instead of a queued server action, Try again on failure) and opens whole in a popup — `app/api/github/about/route.ts`, `components/repositories/repositories-board.tsx`, `app/(app)/repositories/repositories.css`, `actions/github.ts`, `lib/github.ts`
 - 2026-12-17 — Gmail import reads the new table-layout Drupal Module Watch (Dec 17 issue imported nothing) and retries zero-result emails via `CHECKED_VERSION` 2 — `lib/drupal-digest.ts`, `lib/gmail.ts`

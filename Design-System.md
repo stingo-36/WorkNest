@@ -43,7 +43,7 @@ glows over `#f4f9ff → #eaf6ff`); content is white; deep ocean blue is the acti
 they fail text contrast. Status, tracker and priority hues are unchanged. Purple stays banned.
 The Teal & Ink values were remapped one-for-one, so every token name below is unchanged.
 
-**Graphite and ice (2026-12-10)** is the owner's newer palette, so far on `/work-logs`, `/tracker`, `/tickets`, `/reports`, `/profile`, `/achievements`, `/admin` and all of `/notes`, `/contributions` and `/repositories`; `/resources` takes only its sidebar and bars. The sidebar
+**Graphite and ice (2026-12-10)** is the owner's newer palette, so far on `/work-logs`, `/tracker`, `/tickets`, `/reports`, `/profile`, `/achievements`, `/admin` and all of `/notes`, `/contributions`, `/repositories` and `/whiteboard`; `/resources` takes only its sidebar and bars. The sidebar
 carries `data-look="graphite"` (`isGraphite(pathname)` in `app-nav.tsx`), and
 `.app-shell:has([data-look="graphite"])` re-values the same token names for the page, sidebar, phone
 header and tab bar. Add a path to `isGraphite` to move a page over. One blue, cool greys, no other hue:
@@ -595,6 +595,16 @@ then title and actions; stacked below `md`); the editor block is a one-line `bg-
 the study view (`notes/ArtifactStudy`) is a fixed layer inside `.app-shell` that covers the
 content well but keeps the sidebar, header and tab bar, with artifact and notes side by side
 from `md` and one at a time below it. Uploaded pages keep their own look inside their frame.
+
+**Whiteboard** (2026-12-18, `data-area="whiteboard"`, styles `app/(app)/whiteboard/whiteboard.css`):
+`.wb` list page — `.wb-head` (eyebrow, title, blue `.wb-new`) over `.wb-grid` of `.wb-card`s (1 → 2 columns
+from md → 3 from 80rem): a 16:9 `.wb-thumb` (the board's SVG picture as an `<img>`, always on white so it reads
+in dark mode too), title (the whole card is the link), ticket key and edited date, then pencil / copy / bin in
+`.wb-card-actions` (action-icon colours). Start a board: `.wb-template` radio tiles (chosen = `primary-subtle`
+with a blue icon tile and a tick). A board: `.wb-editor` is the screen's height minus the shell — `.wb-bar`
+(back, title, ticket, save status, Details) over `.wb-canvas`, a rounded frame round Excalidraw, which keeps
+its own look and follows light/dark through its `theme` prop. Phones hide the tab bar on a board (as the
+Notes editor does) and show the save status under the canvas.
 
 ### CSS recipes in `globals.css`
 `.md-compact` (Markdown field whose toolbar shows only on focus), `.wl-scroll`

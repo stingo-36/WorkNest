@@ -7,6 +7,7 @@ import { PERSONAL_MAX } from "@/lib/checklist";
 import { CONTRIBUTION_STEP_KEYS } from "@/lib/contribution-steps";
 import { looksLikeHtml } from "@/lib/note-artifacts";
 import { tiptapContent } from "@/lib/notes";
+import { WHITEBOARD_TEMPLATE_KEYS } from "@/lib/whiteboard-templates";
 import {
   WORKFLOW_STATUS_ORDER,
   type WorkflowStatus,
@@ -766,6 +767,46 @@ export const updateAchievementSchema = z.object({ achievementId: idSchema, data:
 export const achievementIdSchema = z.object({ achievementId: idSchema });
 
 export const achievementFileIdSchema = z.object({ fileId: idSchema });
+
+// --- whiteboards --------------------------------------------------------------
+
+/** Blank or null = no ticket. The ticket's owner is checked in lib/whiteboards.ts. */
+const optionalTicketRef = z
+  .string()
+  .trim()
+  .max(64)
+  .nullable()
+  .optional()
+  .transform((s) => s || null);
+
+export const createWhiteboardSchema = z.object({
+  title: cleanLine(120),
+  template: z.enum(WHITEBOARD_TEMPLATE_KEYS),
+  ticketId: optionalTicketRef,
+});
+
+export const updateWhiteboardSchema = z.object({
+  whiteboardId: idSchema,
+  title: cleanLine(120),
+  ticketId: optionalTicketRef,
+});
+
+export const whiteboardIdSchema = z.object({ whiteboardId: idSchema });
+
+/**
+ * What the editor saves (PUT /api/whiteboards/[id]). Elements, view settings and
+ * images stay Excalidraw's own shapes (checked loosely: objects, with limits); the
+ * editor runs them through Excalidraw's `restore` again when the board opens.
+ */
+export const whiteboardSceneSchema = z.object({
+  scene: z.object({
+    elements: z.array(z.record(z.string(), z.unknown())).max(20000),
+    appState: z.record(z.string(), z.unknown()),
+    files: z.record(z.string().max(100), z.record(z.string(), z.unknown())),
+  }),
+  /** An SVG picture for the list; dropped when too large. */
+  preview: z.string().max(400_000).nullable(),
+});
 
 // --- contributions -----------------------------------------------------------
 

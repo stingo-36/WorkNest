@@ -115,6 +115,14 @@ Models: `GithubConnection`, `GithubAbout`
 - Lib: `lib/github.ts` (MCP client for GitHub's server, tokens, saved lists), `lib/github-problems.ts` (what went wrong, in words; client-safe), `lib/readme.ts` (README → what the project is about)
 - UI: `components/repositories/repositories-board.tsx` · Connecting: `components/profile/github-settings.tsx`
 
+### Whiteboard — PRD §5.17 · Arch §3
+Model: `Whiteboard` (→ `Ticket`, optional)
+- Routes: `app/(app)/whiteboard/page.tsx` (your boards), `app/(app)/whiteboard/[whiteboardId]/page.tsx` (a board), styles `app/(app)/whiteboard/whiteboard.css`
+- API: `app/api/whiteboards/[whiteboardId]/route.ts` (PUT: the drawing's autosave, ≤4 MB)
+- Actions: `actions/whiteboards.ts` · Lib: `lib/whiteboards.ts` (data), `lib/whiteboard-templates.ts` (the six starting layouts; client-safe)
+- UI: `components/whiteboard/whiteboard-library.tsx` (cards, copy, delete), `board-dialogs.tsx` (Start a board, Board details), `whiteboard-editor.tsx` (the board page's bar, save status, dark mode), `excalidraw-canvas.tsx` (Excalidraw itself, loaded with `next/dynamic`; template drawing, fit to screen, autosave, preview SVG), `types.ts`
+- Fonts: `app/scripts/copy-excalidraw-assets.mjs` (postinstall) → `app/public/excalidraw/fonts` (git-ignored)
+
 ### Reports (5-15) — PRD §5.9
 Model: `SprintReport`
 - Route: `app/(app)/reports/page.tsx` · Actions: `actions/reports.ts` · Lib: `lib/reports.ts`
@@ -159,6 +167,6 @@ Bearer token, no cookie; `/api/mobile/*` is public in the proxy and checks its o
 ## Scripts & tooling — Arch §8–9 · Recipes §9–11
 
 - Root: `package.json`, `scripts/setup.mjs` (`npm run dev`), `scripts/check-docs.mjs` (`npm run docs:check`), `docker-compose.yml`
-- App: `app/package.json`, `app/scripts/hosted-db.mjs`, `app/scripts/vercel-build.mjs`, `app/prisma.config.ts`, `app/next.config.ts`
+- App: `app/package.json`, `app/scripts/hosted-db.mjs`, `app/scripts/vercel-build.mjs`, `app/scripts/copy-excalidraw-assets.mjs`, `app/prisma.config.ts`, `app/next.config.ts`
 - Seeds: `app/prisma/seed.ts`, `seed-sprint.ts`, `seed-tracker.ts`, `seed-workspace.ts`, `seed-notes.ts`, `seed-achievements.ts`, `seed-bulk.ts`, `seed-fill.ts`, `seed-fresh-demo.ts` (resets the `DEMO_EMAIL` account from `app/.env` to a fictional "Lumen Health" workspace — destructive for that account only)
 - Agent setup: `AGENTS.md`, `CLAUDE.md`, `.claude/skills/worknest-*`, `.claude/agents/worknest-*`, `.claude/settings.json` (Stop hook → docs check); third-party skills in `.claude/skills/` are pinned in `skills-lock.json` (see `skills.md` §13)

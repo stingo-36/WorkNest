@@ -45,3 +45,6 @@ next-env.d.ts
 # prisma generated client
 /src/generated
 .scratch/
+
+# Excalidraw fonts, copied from node_modules on install (scripts/copy-excalidraw-assets.mjs)
+/public/excalidraw/

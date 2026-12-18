@@ -166,6 +166,7 @@ model User {
   contributions           Contribution[]
   macConnection           MacConnection?
   drupalAccount           DrupalAccount?
+  whiteboards             Whiteboard[]
 
   @@index([email])
 }
@@ -327,6 +328,7 @@ model Ticket {
   updates        TicketWorkUpdate[]
   historyEntries TicketHistoryEntry[]
   tasks          Task[]
+  whiteboards    Whiteboard[]
 
   @@unique([userId, ticketId])
   @@index([userId])
@@ -922,4 +924,29 @@ model SprintReport {
 
   @@unique([userId, sprintStart])
   @@index([userId])
+}
+
+/// A drawing board (/whiteboard, 2026-12-18). The canvas is Excalidraw; `scene` is its
+/// saved elements, the few view settings worth keeping, and pasted images (`files`, as
+/// data URLs). Null until the first save: the editor then draws the `template` it was
+/// started from. Saved through /api/whiteboards/[id] (scenes with images pass 1 MB).
+model Whiteboard {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  /// Which starting layout it was made from ("blank", "architecture", …). See lib/whiteboard-templates.ts.
+  template  String   @default("blank")
+  scene     Json?
+  /// A small SVG picture of the board for the list, made in the browser on save (images left out).
+  preview   String?  @db.Text
+  /// The ticket this board is about, if any. Deleting the ticket keeps the board.
+  ticketId  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticket Ticket? @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+
+  @@index([userId, updatedAt])
+  @@index([ticketId])
 }
