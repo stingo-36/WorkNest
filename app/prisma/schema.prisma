@@ -913,13 +913,16 @@ model AchievementFile {
   @@index([userId])
 }
 
-/// Reports page: one generated "5-15 Report" per user per sprint (Markdown).
+/// Reports page: one "5-15 Report" per user per date range, usually a sprint (Markdown).
 /// Regenerating replaces it; the user copies it into their own doc.
 model SprintReport {
   id          String    @id @default(cuid())
   userId      String
-  /// First day of the sprint (lib/sprint.ts), as a UTC-midnight calendar day like WorkLog.date.
+  /// First day the report covers: a sprint's first day (lib/sprint.ts) or the From date picked in
+  /// New report (2026-12-17). A UTC-midnight calendar day like WorkLog.date.
   sprintStart DateTime  @db.Date
+  /// Last day the report covers (2026-12-17). Rows from before got their sprint's last day.
+  endDate     DateTime  @db.Date
   content     String    @db.Text
   /// OpenRouter model that wrote it; null = an older code-built report (not shown).
   model       String?
@@ -929,7 +932,7 @@ model SprintReport {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, sprintStart])
+  @@unique([userId, sprintStart, endDate])
   @@index([userId])
 }
 

@@ -582,8 +582,9 @@ with nothing starred at all, one panel explains what can be starred and where.
 - **Claude** (its own section, 2026-12-09): **Connect Claude Code** makes a private token and
   shows the one command to run in the terminal; it is shown once. Then *"Save this artifact to
   WorkNest, in AI Agents, section Lectures"* adds a page holding the artifact, and Claude
-  gives back its link. Claude sees the names of notebooks and sections, and can add or update
-  artifacts. It can't delete anything or read what's written in WorkNest. It asks when the
+  gives back its link. Claude sees the names of notebooks and sections, can read a notebook's
+  pages as Markdown (2026-12-17), and can add notes and add or update artifacts. It can't
+  delete or edit anything already written in WorkNest. It asks when the
   notebook or section isn't found or the page already exists; updating keeps the page's
   notes. The card shows when it was last used, **New token** and **Disconnect**; changing the
   password also ends it. Claude Code only: the Claude website and phone app need a sign-in
@@ -646,9 +647,10 @@ with nothing starred at all, one panel explains what can be starred and where.
 
 ### 5.9 Reports
 
-- `/reports?sprint=YYYY-MM-DD` (2026-12-10): a **desk** with every sprint as a small page, newest
-  first (this one, plus earlier ones with logs). A saved report shows as its own lines in small;
-  one without a report says *Not written*, or *2 logs so far*. The header names finished sprints
+- `/reports?range=YYYY-MM-DD..YYYY-MM-DD` (2026-12-17; `?sprint=` any day still opens that sprint): a **desk**
+  with every report under its own dates as a small page, plus this sprint and earlier sprints with logs, newest
+  first. A saved report shows as its own lines in small; one without a report is the same page in its colour,
+  saying *Not written*, or *2 logs so far* (2026-12-17, was a grey outline). The header names finished sprints
   that still need one. The chosen sprint's report lies below as a **full page**, with its log
   count, when it was written and its actions beside it. Each report has its own colour on its small
   page and its header, and the desk takes the open one's; the copy for Google Docs keeps the doc's light blue.
@@ -658,16 +660,17 @@ with nothing starred at all, one panel explains what can be starred and where.
   **Problems or Blockers**. Source: the sprint's work logs (ticket updates, Work done)
   and to-dos completed / still overdue at sprint end (archived to-dos don't count as overdue, 2026-11-27). **No meetings section** — meeting
   notes are only context the AI may fold into related work.
-- **New report** (2026-12-17) in the header picks a sprint (one that has started) and **Write with AI** or
-  **Write it myself**, which opens the empty template in the editor; an empty sprint offers both too. A
-  hand-written report says "Written by you" and is never marked out of date. Its sprint list also offers every
-  earlier sprint of the last year without a report, logs or not ("no logs"); those can only be written by hand,
-  and once saved the sprint joins the shelf.
+- **New report** (2026-12-17) in the header picks a **From** and **To** date (owner's request: "i should be
+  able to select 2 dates"; was a list of sprints): From can't be in the future, To is on or after From, at most
+  a year apart. It counts the work logs in those dates, then **Write with AI** (needs logs) or **Write it
+  myself**, which opens the empty template with those dates in the editor. Dates that already have a report
+  offer **Open it** instead. The report gets its own page on the shelf. A hand-written report says "Written by
+  you" and is never marked out of date.
 - **AI** via OpenRouter (same key as summaries). With no key the page says so and
   there is no Write button; if a request fails or the reply ignores the format,
   the reason is shown and nothing is saved (an existing report stays). No code-built
-  report; older ones are hidden. Stored per sprint; *Write again* replaces it; a note
-  appears when a log in the sprint changed after generation.
+  report; older ones are hidden. Stored per date range (`SprintReport.sprintStart` + `endDate`); *Write again*
+  replaces it; a note appears when a log in those dates changed after generation.
 - **Edit** (2026-11-21) opens the saved report's text (its Markdown: `##` section, `###`
   ticket, `-` bullet) beside a live preview; **Save report** stores it (⌘/Ctrl+Enter) and the
   line beside it adds "Edited …". The copy buttons copy the edited text. *Write again* on an edited
