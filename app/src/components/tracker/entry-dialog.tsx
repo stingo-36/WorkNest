@@ -13,10 +13,11 @@ import { TagInput } from "@/components/ui/tag-input";
 import { FormattedNote } from "@/components/tracker/note-text";
 import { UpdateDoc, UpdateEditor, type EditorValue } from "@/components/tracker/update-editor";
 import type { JSONContent } from "@tiptap/core";
-import { parseChecklist } from "@/lib/checklist";
+import { PERSONAL_MAX, parseChecklist } from "@/lib/checklist";
 import { isStatusNote, TODO_STATUS_NOTES } from "@/lib/rich-text";
 import { tagChipClass, tagChipStyle } from "@/components/ui/tag-chip";
 import { ChecklistBody } from "@/components/tracker/checklist-body";
+import { MarkdownText } from "@/components/tracker/markdown-text";
 import { ChecklistEditor } from "@/components/tracker/checklist-editor";
 import { ChannelSelect, CopyEntry, FOLLOW_STATE, ListsContext, MOM_TAG, STICKY_TITLE_MAX_LENGTH, PersonAutocomplete, type TrackerEntry, defaultChannel, entryLabel, entryName, finish, followStateOf, localDay, meetingOf, splitSticky, todayIso, tone, useRun } from "@/components/tracker/kit";
 
@@ -34,7 +35,7 @@ export function EntryEyebrow({ entry }: { entry: TrackerEntry }) {
 export function EntryTitle({ entry }: { entry: TrackerEntry }) {
   const struck = entry.status === "Done" && entry.kind !== "Note" && "text-text-muted line-through";
   // A personal to-do's title and details are one text, edited together in its body.
-  if (entry.personal) return <span className={cn("[overflow-wrap:anywhere]", struck)}>{splitSticky(entry.subject).title || entryLabel(entry)}</span>;
+  if (entry.personal) return <span className={cn("[overflow-wrap:anywhere]", struck)}>{splitSticky(entry.subject).title ? <MarkdownText text={splitSticky(entry.subject).title} inline /> : entryLabel(entry)}</span>;
   return <EditableTitle key={entry.id} entry={entry} className={struck || undefined} />;
 }
 
@@ -314,7 +315,7 @@ export function PersonalTodoEditor({ entry, onDone, onSaved }: { entry: TrackerE
   // A checklist needs a title: its first line would otherwise stand in for one.
   const hasTitle = Boolean(initial.title) || parseChecklist(body).some((block) => block.checked !== null);
   const subject = [title.trim(), body.trim()].filter(Boolean).join("\n");
-  const tooLong = subject.length > 1000;
+  const tooLong = subject.length > PERSONAL_MAX;
   const canSave = Boolean(subject) && !tooLong && (!hasTitle || Boolean(title.trim()));
   const titleId = `todo-title-${entry.id}`;
   const bodyId = `todo-body-${entry.id}`;
@@ -336,7 +337,7 @@ export function PersonalTodoEditor({ entry, onDone, onSaved }: { entry: TrackerE
         <ChecklistEditor id={bodyId} label="List" initial={initial.body} autoFocus={!initial.title} placeholder="Write a line, then press Enter" onChange={setBody} onSubmit={save} className="todo-body-field" />
         <p className="mt-1.5 text-sm text-text-muted">Enter makes a checkbox. Shift + Enter starts a new line.</p>
       </div>
-      {tooLong ? <FormError>Use 1,000 characters or fewer for the title and list together.</FormError> : null}
+      {tooLong ? <FormError>{`Use ${PERSONAL_MAX.toLocaleString("en-GB")} characters or fewer for the title and list together.`}</FormError> : null}
       <div className="flex flex-wrap justify-end gap-2">
         <Button size="sm" variant="ghost" disabled={pending} onClick={onDone}>Cancel</Button>
         <Button size="sm" type="submit" loading={pending} disabled={!canSave}>Save</Button>

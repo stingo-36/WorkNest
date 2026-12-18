@@ -5,7 +5,7 @@
 > and `app/src/app/(auth)/auth-motion.css` (login / register). This file explains the system and the rules. If you change a token,
 > update the table here in the same change.
 >
-> Last synced with the codebase: **2026-12-17**
+> Last synced with the codebase: **2026-12-18**
 
 ---
 
@@ -559,7 +559,7 @@ All under `app/src/components/`. Use these before writing new markup.
 | `TagChip`, `tagChipClass`, `tagChipStyle` | Tag as **coloured mono text, no fill**: `--tag` from `lib/tag-colors.ts` mixed 50/50 with `--c-text` (keeps light brand colours readable); counts in muted text; hover/selected = underline. The brand/fallback hexes there are **data, not UI tokens** — the only raw colours allowed. |
 | `TagInput`, `normalizeTag` | MUI Autocomplete (multiple + freeSolo) chip field over existing tags. Click or ↓+Enter picks a suggestion; Enter/comma adds typed text; blur keeps typed text. Tags normalised (lowercase, no `#`, spaces → `-`), max 25. No `autoHighlight` — in MUI 9 freeSolo, Enter commits typed text, so a pre-highlight would mislead. |
 | `Modal` | Native `<dialog>`: header (eyebrow + title + close), scrolling body, optional footer; `md`/`lg`/`xl` (xl = max-w-5xl, the Tracker entry dialog); `sheetOnPhone` makes it full-screen below md with the footer at the bottom (Quick log); `className` for a popup with its own look. Backdrop close only when the press **and** the click are both on the backdrop. A successful **save closes the popup** (2026-12-17); actions that aren't a save (Check now, Remove, Disconnect) keep it open. |
-| `ChecklistEditor`, `ChecklistBody` (`tracker/`) | A personal to-do's list. Editor: Enter makes a checkbox, Shift+Enter a new line, plain text in and out. Body: square 20px ticks in 44px rows (`.todo-tick`), done items muted and struck through. |
+| `ChecklistEditor`, `ChecklistBody` (`tracker/`) | A personal to-do's list. Editor: Enter makes a checkbox, Shift+Enter a new line, plain text in and out. Body: square 20px ticks in 44px rows (`.todo-tick`), done items muted and struck through. Plain lines render as Markdown (`MarkdownText`, `.md-text`: headings at `--text-lg`/`--text-md`/`--text-base`, code on `--c-surface-2` in `--font-mono`, tables with `--c-border` lines, links `--c-accent-text`). |
 | `ConfirmationDialog` | Native `<dialog>`; `destructive` uses the danger button; async `onConfirm`. |
 | `EmptyState` | Muted icon, one line, one action. |
 | `Toaster`, `toast` | sonner, bottom-right **above the Ask button** (offset 88px, 76px on phones), max 2. Import `toast` from here, never from sonner. **Not for autosave.** |
