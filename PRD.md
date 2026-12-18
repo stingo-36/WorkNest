@@ -4,7 +4,7 @@
 > changes scope, or is retired, update the matching section here (see
 > `AGENTS.md → Keeping the docs current`).
 >
-> Last synced with the codebase: **2026-12-17**
+> Last synced with the codebase: **2026-12-18**
 
 ---
 
@@ -290,6 +290,11 @@ inline (Tab/Enter accepts), while still accepting a new name.
   **title** (the first line) over the **details** as small text and checkboxes (first six, then "Show N more"); the title opens the dialog; a first line over 80 characters shows as
   body. Then last note, date if any (orange when late), delete (on hover from md), edit and ★. The add bar
   there has a **Title** line and, once you click into it, a **list** box under it; no date to start with.
+  **Markdown (2026-12-18):** the text is written as plain Markdown and shown formatted once saved —
+  headings, bold/italic, `code`, code blocks, lists, quotes, tables and links (http(s)/mailto, open in a new
+  tab); in a title or a checklist item only inline formatting, and links show as words. Pasting Markdown
+  keeps it as written (only `- [ ]` lines become checkboxes); a plain pasted list still becomes one
+  checkbox per line. Raw HTML shows as text. No length limit to speak of (was 1,000 characters).
   **Checklists (2026-12-11):** in the body, Enter turns the line into a checkbox and Shift+Enter is a new
   line in the same item (as in Quick log → Personal); Enter in the title moves to the list, and only the
   button saves. Items are ticked right in the row or in the opened to-do, saved at once, with "2 of 5 done"
@@ -697,7 +702,7 @@ next one ready; Shift+Enter is a new line in the same item; Enter on an empty ch
 plain text. **Save** is the button (⌘/Ctrl+Enter also works). It saves one personal to-do, no date,
 and you stay on the page; the toast's **Open** goes to the Tracker's Personal tab, where items are
 ticked. A list needs a title; plain text alone may go without (its first line becomes the title).
-Over 1,000 characters it says how much is too long and keeps the text.
+There is no practical length limit (2026-12-18; was 1,000 characters).
 
 **Look** (2026-12-11): a pad to write on. Graphite top with index tabs, and one ice page where the
 open tab runs into the paper. Each tab asks its own question ("What’s on your mind?"), and you write

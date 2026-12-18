@@ -2111,6 +2111,31 @@ dialog.modal-full > div > header, dialog.modal-full > div > footer { background:
 .todo-tick[aria-checked="true"] > :last-child { text-decoration: line-through; }
 .todo-count { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; font-size: var(--text-base); }
 .todo-count button { min-height: 2.75rem; cursor: pointer; color: var(--c-accent-text); font-weight: 600; }
+/* Markdown in a personal to-do's plain lines and titles (2026-12-18, `markdown-text.tsx`). */
+.md-text { padding: 0.125rem 0; color: var(--c-text-muted); }
+.md-text > * + * { margin-top: 0.5rem; }
+.md-text :is(h3, h4, h5, h6) { color: var(--c-text); font-weight: 700; line-height: 1.35; }
+.md-text .md-h1 { font-size: var(--text-lg); }
+.md-text .md-h2 { font-size: var(--text-md); }
+.md-text .md-h3 { font-size: var(--text-base); }
+.md-text ul, .md-text ol { padding-left: 1.25rem; }
+.md-text ul { list-style: disc; }
+.md-text ol { list-style: decimal; }
+.md-text li + li { margin-top: 0.125rem; }
+.md-text li > * + * { margin-top: 0.25rem; }
+.md-text li.md-task { display: flex; gap: 0.5rem; margin-left: -1.25rem; list-style: none; }
+.md-text li.md-task > input { width: 1rem; height: 1rem; flex: none; margin-top: 0.25rem; accent-color: var(--c-primary); }
+.md-text blockquote { padding-left: 0.75rem; border-left: 3px solid var(--c-border-strong); }
+.md-text pre { overflow-x: auto; padding: 0.625rem 0.75rem; border-radius: 0.5rem; background: var(--c-surface-2); font-size: var(--text-sm); line-height: 1.5; white-space: pre; }
+.md-text a { color: var(--c-accent-text); text-decoration: underline; text-underline-offset: 2px; }
+.md-text hr { border: 0; border-top: 1px solid var(--c-border); }
+.md-table { overflow-x: auto; }
+.md-text table { border-collapse: collapse; font-size: var(--text-base); }
+.md-text :is(th, td) { padding: 0.375rem 0.625rem; border: 1px solid var(--c-border); text-align: left; }
+.md-text th { background: var(--c-surface-2); color: var(--c-text); font-weight: 600; }
+:is(.md-text, .todo-tick, .tkd-title) strong { color: var(--c-text); font-weight: 700; }
+:is(.md-text, .todo-tick, .tkd-title) code { padding: 0.0625rem 0.3125rem; border-radius: 0.3125rem; background: var(--c-surface-2); font-family: var(--font-mono); font-size: 0.875em; }
+.md-text pre code { padding: 0; background: none; font-size: inherit; }
 
 /* Quick log, a pad to write on (2026-12-11): graphite on top with index tabs, and one
    ice page under them. Its colours are set here, so it looks the same from any page. */

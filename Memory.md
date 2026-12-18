@@ -4,7 +4,7 @@
 > (with the *why*), gotchas that cost time before, and a changelog. Newest first in
 > every section. Update rules are in `AGENTS.md` §2.
 >
-> Last synced with the codebase: **2026-12-17**
+> Last synced with the codebase: **2026-12-18**
 
 ---
 
@@ -24,6 +24,15 @@
   take ~4.5 MB — lower the limit or move files to Vercel Blob (free, hard-capped).
 
 ## Decisions
+
+- **2026-12-18 — Personal to-dos have no practical length limit and are Markdown.** The owner hit the
+  1,000-character cap pasting upgrade notes and wants to keep anything there. `PERSONAL_MAX` is now 500,000
+  (a guard against runaway pastes; a server action body tops out at 1 MB anyway; the column is `text`). The
+  text stays plain Markdown in the database and the editor; only the saved view renders it, via `marked`'s
+  lexer into React elements (`markdown-text.tsx`) — never `dangerouslySetInnerHTML`, so raw HTML shows as
+  text and only http(s)/mailto links are clickable. `noteLines` now keeps each line's indentation and inner
+  spaces (it used to collapse them, which broke nested lists and code). Pasted Markdown keeps its lines;
+  only `- [ ]` lines become checkboxes.
 
 - **2026-12-17 — New report offers earlier sprints without logs, back one year.** Owner: "I should be able to add a
   previous sprint even if those logs are not present". The shelf still shows only sprints with logs or a report (a
@@ -1496,6 +1505,7 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-18 — Personal to-dos: length cap lifted (1,000 → 500,000) and Markdown rendered in the saved view; Markdown paste kept as written — `app/src/lib/checklist.ts`, `app/src/lib/validation.ts`, `app/src/components/tracker/{markdown-text.tsx,checklist-body.tsx,checklist-editor.tsx,entry-dialog.tsx,kit.tsx,tabs/personal.tsx}`, `app/src/app/globals.css`
 - 2026-12-17 — Reports: New report lists the last year's earlier sprints even with no logs, to write by hand — `lib/reports.ts` (`earlierSprints`, `listReportSprints` opened sprint), `app/(app)/reports/page.tsx`, `components/reports/report-view.tsx`
 - 2026-12-17 — Repositories: Project description no longer sticks on "Reading the README…" (route handler instead of a queued server action, Try again on failure) and opens whole in a popup — `app/api/github/about/route.ts`, `components/repositories/repositories-board.tsx`, `app/(app)/repositories/repositories.css`, `actions/github.ts`, `lib/github.ts`
 - 2026-12-17 — Gmail import reads the new table-layout Drupal Module Watch (Dec 17 issue imported nothing) and retries zero-result emails via `CHECKED_VERSION` 2 — `lib/drupal-digest.ts`, `lib/gmail.ts`
