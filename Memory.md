@@ -15,7 +15,7 @@
 - **Agent kit:** start every task from the `worknest-codemap` skill; `worknest-*` skills
   and agents live in `.claude/`; `npm run docs:check` + a Stop hook keep the map honest.
 - **Live features:** homepage, auth, Work Logs, Tickets (toggleable), Dashboard (landing), Tracker (was landing
-  page), Notes, Resources, Whiteboard, Favourites, Profile, Achievements, Contributions, Repositories, Reports (5-15), optional AI
+  page), Notes, Resources, Study timeline, Whiteboard, Favourites, Profile, Achievements, Contributions, Repositories, Reports (5-15), optional AI
   summaries, Quick log, Ask your workspace, Kaizen phone API. Coming soon: Settings. Retired: Tasks, Links, Dashboard, `/banner`. Details in
   `PRD.md` §4.
 - **Hosting:** prepared for Vercel Hobby (root dir `app`) + Neon Free — the owner wants
@@ -24,6 +24,15 @@
   take ~4.5 MB — lower the limit or move files to Vercel Blob (free, hard-capped).
 
 ## Decisions
+
+- **2026-12-18 — Study timeline is subject paths, with no time tracking.** From three mockups (journey feed, month
+  roadmap, subject paths) the owner picked paths and asked for no hours, durations or streaks. A chapter is just
+  finished or not (`finishedAt`); "in progress" is derived (first unfinished), not stored, so reordering or
+  unticking never leaves two current chapters. Links are rows (`StudyChapterLink`) to a `NotePage` or a `Resource`,
+  not ids inside the chapter, so deleting either removes the link by cascade; page ids are stable because
+  `updateNote` keeps the ids the editor sends. Subject colours are data (like notebook colours) and only paint
+  marks and a tint, so the Graphite one-blue rule still holds for text and controls. Built on `feat/whiteboard`
+  at the owner's request, alongside the uncommitted Whiteboard work.
 
 - **2026-12-18 — Personal to-dos have no practical length limit and are Markdown.** The owner hit the
   1,000-character cap pasting upgrade notes and wants to keep anything there. `PERSONAL_MAX` is now 500,000
@@ -1263,6 +1272,12 @@ is done on the real rendered app.
 
 ## Gotchas
 
+- **`prisma migrate dev` wants to reset the local database after you switch branches.** The local DB had
+  `20261217170000_report_date_range` from `feat/report-date-range`, so on `feat/whiteboard` Prisma saw drift and
+  asked to wipe everything. Instead (2026-12-18): diff the schema without your change against the schema with it
+  (`prisma migrate diff --from-schema old.prisma --to-schema prisma/schema.prisma --script`), save that as the new
+  migration, run it with `prisma db execute --file`, then `prisma migrate resolve --applied <name>`. Never reset.
+
 - **Excalidraw measures text when elements are made.** `convertToExcalidrawElements` run before Excalidraw's fonts
   have loaded sizes labels in a fallback font, and they then show clipped ("Do the thin"). The Whiteboard draws a
   template only after Excalidraw has mounted (its first `onChange`) and `document.fonts.load()` has the families.
@@ -1526,6 +1541,7 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-18 — Study timeline: subjects as chapter paths up to an exam or deadline, chapters ticked off and linked to Notes pages and Resources; sidebar and phone menu entry — `app/src/app/(app)/study/`, `app/src/components/study/`, `app/src/actions/study.ts`, `app/src/lib/study.ts`, `app/src/lib/study-colors.ts`, `app/src/lib/validation.ts`, `app/src/components/shell/{nav-items.ts,app-nav.tsx}`, `app/src/app/globals.css`, migration `study_timeline`, PRD §5.18
 - 2026-12-18 — Personal to-dos: length cap lifted (1,000 → 500,000) and Markdown rendered in the saved view; Markdown paste kept as written — `app/src/lib/checklist.ts`, `app/src/lib/validation.ts`, `app/src/components/tracker/{markdown-text.tsx,checklist-body.tsx,checklist-editor.tsx,entry-dialog.tsx,kit.tsx,tabs/personal.tsx}`, `app/src/app/globals.css`
 - 2026-12-18 — Whiteboard templates: sticky-note text visible (own label colour), templates converted from a copy; six dummy boards added to the owner's local account — `app/src/lib/whiteboard-templates.ts`, `app/src/components/whiteboard/excalidraw-canvas.tsx`
 - 2026-12-18 — Whiteboard: new section with Excalidraw boards — Your boards (picture, ticket, copy, delete), Start a board with six templates and an optional ticket, a full-height board that saves as you draw and follows dark mode; new `Whiteboard` model and migration `whiteboard`; Excalidraw fonts copied on install — `app/src/app/(app)/whiteboard/*`, `app/src/components/whiteboard/*`, `app/src/actions/whiteboards.ts`, `app/src/lib/whiteboards.ts`, `app/src/lib/whiteboard-templates.ts`, `app/src/app/api/whiteboards/[whiteboardId]/route.ts`, `app/src/lib/validation.ts`, `app/src/components/shell/{nav-items.ts,app-nav.tsx}`, `app/src/app/globals.css`, `app/prisma/schema.prisma`, `app/scripts/copy-excalidraw-assets.mjs`, `app/package.json`

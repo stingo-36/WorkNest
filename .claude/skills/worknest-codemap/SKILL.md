@@ -123,6 +123,12 @@ Model: `Whiteboard` (→ `Ticket`, optional)
 - UI: `components/whiteboard/whiteboard-library.tsx` (cards, copy, delete), `board-dialogs.tsx` (Start a board, Board details), `whiteboard-editor.tsx` (the board page's bar, save status, dark mode), `excalidraw-canvas.tsx` (Excalidraw itself, loaded with `next/dynamic`; template drawing, fit to screen, autosave, preview SVG), `types.ts`
 - Fonts: `app/scripts/copy-excalidraw-assets.mjs` (postinstall) → `app/public/excalidraw/fonts` (git-ignored)
 
+### Study timeline — PRD §5.18 · Arch §3 · DS "Study timeline"
+Models: `StudySubject` → `StudyChapter` → `StudyChapterLink` (→ `NotePage` | `Resource`)
+- Routes: `app/(app)/study/page.tsx` (subjects), `app/(app)/study/[subjectId]/page.tsx` (a subject's path), styles `app/(app)/study/study.css`
+- Actions: `actions/study.ts` · Lib: `lib/study.ts` (data), `lib/study-colors.ts` (the six subject colours; client-safe)
+- UI: `components/study/study-overview.tsx` (cards), `subject-path.tsx` (path, chapter panel, add chapters), `subject-dialogs.tsx` (Add a subject, Subject details), `link-picker.tsx` (link a page or resource), `types.ts` (view models, chapter states, checkpoint text)
+
 ### Reports (5-15) — PRD §5.9
 Model: `SprintReport`
 - Route: `app/(app)/reports/page.tsx` · Actions: `actions/reports.ts` · Lib: `lib/reports.ts`

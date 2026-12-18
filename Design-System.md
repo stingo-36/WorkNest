@@ -43,7 +43,7 @@ glows over `#f4f9ff → #eaf6ff`); content is white; deep ocean blue is the acti
 they fail text contrast. Status, tracker and priority hues are unchanged. Purple stays banned.
 The Teal & Ink values were remapped one-for-one, so every token name below is unchanged.
 
-**Graphite and ice (2026-12-10)** is the owner's newer palette, so far on `/work-logs`, `/tracker`, `/tickets`, `/reports`, `/profile`, `/achievements`, `/admin` and all of `/notes`, `/contributions`, `/repositories` and `/whiteboard`; `/resources` takes only its sidebar and bars. The sidebar
+**Graphite and ice (2026-12-10)** is the owner's newer palette, so far on `/work-logs`, `/tracker`, `/tickets`, `/reports`, `/profile`, `/achievements`, `/admin` and all of `/notes`, `/contributions`, `/repositories`, `/study` and `/whiteboard`; `/resources` takes only its sidebar and bars. The sidebar
 carries `data-look="graphite"` (`isGraphite(pathname)` in `app-nav.tsx`), and
 `.app-shell:has([data-look="graphite"])` re-values the same token names for the page, sidebar, phone
 header and tab bar. Add a path to `isGraphite` to move a page over. One blue, cool greys, no other hue:
@@ -605,6 +605,16 @@ with a blue icon tile and a tick). A board: `.wb-editor` is the screen's height 
 (back, title, ticket, save status, Details) over `.wb-canvas`, a rounded frame round Excalidraw, which keeps
 its own look and follows light/dark through its `theme` prop. Phones hide the tab bar on a board (as the
 Notes editor does) and show the save status under the canvas.
+
+**Study timeline** (2026-12-18, `data-area="study"`, styles `app/(app)/study/study.css`): each subject carries one
+colour as `--st` (inline, from `lib/study-colors.ts`, like a notebook's), used only for marks — strip segments,
+path nodes and rail, the progress bar — and as a 13% tint mixed into the surface (`--st-tint`) for the card band
+and the subject's header; text stays the page's ink. In dark mode the marks mix 55% toward white (`--st-mark`).
+In progress is always the page blue (`--c-primary`), the checkpoint a graphite diamond. `.st-grid` of `.st-card`s
+(1 → 2 columns from lg; the title link covers the card). A subject: `.st-hero` band, then `.st-layout` — the
+`.st-path` (40px nodes on a 3px rail, `.st-step` buttons, selected = ink ring) and the sticky `.st-panel` (beside
+it from lg, under it below; scrolled to on phones). Dialogs: `.st-swatch` colour radios (inset ring so Ink shows
+on dark), the link picker's `.st-choice` radio rows (chosen = `primary-subtle`).
 
 ### CSS recipes in `globals.css`
 `.md-compact` (Markdown field whose toolbar shows only on focus), `.wl-scroll`

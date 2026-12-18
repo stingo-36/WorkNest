@@ -6,6 +6,7 @@ import {
 import { PERSONAL_MAX } from "@/lib/checklist";
 import { CONTRIBUTION_STEP_KEYS } from "@/lib/contribution-steps";
 import { looksLikeHtml } from "@/lib/note-artifacts";
+import { STUDY_COLOR_KEYS } from "@/lib/study-colors";
 import { tiptapContent } from "@/lib/notes";
 import { WHITEBOARD_TEMPLATE_KEYS } from "@/lib/whiteboard-templates";
 import {
@@ -1053,3 +1054,47 @@ export const artifactDestinationSchema = z.object({
   replace: z.boolean().optional().describe("If the section already has a page with this title, swap the artifact on it and keep the user's notes. Only when the user asked to update it."),
 });
 export type ArtifactDestination = z.infer<typeof artifactDestinationSchema>;
+
+// --- study timeline ------------------------------------------------------------
+
+/** "One chapter per line" from a textarea: blank lines dropped, spaces collapsed. */
+const chapterLines = z
+  .string()
+  .max(8000)
+  .transform((text) => text.split(/\r?\n/).map((line) => line.trim().replace(/\s+/g, " ")).filter(Boolean))
+  .pipe(z.array(z.string().max(120, "Keep each chapter under 120 characters")).max(60, "Add up to 60 chapters at a time"));
+
+const studySubjectFields = {
+  name: cleanLine(120),
+  color: z.enum(STUDY_COLOR_KEYS),
+  checkpointLabel: optionalCleanLine(60),
+  checkpointDate: optionalDayKey,
+};
+
+export const createStudySubjectSchema = z.object({ ...studySubjectFields, chapters: chapterLines });
+
+export const updateStudySubjectSchema = z.object({ subjectId: idSchema, ...studySubjectFields });
+
+export const studySubjectIdSchema = z.object({ subjectId: idSchema });
+
+export const addStudyChaptersSchema = z.object({
+  subjectId: idSchema,
+  chapters: chapterLines.refine((titles) => titles.length > 0, "Write at least one chapter"),
+});
+
+export const renameStudyChapterSchema = z.object({ chapterId: idSchema, title: cleanLine(120) });
+
+export const studyChapterIdSchema = z.object({ chapterId: idSchema });
+
+export const moveStudyChapterSchema = z.object({ chapterId: idSchema, direction: z.enum(["up", "down"]) });
+
+export const setStudyChapterFinishedSchema = z.object({ chapterId: idSchema, finished: z.boolean() });
+
+/** Attach a Notes page or a Resource. Ownership of both ends is checked in lib/study.ts. */
+export const linkStudyChapterSchema = z.object({
+  chapterId: idSchema,
+  kind: z.enum(["page", "resource"]),
+  targetId: idSchema,
+});
+
+export const studyChapterLinkIdSchema = z.object({ linkId: idSchema });

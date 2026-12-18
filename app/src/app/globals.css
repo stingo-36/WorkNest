@@ -2225,8 +2225,8 @@ dialog.modal-full > div > header, dialog.modal-full > div > footer { background:
 /* A search hint too long for its box ends in "…" instead of a cut letter. */
 .app-shell input:placeholder-shown { text-overflow: ellipsis; }
 /* Admin in Graphite and ice (2026-12-11): small labels in plain sentence case, like the other pages. */
-.app-shell:has([data-area="admin"], [data-area="whiteboard"]) main :is(.tk-label, .tk-eyebrow) { font-size: var(--text-sm); font-weight: 500; letter-spacing: 0; text-transform: none; }
-.app-shell:has([data-area="admin"], [data-area="whiteboard"]) main :is(h2, h3) { font-family: var(--font-heading); }
+.app-shell:has([data-area="admin"], [data-area="whiteboard"], [data-area="study"]) main :is(.tk-label, .tk-eyebrow) { font-size: var(--text-sm); font-weight: 500; letter-spacing: 0; text-transform: none; }
+.app-shell:has([data-area="admin"], [data-area="whiteboard"], [data-area="study"]) main :is(h2, h3) { font-family: var(--font-heading); }
 /* Phones: the small MUI "Clear" icon in comboboxes gets a 36px target. */
 @media (max-width: 47.999rem) {
   .app-shell .MuiAutocomplete-clearIndicator { padding: 0.5rem; }
@@ -2349,8 +2349,8 @@ body:has([data-look="graphite"]) { --c-primary: #1b63d6; --c-primary-hover: #174
 /* Notes in Graphite and ice (2026-12-10). Notebook tiles, covers and the bar above
    an open notebook keep the notebook's own colour (lib/note-colors.ts). Line
    icons take the colour of the text beside them instead of the per-icon map. */
-.app-shell:has(:is([data-area="notes"], [data-area="contributions"], [data-area="reports"], [data-area="profile"], [data-area="achievements"], [data-area="tracker"], [data-area="favourites"], [data-area="repositories"], [data-area="log"], [data-area="admin"], [data-area="whiteboard"])),
-.app-shell:has(:is([data-area="notes"], [data-area="contributions"], [data-area="reports"], [data-area="profile"], [data-area="achievements"], [data-area="tracker"], [data-area="favourites"], [data-area="repositories"], [data-area="log"], [data-area="admin"], [data-area="whiteboard"])) .tk-focus {
+.app-shell:has(:is([data-area="notes"], [data-area="contributions"], [data-area="reports"], [data-area="profile"], [data-area="achievements"], [data-area="tracker"], [data-area="favourites"], [data-area="repositories"], [data-area="log"], [data-area="admin"], [data-area="whiteboard"], [data-area="study"])),
+.app-shell:has(:is([data-area="notes"], [data-area="contributions"], [data-area="reports"], [data-area="profile"], [data-area="achievements"], [data-area="tracker"], [data-area="favourites"], [data-area="repositories"], [data-area="log"], [data-area="admin"], [data-area="whiteboard"], [data-area="study"])) .tk-focus {
   --c-text: #20262e;            /* .tk-focus re-declares these in Ocean, so they are set again */
   --c-text-muted: #545e6b;
   --c-text-subtle: #545e6b;
@@ -2388,8 +2388,8 @@ body:has([data-look="graphite"]) { --c-primary: #1b63d6; --c-primary-hover: #174
    Placed after the light blocks above and one `.dark` more specific, so it wins. The
    sidebar graphite stays as it is (it is chrome, not a surface). */
 .dark .app-shell:has([data-look="graphite"]),
-.dark .app-shell:has(:is([data-area="notes"], [data-area="contributions"], [data-area="reports"], [data-area="profile"], [data-area="achievements"], [data-area="tracker"], [data-area="favourites"], [data-area="repositories"], [data-area="log"], [data-area="admin"], [data-area="whiteboard"])),
-.dark .app-shell:has(:is([data-area="notes"], [data-area="contributions"], [data-area="reports"], [data-area="profile"], [data-area="achievements"], [data-area="tracker"], [data-area="favourites"], [data-area="repositories"], [data-area="log"], [data-area="admin"], [data-area="whiteboard"])) .tk-focus,
+.dark .app-shell:has(:is([data-area="notes"], [data-area="contributions"], [data-area="reports"], [data-area="profile"], [data-area="achievements"], [data-area="tracker"], [data-area="favourites"], [data-area="repositories"], [data-area="log"], [data-area="admin"], [data-area="whiteboard"], [data-area="study"])),
+.dark .app-shell:has(:is([data-area="notes"], [data-area="contributions"], [data-area="reports"], [data-area="profile"], [data-area="achievements"], [data-area="tracker"], [data-area="favourites"], [data-area="repositories"], [data-area="log"], [data-area="admin"], [data-area="whiteboard"], [data-area="study"])) .tk-focus,
 .dark .app-shell:has([data-area="resources"]),
 .dark body:has([data-look="graphite"]) {
   color-scheme: dark;
@@ -2445,8 +2445,8 @@ body:has([data-look="graphite"]) { --c-primary: #1b63d6; --c-primary-hover: #174
 .app-shell:has([data-area="notes"]) main :is(button, a).bg-sidebar:not([aria-current]) { background: var(--c-primary); }
 .app-shell:has([data-area="notes"]) main :is(button, a).bg-sidebar:not([aria-current]):hover { background: var(--c-primary-hover); filter: none; }
 /* Contributions, Profile and Achievements: their main buttons are the sidebar's charcoal, not blue (owner, 2026-12-10). */
-.app-shell:has(:is([data-area="contributions"], [data-area="profile"], [data-area="achievements"], [data-area="tracker"], [data-area="favourites"], [data-area="repositories"], [data-area="log"], [data-area="admin"], [data-area="whiteboard"])) main :is(button, a):is(.bg-primary, .bg-sidebar):not([aria-current]) { background: var(--c-sidebar); color: var(--c-sidebar-fg); }
-.app-shell:has(:is([data-area="contributions"], [data-area="profile"], [data-area="achievements"], [data-area="tracker"], [data-area="favourites"], [data-area="repositories"], [data-area="log"], [data-area="admin"], [data-area="whiteboard"])) main :is(button, a):is(.bg-primary, .bg-sidebar):not([aria-current]):hover { background: var(--c-sidebar-3); filter: none; }
+.app-shell:has(:is([data-area="contributions"], [data-area="profile"], [data-area="achievements"], [data-area="tracker"], [data-area="favourites"], [data-area="repositories"], [data-area="log"], [data-area="admin"], [data-area="whiteboard"], [data-area="study"])) main :is(button, a):is(.bg-primary, .bg-sidebar):not([aria-current]) { background: var(--c-sidebar); color: var(--c-sidebar-fg); }
+.app-shell:has(:is([data-area="contributions"], [data-area="profile"], [data-area="achievements"], [data-area="tracker"], [data-area="favourites"], [data-area="repositories"], [data-area="log"], [data-area="admin"], [data-area="whiteboard"], [data-area="study"])) main :is(button, a):is(.bg-primary, .bg-sidebar):not([aria-current]):hover { background: var(--c-sidebar-3); filter: none; }
 /* Heading levels: 1 graphite (as before), 2 soft blue, 3 ice grey. */
 .app-shell:has([data-area="notes"]) .note-prose [data-level="2"] { color: var(--c-accent-text); background-color: var(--c-primary-subtle); border-left-color: var(--c-primary); }
 .app-shell:has([data-area="notes"]) .note-prose [data-level="3"] { color: var(--c-text); background-color: var(--c-surface-2); border-left-color: var(--c-border-strong); }

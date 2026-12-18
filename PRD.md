@@ -62,6 +62,7 @@ placeholder page) · **Retired** (redirects).
 | Favourites | `/favourites` | Live | Everything starred in one place — see §5.6. |
 | Contributions | `/contributions`, `/contributions/<id>` | Live | Open-source fixes and the six steps each goes through; filled in from the owner's Mac and drupal.org — see §5.15. |
 | Whiteboard | `/whiteboard`, `/whiteboard/[id]` | Live (2026-12-18) | Drawing boards (Excalidraw): start blank or from six templates, link a board to a ticket, everything saves as you draw — see §5.17. |
+| Study timeline | `/study`, `/study/[subjectId]` | Live (2026-12-18) | Subjects as paths of chapters that end at an exam or deadline; tick chapters off and link each to Notes pages and Resources — see §5.18. |
 | Repositories | `/repositories` | Live | Every public and private GitHub repository the owner's read-only tokens can see; links to GitHub — see §5.16. |
 | Ask | top bar button (≥1024) / tab bar item (phones); full-height side drawer on desktop | Live | Chat that answers questions about your own records, with numbered links to the sources, looks things up across your logs and Tracker, and proposes Tracker changes (add, done, reopen, reschedule, update) you confirm with one click — see §5.13. |
 | Quick log | full-screen dialog (sidebar button, phone tab bar +, Work Logs header) | Live | Opens on Personal: write a thought and save it. Or paste rough text → AI draft → review → apply, for a work log, to-dos or follow-ups — see §5.10. |
@@ -77,12 +78,12 @@ placeholder page) · **Retired** (redirects).
 
 Primary nav (Ocean shell, 2026-11-01): on screens ≥1024px a **sticky left sidebar** — brand,
 a Quick log button, **Workspace** (Dashboard · Work Logs · Tickets (only if enabled) · Tracker · Notes ·
-Resources · Whiteboard · Contributions · Repositories · Favourites), **You** (Reports · Achievements · Profile & settings · Admin for
+Resources · Study timeline · Whiteboard · Contributions · Repositories · Favourites), **You** (Reports · Achievements · Profile & settings · Admin for
 admins) and the account card (Install WorkNest when available, Log out) — plus a top bar over
 the content (breadcrumb, **Ask**). On `/work-logs` there is no top bar: **Ask** sits in the sidebar
 (2026-12-10). A button beside the logo **closes the sidebar to a strip of icons** (names on hover) and opens it again;
 the choice is kept on that device (2026-12-17). Below 1024px a slim top header (brand, account menu with
-Dashboard, Tickets, Resources, Whiteboard, Repositories, Favourites and every account page) and a **bottom tab bar**: Tracker ·
+Dashboard, Tickets, Resources, Whiteboard, Study timeline, Repositories, Favourites and every account page) and a **bottom tab bar**: Tracker ·
 Logs · raised **+** (Quick log) · Notes · Ask.
 
 ## 5. Features in detail
@@ -973,6 +974,31 @@ in-house: many tools from day one, in its own hand-drawn look.
   Japanese and Korean handwriting fonts load from Excalidraw's CDN; every other font is WorkNest's own.
   No live collaboration and no Excalidraw AI tools (single-user product, and they would send the
   board elsewhere).
+
+### 5.18 Study timeline (added 2026-12-18)
+
+What to study, in order, up to an exam or deadline. Chosen by the owner from three mockups (a journey feed,
+a month roadmap, subject paths): **subject paths**, with no hours, durations or study streaks — the owner
+didn't want time tracking.
+
+- **Subjects** (`/study`): a card per subject in its colour — name, "N of M chapters finished", its
+  checkpoint ("Final exam · Tue 22 Dec"), a strip with one segment per chapter (finished in the subject's
+  colour, the one in progress in blue) ending in a diamond for the checkpoint, **Now** / **Next**, and how
+  many note pages and resources its chapters link to. The whole card opens the subject. Empty state:
+  **Add a subject**.
+- **Add a subject:** name, one of six colours, an optional checkpoint (what it is, which day) and,
+  optionally, the chapters one per line. The new subject opens straight away.
+- **A subject** (`/study/[subjectId]`): a band with the progress bar, the checkpoint and "N chapters to go",
+  **Details** (rename, colour, checkpoint) and delete (confirmed; chapters go with it, linked pages and
+  resources stay). Below, the chapters as a numbered path down to the checkpoint. A chapter is
+  **Finished** once marked, the first unfinished one is **In progress**, the rest **Not started**.
+- **A chapter**, picked on the path (the one in progress to start with), opens beside it (under it on
+  phones, scrolled into view): its linked **Note pages** (open at that page) and **Resources** (their link,
+  in a new tab, or the library), **Link a page** / **Link a resource** (search your own; ones already
+  linked are left out), remove a link, **Mark as finished** / **Mark not finished**, rename, move up or
+  down, delete. **Add chapters** under the path takes several, one per line, at the end.
+- Links to a trashed notebook's pages are hidden; deleting the page or resource removes the link.
+- Not in Ask, the Dashboard, Favourites or the Kaizen API yet.
 
 ## 6. Non-functional requirements
 

@@ -46,7 +46,7 @@
     ├── components.json        shadcn config (utils alias → @/components/cn)
     ├── prisma/
     │   ├── schema.prisma      the data model (§5)
-    │   ├── migrations/        migrations from init 2026-09-11 → whiteboards (`whiteboard`) 2026-12-18
+    │   ├── migrations/        migrations from init 2026-09-11 → study timeline (`study_timeline`) 2026-12-18
     │   └── seed*.ts           seed scripts (§8)
     ├── scripts/
     │   ├── hosted-db.mjs      migrate (+ optional seed) the hosted DB
@@ -93,6 +93,8 @@ authenticated shell.
 | `/repositories` | `(app)/repositories/page.tsx` | the saved lists (`getGithub`) → `RepositoriesBoard`, which starts a check itself when they are old. The page never calls GitHub, so prefetching it doesn't either; styles `repositories.css` |
 | `/whiteboard` | `(app)/whiteboard/page.tsx` | `WhiteboardLibrary` (`components/whiteboard/`): the boards (no `scene`), and the user's tickets when Tickets is on; styles `whiteboard.css` (shared with the board page) |
 | `/whiteboard/[whiteboardId]` | `(app)/whiteboard/[whiteboardId]/page.tsx` | `WhiteboardEditor` → `excalidraw-canvas.tsx` through `next/dynamic` (`ssr: false`), so Excalidraw loads only here; 404 for a board that isn't the user's |
+| `/study` | `(app)/study/page.tsx` | `StudyOverview` (`components/study/`): subject cards with their chapters and link counts; styles `study.css` (shared with the subject page) |
+| `/study/[subjectId]` | `(app)/study/[subjectId]/page.tsx` | `SubjectPath`: the chapter path, the chosen chapter's panel, and the user's note pages and resources for the link pickers (newest 500 each); 404 for a subject that isn't the user's |
 | `/reports` | `(app)/reports/page.tsx` | `ReportView` (account menu); `?sprint=YYYY-MM-DD` |
 | `/admin` | `(app)/admin/page.tsx` → `components/admin/admin-dashboard.tsx` | Admin-only operations console: totals, searchable account master/detail, password reset, record erasure and account deletion; every action server-guarded by `requireAdmin()` |
 | `/dashboard` | `(app)/dashboard/page.tsx` | landing page (2026-12-11): reads Tracker, logs, tickets, contributions and notes on the server → `DashboardBoard` (`components/dashboard/dashboard-board.tsx`); styles `dashboard.css` + the Tracker's |
@@ -273,6 +275,9 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `actions/whiteboards.ts` | `createWhiteboard` (name, template key, optional ticket), `updateWhiteboard` (name, ticket), `duplicateWhiteboard`, `deleteWhiteboard`. The drawing saves through `PUT /api/whiteboards/[id]` |
 | `lib/whiteboards.ts` | boards: list (never `scene`), get, create/update (a ticket must be the user's own), `saveWhiteboardScene`, duplicate, delete, `listTicketChoices`; `MAX_WHITEBOARD_BYTES` |
 | `lib/whiteboard-templates.ts` | the six starting layouts as Excalidraw element skeletons, plain data (client + server; the server only checks the key) |
+| `actions/study.ts` | Study timeline: `createStudySubject` (with chapters, one per line), `updateStudySubject`, `deleteStudySubject`, `addStudyChapters`, `renameStudyChapter`, `deleteStudyChapter`, `moveStudyChapter` (swaps with the neighbour), `setStudyChapterFinished`, `linkStudyChapter` (page or resource), `unlinkStudyChapter`; each revalidates `/study` and the subject |
+| `lib/study.ts` | subjects, chapters and links: `listStudySubjects`, `getStudySubject`, `listNotePageChoices`, `listResourceChoices`, the writes above; both ends of a link must be the user's (a trashed notebook's page can't be linked, and its links are hidden) |
+| `lib/study-colors.ts` | the six subject colours (key → hex, data like notebook colours; client + server) |
 | `actions/contributions.ts` | create, get (for the Edit popup), update (the whole popup; `steps` carries only the changed ones, so a step the Mac check turned on meanwhile stays), remove; `createMacToken` (returned once), `disconnectMac`; `checkDrupal`, `saveDrupalAccount` |
 
 Client-safe shared modules outside `lib/`: `components/work-log/day-type.ts`,
@@ -296,6 +301,7 @@ User ─┬─ WorkLog ─┬─ Meeting ── MeetingMinutesLink ──► Fol
       ├─ NoteArtifact                        (HTML pages; NotePage JSON points at them by id)
       ├─ Achievement ── AchievementFile      (certificate bytes)
       ├─ Whiteboard ──► Ticket?              (Excalidraw scene JSON; SetNull)
+      ├─ StudySubject ── StudyChapter ── StudyChapterLink ──► NotePage? | Resource?   (Cascade both ways)
       ├─ Resource   ├─ Link   ├─ Task
       └─ Account / Session (Auth.js)         VerificationToken
 ```
@@ -326,6 +332,9 @@ User ─┬─ WorkLog ─┬─ Meeting ── MeetingMinutesLink ──► Fol
 | `Achievement` | `title`, `type` (free text), `status` (`AchievementStatus` InProgress/Completed), `assignedBy?`, `startDate?`/`endDate?` `@db.Date`, `description` |
 | `AchievementFile` | `name`, `mimeType`, `size`, `data Bytes` (≤10 MB); `userId` denormalised for owner-only download. **`data` never selected in lists.** |
 | `Whiteboard` | `title`, `template` (key in `lib/whiteboard-templates.ts`), `scene Json?` (Excalidraw elements, background/grid settings, pictures as data URLs; null until the first save), `preview?` (SVG text for the list, made in the browser, ≤400 KB), `ticketId?` → `Ticket` (`onDelete: SetNull`). **`scene` never selected in lists.** Added 2026-12-18 |
+| `StudySubject` | `name`, `color` (key in `lib/study-colors.ts`), `checkpointLabel?`, `checkpointDate? @db.Date`, `order`. Added 2026-12-18 |
+| `StudyChapter` | `subjectId` → `StudySubject` (Cascade), `title`, `order`, `finishedAt?` (null = not finished; the first unfinished one is "in progress"); `userId` denormalised |
+| `StudyChapterLink` | `chapterId` → `StudyChapter`, exactly one of `notePageId?` → `NotePage` / `resourceId?` → `Resource` (all Cascade; a CHECK constraint in the migration enforces one), unique per chapter and target; `userId` denormalised |
 | `Contribution` | `module`, `project?` (drupal.org machine name), `title`, `issueNumber?` (unique per user; how the Mac check finds its row), `issueUrl?`, `mergeRequest?`, the texts, `folder?`, `branch?`; the steps as dates (`fixedAt`, `pushedAt`, `openedAt`, `commentedAt`, `mergedAt`), `closedAt?`, `heldSteps[]` (unticked by the user), `uncommitted` / `unpushed` (last check), `macSeenAt?`, `removedAt?` (kept as an empty marker so the check doesn't add it back) |
 | `MacConnection` | one per user (`userId` PK): `tokenHash` (unique, SHA-256), `authVersion`, `createdAt`, `lastCheckedAt?` |
 | `DrupalAccount` | one per user (`userId` is the id): `username` on drupal.org, `checkedAt`. Nothing secret |
