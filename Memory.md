@@ -4,7 +4,7 @@
 > (with the *why*), gotchas that cost time before, and a changelog. Newest first in
 > every section. Update rules are in `AGENTS.md` §2.
 >
-> Last synced with the codebase: **2026-12-18**
+> Last synced with the codebase: **2026-12-21**
 
 ---
 
@@ -24,6 +24,13 @@
   take ~4.5 MB — lower the limit or move files to Vercel Blob (free, hard-capped).
 
 ## Decisions
+
+- **2026-12-21 — Claude can make Study timeline subjects (`create_study_subject`).** Owner wanted their Express
+  notes turned into a study timeline through the MCP. One tool makes the whole subject — chapters and their note
+  page links — rather than tools per chapter or link, so one call is one result. Every name is looked up before
+  anything is written and a miss fails the call naming what exists (like `read_note`), so a typo never leaves a
+  half-made subject. It only creates: no edit, finish or delete over MCP, keeping "Claude never changes what you
+  wrote". It always makes a new subject, so the tool tells Claude to check before repeating a name.
 
 - **2026-12-18 — Study timeline is subject paths, with no time tracking.** From three mockups (journey feed, month
   roadmap, subject paths) the owner picked paths and asked for no hours, durations or streaks. A chapter is just
@@ -1555,6 +1562,7 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-21 — Claude MCP: `create_study_subject` makes a Study timeline subject with chapters linked to note pages (a section's pages or named pages) — `lib/claude-study.ts`, `lib/claude-tools.ts`, `lib/validation.ts` (`claudeStudySubjectSchema`)
 - 2026-12-18 — Study timeline: subjects as chapter paths up to an exam or deadline, chapters ticked off and linked to Notes pages and Resources; sidebar and phone menu entry — `app/src/app/(app)/study/`, `app/src/components/study/`, `app/src/actions/study.ts`, `app/src/lib/study.ts`, `app/src/lib/study-colors.ts`, `app/src/lib/validation.ts`, `app/src/components/shell/{nav-items.ts,app-nav.tsx}`, `app/src/app/globals.css`, migration `study_timeline`, PRD §5.18
 - 2026-12-18 — Personal to-dos: length cap lifted (1,000 → 500,000) and Markdown rendered in the saved view; Markdown paste kept as written — `app/src/lib/checklist.ts`, `app/src/lib/validation.ts`, `app/src/components/tracker/{markdown-text.tsx,checklist-body.tsx,checklist-editor.tsx,entry-dialog.tsx,kit.tsx,tabs/personal.tsx}`, `app/src/app/globals.css`
 - 2026-12-18 — Whiteboard templates: sticky-note text visible (own label colour), templates converted from a copy; six dummy boards added to the owner's local account — `app/src/lib/whiteboard-templates.ts`, `app/src/components/whiteboard/excalidraw-canvas.tsx`
