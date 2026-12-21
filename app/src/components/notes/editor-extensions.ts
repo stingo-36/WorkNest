@@ -116,10 +116,14 @@ const Badge = Mark.create({
   },
 });
 
+const CARD_LAYOUTS = ["stack", "row", "flow"] as const;
+const asLayout = (value: unknown) => (CARD_LAYOUTS.includes(value as (typeof CARD_LAYOUTS)[number]) ? (value as string) : "stack");
+
 /**
  * A framed block of other blocks: a pasted card, callout or flow step. `layout:
- * "row"` sets its children side by side (a left-to-right flow) and `plain` drops
- * the frame, for a row that only arranges the cards inside it.
+ * "row"` sets its children side by side (a left-to-right flow), `"flow"` stacks
+ * them in a centred column (a top-to-bottom flow, step cards joined by arrows),
+ * and `plain` drops the frame, for a row that only arranges the cards inside it.
  */
 const Card = Node.create({
   name: "card",
@@ -129,7 +133,7 @@ const Card = Node.create({
   addAttributes() {
     return {
       tone: { default: "neutral", parseHTML: (el) => asTone(el.dataset.card), renderHTML: (attrs) => ({ "data-card": asTone(attrs.tone) }) },
-      layout: { default: "stack", parseHTML: (el) => (el.dataset.layout === "row" ? "row" : "stack"), renderHTML: (attrs) => ({ "data-layout": attrs.layout === "row" ? "row" : "stack" }) },
+      layout: { default: "stack", parseHTML: (el) => asLayout(el.dataset.layout), renderHTML: (attrs) => ({ "data-layout": asLayout(attrs.layout) }) },
       plain: { default: false, parseHTML: (el) => el.hasAttribute("data-plain"), renderHTML: (attrs) => (attrs.plain ? { "data-plain": "" } : {}) },
       align: { default: null, parseHTML: (el) => (el.dataset.align === "center" ? "center" : null), renderHTML: (attrs) => (attrs.align === "center" ? { "data-align": "center" } : {}) },
     };
