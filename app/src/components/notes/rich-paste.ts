@@ -17,15 +17,6 @@
  * - a row of boxes (a left-to-right flow) → a borderless row card;
  * - an arrow icon → an arrow character, so a flow keeps its arrows.
  *
- * ChatGPT's own copy (Cmd+C on its page, 2026-12-21) is different: it writes bare
- * `div`/`p`/`span`/`strong` with no styles or classes, so there is nothing to read
- * colours or frames from. For that, the shapes are recognised by structure alone:
- *
- * - a `div` of two or more step boxes (a bold title line, then a short line or
- *   two) → a top-to-bottom flow: step cards joined by ↓, tinted in turn;
- * - an HTTP method on its own in a `span`/`strong` → a method badge, and a `div`
- *   that starts with one → a lead-badge row; a `div` of such rows → a card.
- *
  * The page's own colours are never kept: tones resolve to tokens, so the result
  * follows light and dark mode. Browser-only (DOMParser); the editor calls it from
  * `transformPastedHTML`.
@@ -198,58 +189,6 @@ function cardTone(el: HTMLElement): CardTone {
   return toneOfPaint(paint(el.style.backgroundColor)) ?? toneOfClass(el.className) ?? "neutral";
 }
 
-/* structure only (ChatGPT's copy has no styles) ------------------------------ */
-
-const METHOD = /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/;
-/** Longest text a flow step holds; anything longer is prose, not a box. */
-const MAX_STEP_CHARS = 200;
-
-/** A `span`/`strong` that is only an HTTP method name, outside code, links, tables and headings. */
-const isMethodWord = (el: HTMLElement) =>
-  /^(SPAN|STRONG|B)$/.test(el.tagName) && METHOD.test(text(el)) && !el.closest("pre, code, a, table, h1, h2, h3, h4, h5, h6, [data-badge]");
-
-/** Its text is all bold: a title line. */
-const isBoldLine = (el: Element) => {
-  const strong = el.matches("strong, b") ? el : el.querySelector("strong, b");
-  return Boolean(strong && text(el) && text(strong) === text(el));
-};
-
-/** A box in a flow: a bold title line, then one or two short lines, nothing heavier. */
-function isStep(el: Element) {
-  if (el.tagName !== "DIV" || text(el).length > MAX_STEP_CHARS) return false;
-  if (el.querySelector("pre, table, ul, ol, img, h1, h2, h3, h4, h5, h6, [data-card]")) return false;
-  const kids = elementChildren(el);
-  if (kids.length < 2 || kids.length > 3) return false;
-  const [title, ...rest] = kids;
-  return isBoldLine(title) && rest.every((k) => /^(SPAN|P|DIV|SMALL|CODE)$/.test(k.tagName) && !isBoldLine(k));
-}
-
-/** The tints a flow's boxes take in turn after the first (which is where it starts). */
-const FLOW_TONES: CardTone[] = ["info", "accent", "warning", "success"];
-
-/** A run of step boxes → a centred top-to-bottom flow: one card per step, ↓ between them. */
-function makeFlow(doc: Document, el: HTMLElement) {
-  const flow = doc.createElement("div");
-  flow.dataset.card = "neutral";
-  flow.dataset.layout = "flow";
-  let step = 0;
-  for (const kid of elementChildren(el)) {
-    if (isStep(kid)) {
-      if (step > 0) flow.insertAdjacentHTML("beforeend", "<p>↓</p>");
-      const box = doc.createElement("div");
-      box.dataset.card = step === 0 ? "neutral" : FLOW_TONES[(step - 1) % FLOW_TONES.length];
-      box.dataset.layout = "stack";
-      box.innerHTML = lines(kid).map((line) => `<p>${line}</p>`).join("");
-      flow.append(box);
-      step++;
-    } else {
-      // a caption under the flow ("Data returns through …")
-      flow.insertAdjacentHTML("beforeend", lines(kid).map((line) => `<p>${line}</p>`).join(""));
-    }
-  }
-  el.replaceWith(flow);
-}
-
 /* rewriting -------------------------------------------------------------- */
 
 function makeBadge(doc: Document, el: HTMLElement, lead = false) {
@@ -347,7 +286,7 @@ function arrowsToText(doc: Document) {
  * HTML with nothing recognisable comes back unchanged.
  */
 export function keepRichPaste(html: string): string {
-  if (typeof DOMParser === "undefined" || !/<(div|span)\b/i.test(html)) return html;
+  if (typeof DOMParser === "undefined" || !/style=|class=/.test(html)) return html;
   const doc = new DOMParser().parseFromString(html, "text/html");
   const all = () => [...doc.body.querySelectorAll<HTMLElement>("*")];
   let changed = false;
@@ -361,19 +300,10 @@ export function keepRichPaste(html: string): string {
     el.replaceWith(makeBadge(doc, el));
     changed = true;
   }
-  // …and unstyled method names, outermost first so `<span><strong>GET</strong></span>` gives one badge.
-  for (const el of all()) {
-    if (!el.isConnected || !isMethodWord(el)) continue;
-    el.replaceWith(makeBadge(doc, el));
-    changed = true;
-  }
 
-  // 2. Rows that start with a badge, before cards claim their parts. Unstyled, a
-  //    `div` that opens with one is a row too.
+  // 2. Rows that start with a badge, before cards claim their parts.
   for (const el of all().reverse()) {
-    if (!el.isConnected) continue;
-    const plainRow = el.tagName === "DIV" && text(el).length <= MAX_STEP_CHARS;
-    if ((isRow(el) || plainRow) && rewriteBadgeRow(doc, el)) changed = true;
+    if (el.isConnected && isRow(el) && rewriteBadgeRow(doc, el)) changed = true;
   }
 
   // 3. Cards, innermost first so a step box inside a card stays a box of its own.
@@ -392,20 +322,6 @@ export function keepRichPaste(html: string): string {
     changed = true;
   }
 
-  // 5. Structure only: step boxes in a bare `div` (at least two, and little else
-  //    beside them) are a flow; a bare `div` of badge rows is a card.
-  for (const el of all().reverse()) {
-    if (!el.isConnected || el.tagName !== "DIV" || el.matches("[data-card]") || el.closest("[data-card]")) continue;
-    const kids = elementChildren(el);
-    const steps = kids.filter(isStep).length;
-    if (steps >= 2 && kids.length - steps <= 2) {
-      makeFlow(doc, el);
-      changed = true;
-    } else if (kids.length >= 2 && kids.every((k) => k.matches("p") && k.querySelector(":scope > [data-badge][data-lead]:first-child"))) {
-      makeCard(doc, el, { framed: true, tone: "neutral", layout: "stack" });
-      changed = true;
-    }
-  }
-
   return changed ? doc.body.innerHTML : html;
 }
+
