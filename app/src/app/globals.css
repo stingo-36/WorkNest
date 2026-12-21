@@ -1309,6 +1309,9 @@ html:not(.dark) body:has(.app-shell) { --c-bg: #ffffff; }
 }
 .note-prose [data-card][data-layout="row"] > * { margin: 0; flex: 0 1 auto; }
 .note-prose [data-card][data-layout="row"] > [data-card] { flex: 1 1 6rem; padding: 0.625rem 0.875rem; }
+/* Panels side by side (a "Without / With" comparison) line up at the top and share the height. */
+.note-prose [data-card][data-layout="row"]:has(> [data-card] > [data-card]) { align-items: stretch; }
+.note-prose [data-card][data-layout="row"] > [data-card]:has(> [data-card]) { flex-basis: 12rem; }
 
 /* A flow laid top to bottom (ChatGPT's "How it works" boxes): a centred column of
    step cards with the arrows between them, each step's second line muted. */
