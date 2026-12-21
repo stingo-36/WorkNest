@@ -4,7 +4,7 @@
 > changes scope, or is retired, update the matching section here (see
 > `AGENTS.md → Keeping the docs current`).
 >
-> Last synced with the codebase: **2026-12-18**
+> Last synced with the codebase: **2026-12-21**
 
 ---
 
@@ -452,7 +452,12 @@ inline (Tab/Enter accepts), while still accepting a new name.
   (also ⌘S / Ctrl+S). Sections are tabs with **+ Section**; **one page is open at a time** on the
   white sheet. Its tools stick to the top in one row: text style, bold to highlight, lists,
   quote, link, code block, table, divider, Claude artifact, undo and redo; *More tools* has
-  alignment, inline code and *Clear formatting*; row and column tools appear inside a table.
+  alignment, inline code and *Clear formatting* (plus *Remove badge* / *Remove box* when the caret is in one);
+  row and column tools appear inside a table. **Pasting a ChatGPT or Claude answer (2026-12-21)** keeps its
+  look: coloured method pills (POST, GET, PUT, PATCH, DELETE…) stay pills, a row led by one keeps its path and
+  description lined up beside it, cards and callouts stay framed (tinted ones keep a tone), and flow boxes keep
+  their arrows, top to bottom or left to right. Colours follow the theme, so they read in light and dark.
+  Icons inside the answer are not kept, and Claude's interactive visuals (drawn in a frame) can't be copied.
   **Page options** moves the page to another section, duplicates or deletes it; moving and
   deleting offer **Undo**. Beside the sheet: the section's name, its options (move left or right,
   duplicate, delete, which asks first), its pages (drag, or the arrows on the open one) and

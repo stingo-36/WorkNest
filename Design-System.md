@@ -5,7 +5,7 @@
 > and `app/src/app/(auth)/auth-motion.css` (login / register). This file explains the system and the rules. If you change a token,
 > update the table here in the same change.
 >
-> Last synced with the codebase: **2026-12-18**
+> Last synced with the codebase: **2026-12-21**
 
 ---
 
@@ -359,6 +359,8 @@ own headings always sit below the reader's titles. Weight 600 throughout.
 | Tables | 14 (`--text-base`) | `.note-prose` |
 | Code block | 13 (`--text-sm`), `--font-mono`, line-height 1.7 | `.note-prose pre` |
 | Inline code | 0.875em, `--font-mono`, no ligatures (0.9em/600 inside headings) | `.note-prose code` |
+| Badge (pasted pill, 2026-12-21) | 0.8em `--font-mono` 600, `--radius-sm`, tint = `--tone` 16% over `--c-surface`, ink = `--tone` 45% into `--c-text` (≥5:1 light and dark). Tones: neutral `--c-text-muted`, info `--c-status-progress`, success `--c-status-completed`, warning `--c-status-testing`, danger `--c-status-blocked`, accent `--c-primary`. A lead badge is 4.75rem wide and its paragraph hangs the next lines under the text | `.note-prose [data-badge]`, `[data-lead]` |
+| Card (pasted card / flow, 2026-12-21) | 1px border (`--tone` 22% into `--c-border`), `--radius-lg`, `--c-surface` (a toned one: `--tone` 9% over it), line-height 1.6; `data-align="center"` centres; `data-layout="row"` is a wrapping flex row (boxes `flex: 1 1 6rem`); `data-plain` drops the frame | `.note-prose [data-card]` |
 Headings `text-wrap: balance`, body `text-wrap: pretty`, numbers `tabular-nums` (all set
 globally in the base layer). Use the `…` character, never `...`. Ticket keys always go
 through the `TicketId` wrapper (`font-mono text-sm font-medium`).

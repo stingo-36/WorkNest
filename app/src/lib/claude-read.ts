@@ -22,7 +22,8 @@ function inline(node: JSONContent): string {
   if (node.type !== "text") return (node.content ?? []).map(inline).join("");
   let value = node.text ?? "";
   const marks = node.marks ?? [];
-  if (marks.some((m) => m.type === "code")) value = `\`${value}\``;
+  // a pasted method pill reads best as code ("`POST` /users"); cards fall through to their blocks
+  if (marks.some((m) => m.type === "code" || m.type === "badge")) value = `\`${value}\``;
   for (const mark of marks) {
     if (mark.type === "bold") value = `**${value}**`;
     if (mark.type === "italic") value = `*${value}*`;
