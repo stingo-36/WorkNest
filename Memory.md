@@ -42,6 +42,11 @@
   card (centred column, ↓ between steps, steps tinted neutral → info → accent → warning → success, since the real
   colours aren't on the clipboard); a `span`/`strong` that is only an HTTP method becomes a method badge. To read a
   real clipboard on macOS: `osascript -e 'the clipboard as «class HTML»'` (hex; strip `«data HTML` and `xxd -r -p`).
+  **Later the same day:** step boxes alone missed other diagram shapes (a "Without SoC / With SoC" comparison with
+  title-only boxes and a panel of four lines). Rather than one rule per shape, any small bare-`div` tree of short
+  lines (≤800 chars, every line ≤140, no code/table/list/heading) now becomes nested cards: two or more multi-line
+  panels side by side are columns, a run of one-line boxes is tinted in turn. The comparison rule was built from a
+  reconstruction in ChatGPT's copy format (the real copy wasn't on the clipboard), so check a real one if it misses.
 
 - **2026-12-18 — Study timeline is subject paths, with no time tracking.** From three mockups (journey feed, month
   roadmap, subject paths) the owner picked paths and asked for no hours, durations or streaks. A chapter is just
@@ -1579,6 +1584,7 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-21 — Notes paste: any small box-only diagram from ChatGPT's copy (e.g. a "Without / With" comparison, title-only boxes) becomes nested cards, panels side by side — `app/src/components/notes/rich-paste.ts`, `app/src/app/globals.css`
 - 2026-12-21 — Notes paste: ChatGPT's real clipboard has no styles, so its step-box diagrams are now recognised by structure (top-to-bottom flow card, ↓ between steps) and bare HTTP method words become badges — `app/src/components/notes/{rich-paste.ts,editor-extensions.ts}`, `app/src/app/globals.css`
 - 2026-12-21 — Notes: pasting a ChatGPT/Claude answer keeps method pills, cards, callouts and flows (badge mark + card node, theme tones, Remove badge / Remove box tools; badges read as code in `read_note`) — `app/src/components/notes/{rich-paste.ts,editor-extensions.ts,RichTextEditor.tsx}`, `app/src/lib/claude-read.ts`, `app/src/app/globals.css`
 - 2026-12-18 — Study timeline: subjects as chapter paths up to an exam or deadline, chapters ticked off and linked to Notes pages and Resources; sidebar and phone menu entry — `app/src/app/(app)/study/`, `app/src/components/study/`, `app/src/actions/study.ts`, `app/src/lib/study.ts`, `app/src/lib/study-colors.ts`, `app/src/lib/validation.ts`, `app/src/components/shell/{nav-items.ts,app-nav.tsx}`, `app/src/app/globals.css`, migration `study_timeline`, PRD §5.18

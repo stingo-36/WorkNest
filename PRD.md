@@ -457,7 +457,8 @@ inline (Tab/Enter accepts), while still accepting a new name.
   look: coloured method pills (POST, GET, PUT, PATCH, DELETE…) stay pills, a row led by one keeps its path and
   description lined up beside it, cards and callouts stay framed (tinted ones keep a tone), and flow boxes keep
   their arrows, top to bottom or left to right. ChatGPT's own copy carries no colours, so its step diagrams
-  ("How it works") are recognised by shape and drawn as a column of tinted boxes joined by ↓. Colours follow
+  ("How it works") are recognised by shape and drawn as a column of tinted boxes joined by ↓, and other
+  box diagrams (a "Without / With" comparison) as boxes inside boxes, side by side where there's room. Colours follow
   the theme, so they read in light and dark.
   Icons inside the answer are not kept, and Claude's interactive visuals (drawn in a frame) can't be copied.
   **Page options** moves the page to another section, duplicates or deletes it; moving and

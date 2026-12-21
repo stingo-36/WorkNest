@@ -24,7 +24,9 @@
  * - a `div` of two or more step boxes (a bold title line, then a short line or
  *   two) → a top-to-bottom flow: step cards joined by ↓, tinted in turn;
  * - an HTTP method on its own in a `span`/`strong` → a method badge, and a `div`
- *   that starts with one → a lead-badge row; a `div` of such rows → a card.
+ *   that starts with one → a lead-badge row; a `div` of such rows → a card;
+ * - any other small `div` tree of short lines and nested boxes (a "Without / With"
+ *   comparison, title-only layer boxes) → nested cards, panels side by side.
  *
  * The page's own colours are never kept: tones resolve to tokens, so the result
  * follows light and dark mode. Browser-only (DOMParser); the editor calls it from
@@ -250,6 +252,66 @@ function makeFlow(doc: Document, el: HTMLElement) {
   el.replaceWith(flow);
 }
 
+/** Most text a box-only diagram holds; more is an answer's prose, not a picture. */
+const MAX_DIAGRAM_CHARS = 800;
+/** Longest single line in a diagram box. */
+const MAX_DIAGRAM_LINE = 140;
+
+/** A `div` with real content, not a wrapper around exactly one other `div`. */
+const isWrapper = (el: Element) => {
+  const kids = elementChildren(el);
+  return kids.length === 1 && kids[0].tagName === "DIV" && text(kids[0]) === text(el);
+};
+
+/**
+ * A bare `div` tree of short lines and nested boxes, the shape ChatGPT's copy
+ * leaves of a diagram (a comparison, a stack of layers…). Answers' own prose,
+ * tables, code, lists and headings never sit in one, so their wrappers don't match.
+ */
+function isDiagramTree(el: Element) {
+  if (el.tagName !== "DIV" || el.closest("[data-card], pre, table, li")) return false;
+  const all = text(el);
+  if (!all || all.length > MAX_DIAGRAM_CHARS || isWrapper(el)) return false;
+  if (el.querySelector("pre, table, ul, ol, h1, h2, h3, h4, h5, h6, img, blockquote, hr")) return false;
+  if (elementChildren(el).length < 2 || !el.querySelector(":scope div")) return false;
+  // every line is short: a long paragraph means this is text, not boxes
+  return [...el.querySelectorAll("p, span, div")].every((n) => n.querySelector("p, div") || text(n).length <= MAX_DIAGRAM_LINE);
+}
+
+/** A box that is a panel of its own (a title and more), rather than a one-line label. */
+const isPanel = (el: Element) => el.tagName === "DIV" && elementChildren(el).length >= 2;
+
+/**
+ * A diagram tree → nested cards, centred: each `div` a box, each line a paragraph.
+ * Two or more panels side by side are columns (a comparison); a run of two or more
+ * one-line boxes is tinted in turn, like a flow's steps.
+ */
+function diagramCard(doc: Document, el: Element, depth: number): HTMLElement {
+  while (isWrapper(el)) el = elementChildren(el)[0];
+  const card = doc.createElement("div");
+  const kids = elementChildren(el);
+  const panels = kids.filter(isPanel);
+  const columns = panels.length >= 2 && kids.length - panels.length <= 1;
+  card.dataset.card = "neutral";
+  card.dataset.layout = columns ? "row" : "stack";
+  card.dataset.align = "center";
+  // the outer frame of a comparison is the two columns' own
+  if (depth === 0 && columns) card.dataset.plain = "";
+  const boxes = kids.filter((k) => k.tagName === "DIV" && !isPanel(k));
+  let tint = 0;
+  for (const node of [...el.childNodes]) {
+    if (node instanceof Element && node.tagName === "DIV" && text(node)) {
+      const box = diagramCard(doc, node, depth + 1);
+      if (boxes.length >= 2 && !isPanel(node)) box.dataset.card = FLOW_TONES[tint++ % FLOW_TONES.length];
+      card.append(box);
+    } else if ((node.textContent ?? "").trim()) {
+      const lineHtml = node instanceof Element ? lines(node) : [node.textContent!.trim()];
+      card.insertAdjacentHTML("beforeend", lineHtml.map((line) => `<p>${line}</p>`).join(""));
+    }
+  }
+  return card;
+}
+
 /* rewriting -------------------------------------------------------------- */
 
 function makeBadge(doc: Document, el: HTMLElement, lead = false) {
@@ -405,6 +467,14 @@ export function keepRichPaste(html: string): string {
       makeCard(doc, el, { framed: true, tone: "neutral", layout: "stack" });
       changed = true;
     }
+  }
+
+  // 6. Any other bare box-only `div` tree (a comparison, title-only layer boxes, a
+  //    panel with a list of lines): outermost first, so the whole picture is one card.
+  for (const el of all()) {
+    if (!el.isConnected || !isDiagramTree(el)) continue;
+    el.replaceWith(diagramCard(doc, el, 0));
+    changed = true;
   }
 
   return changed ? doc.body.innerHTML : html;
