@@ -456,7 +456,9 @@ inline (Tab/Enter accepts), while still accepting a new name.
   row and column tools appear inside a table. **Pasting a ChatGPT or Claude answer (2026-12-21)** keeps its
   look: coloured method pills (POST, GET, PUT, PATCH, DELETE…) stay pills, a row led by one keeps its path and
   description lined up beside it, cards and callouts stay framed (tinted ones keep a tone), and flow boxes keep
-  their arrows, top to bottom or left to right. Colours follow the theme, so they read in light and dark.
+  their arrows, top to bottom or left to right. ChatGPT's own copy carries no colours, so its step diagrams
+  ("How it works") are recognised by shape and drawn as a column of tinted boxes joined by ↓. Colours follow
+  the theme, so they read in light and dark.
   Icons inside the answer are not kept, and Claude's interactive visuals (drawn in a frame) can't be copied.
   **Page options** moves the page to another section, duplicates or deletes it; moving and
   deleting offer **Undo**. Beside the sheet: the section's name, its options (move left or right,

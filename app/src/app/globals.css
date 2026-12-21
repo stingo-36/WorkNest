@@ -1310,6 +1310,20 @@ html:not(.dark) body:has(.app-shell) { --c-bg: #ffffff; }
 .note-prose [data-card][data-layout="row"] > * { margin: 0; flex: 0 1 auto; }
 .note-prose [data-card][data-layout="row"] > [data-card] { flex: 1 1 6rem; padding: 0.625rem 0.875rem; }
 
+/* A flow laid top to bottom (ChatGPT's "How it works" boxes): a centred column of
+   step cards with the arrows between them, each step's second line muted. */
+.note-prose [data-card][data-layout="flow"] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  text-align: center;
+}
+.note-prose [data-card][data-layout="flow"] > * { margin: 0; }
+.note-prose [data-card][data-layout="flow"] > [data-card] { width: min(100%, 22rem); padding: 0.625rem 1rem; }
+.note-prose [data-card][data-layout="flow"] > [data-card] > * + * { margin-top: 0.125em; color: var(--c-text-muted); }
+.note-prose [data-card][data-layout="flow"] > p { line-height: 1.4; color: var(--c-text-muted); }
+
 /* code blocks ------------------------------------------------------------- */
 
 /*
