@@ -189,6 +189,19 @@ _Avoid_: sync, scanner, agent
 A GitHub repository the **Owner** can see through a connected token. WorkNest only lists it.
 _Avoid_: repo (in UI copy), project
 
+**Study subject**:
+Something the **Owner** is studying, laid out as **Chapters** in order up to its **Checkpoint**.
+_Avoid_: course (that's an **Achievement**), module, class
+
+**Chapter**:
+One step of a **Study subject**: finished, in progress (the first unfinished one) or not started.
+It can link to **Notebook** pages and **Resources**.
+_Avoid_: topic, lesson, unit
+
+**Checkpoint**:
+What a **Study subject**'s path ends at, an exam or deadline, with its day.
+_Avoid_: milestone, due date (that's a to-do's)
+
 **Favourites**:
 The one place that gathers everything **Pinned** across WorkNest.
 _Avoid_: starred, bookmarks

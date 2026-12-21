@@ -6,7 +6,9 @@ import {
 import { PERSONAL_MAX } from "@/lib/checklist";
 import { CONTRIBUTION_STEP_KEYS } from "@/lib/contribution-steps";
 import { looksLikeHtml } from "@/lib/note-artifacts";
+import { STUDY_COLOR_KEYS } from "@/lib/study-colors";
 import { tiptapContent } from "@/lib/notes";
+import { WHITEBOARD_TEMPLATE_KEYS } from "@/lib/whiteboard-templates";
 import {
   WORKFLOW_STATUS_ORDER,
   type WorkflowStatus,
@@ -771,6 +773,46 @@ export const achievementIdSchema = z.object({ achievementId: idSchema });
 
 export const achievementFileIdSchema = z.object({ fileId: idSchema });
 
+// --- whiteboards --------------------------------------------------------------
+
+/** Blank or null = no ticket. The ticket's owner is checked in lib/whiteboards.ts. */
+const optionalTicketRef = z
+  .string()
+  .trim()
+  .max(64)
+  .nullable()
+  .optional()
+  .transform((s) => s || null);
+
+export const createWhiteboardSchema = z.object({
+  title: cleanLine(120),
+  template: z.enum(WHITEBOARD_TEMPLATE_KEYS),
+  ticketId: optionalTicketRef,
+});
+
+export const updateWhiteboardSchema = z.object({
+  whiteboardId: idSchema,
+  title: cleanLine(120),
+  ticketId: optionalTicketRef,
+});
+
+export const whiteboardIdSchema = z.object({ whiteboardId: idSchema });
+
+/**
+ * What the editor saves (PUT /api/whiteboards/[id]). Elements, view settings and
+ * images stay Excalidraw's own shapes (checked loosely: objects, with limits); the
+ * editor runs them through Excalidraw's `restore` again when the board opens.
+ */
+export const whiteboardSceneSchema = z.object({
+  scene: z.object({
+    elements: z.array(z.record(z.string(), z.unknown())).max(20000),
+    appState: z.record(z.string(), z.unknown()),
+    files: z.record(z.string().max(100), z.record(z.string(), z.unknown())),
+  }),
+  /** An SVG picture for the list; dropped when too large. */
+  preview: z.string().max(400_000).nullable(),
+});
+
 // --- contributions -----------------------------------------------------------
 
 /** A drupal.org issue as a link, or just its number ("#3575564"). Blank = none. */
@@ -1016,3 +1058,47 @@ export const artifactDestinationSchema = z.object({
   replace: z.boolean().optional().describe("If the section already has a page with this title, swap the artifact on it and keep the user's notes. Only when the user asked to update it."),
 });
 export type ArtifactDestination = z.infer<typeof artifactDestinationSchema>;
+
+// --- study timeline ------------------------------------------------------------
+
+/** "One chapter per line" from a textarea: blank lines dropped, spaces collapsed. */
+const chapterLines = z
+  .string()
+  .max(8000)
+  .transform((text) => text.split(/\r?\n/).map((line) => line.trim().replace(/\s+/g, " ")).filter(Boolean))
+  .pipe(z.array(z.string().max(120, "Keep each chapter under 120 characters")).max(60, "Add up to 60 chapters at a time"));
+
+const studySubjectFields = {
+  name: cleanLine(120),
+  color: z.enum(STUDY_COLOR_KEYS),
+  checkpointLabel: optionalCleanLine(60),
+  checkpointDate: optionalDayKey,
+};
+
+export const createStudySubjectSchema = z.object({ ...studySubjectFields, chapters: chapterLines });
+
+export const updateStudySubjectSchema = z.object({ subjectId: idSchema, ...studySubjectFields });
+
+export const studySubjectIdSchema = z.object({ subjectId: idSchema });
+
+export const addStudyChaptersSchema = z.object({
+  subjectId: idSchema,
+  chapters: chapterLines.refine((titles) => titles.length > 0, "Write at least one chapter"),
+});
+
+export const renameStudyChapterSchema = z.object({ chapterId: idSchema, title: cleanLine(120) });
+
+export const studyChapterIdSchema = z.object({ chapterId: idSchema });
+
+export const moveStudyChapterSchema = z.object({ chapterId: idSchema, direction: z.enum(["up", "down"]) });
+
+export const setStudyChapterFinishedSchema = z.object({ chapterId: idSchema, finished: z.boolean() });
+
+/** Attach a Notes page or a Resource. Ownership of both ends is checked in lib/study.ts. */
+export const linkStudyChapterSchema = z.object({
+  chapterId: idSchema,
+  kind: z.enum(["page", "resource"]),
+  targetId: idSchema,
+});
+
+export const studyChapterLinkIdSchema = z.object({ linkId: idSchema });

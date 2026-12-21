@@ -166,6 +166,10 @@ model User {
   contributions           Contribution[]
   macConnection           MacConnection?
   drupalAccount           DrupalAccount?
+  whiteboards             Whiteboard[]
+  studySubjects           StudySubject[]
+  studyChapters           StudyChapter[]
+  studyChapterLinks       StudyChapterLink[]
 
   @@index([email])
 }
@@ -327,6 +331,7 @@ model Ticket {
   updates        TicketWorkUpdate[]
   historyEntries TicketHistoryEntry[]
   tasks          Task[]
+  whiteboards    Whiteboard[]
 
   @@unique([userId, ticketId])
   @@index([userId])
@@ -592,9 +597,11 @@ model NotePage {
   /// position within the section
   order     Int
 
-  section   NoteSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  section    NoteSection        @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+  /// Study timeline chapters this page is linked to.
+  studyLinks StudyChapterLink[]
 
   @@index([sectionId])
   @@index([sectionId, order])
@@ -658,7 +665,9 @@ model Resource {
   /// The original Gmail message timestamp, separate from when this resource was imported.
   sourceEmailDate DateTime?
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Study timeline chapters this resource is linked to.
+  studyLinks StudyChapterLink[]
 
   @@index([userId])
   @@index([userId, favorite])
@@ -925,4 +934,96 @@ model SprintReport {
 
   @@unique([userId, sprintStart, endDate])
   @@index([userId])
+}
+
+/// A drawing board (/whiteboard, 2026-12-18). The canvas is Excalidraw; `scene` is its
+/// saved elements, the few view settings worth keeping, and pasted images (`files`, as
+/// data URLs). Null until the first save: the editor then draws the `template` it was
+/// started from. Saved through /api/whiteboards/[id] (scenes with images pass 1 MB).
+model Whiteboard {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  /// Which starting layout it was made from ("blank", "architecture", …). See lib/whiteboard-templates.ts.
+  template  String   @default("blank")
+  scene     Json?
+  /// A small SVG picture of the board for the list, made in the browser on save (images left out).
+  preview   String?  @db.Text
+  /// The ticket this board is about, if any. Deleting the ticket keeps the board.
+  ticketId  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ticket Ticket? @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+
+  @@index([userId, updatedAt])
+  @@index([ticketId])
+}
+
+// --- Study timeline (/study, 2026-12-18) -------------------------------------------
+// A subject is a path of chapters that ends at a checkpoint (an exam or deadline).
+// A chapter is finished when `finishedAt` is set; the first unfinished one is "in progress".
+
+model StudySubject {
+  id              String    @id @default(cuid())
+  userId          String
+  name            String
+  /// A key from lib/study-colors.ts ("blue", "rose", …).
+  color           String    @default("blue")
+  /// What the path ends at, e.g. "Final exam". Null = no checkpoint yet.
+  checkpointLabel String?
+  /// The checkpoint's calendar day (UTC midnight, like WorkLog.date).
+  checkpointDate  DateTime? @db.Date
+  /// Position on the overview.
+  order           Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chapters StudyChapter[]
+
+  @@index([userId, order])
+}
+
+model StudyChapter {
+  id         String    @id @default(cuid())
+  userId     String
+  subjectId  String
+  title      String
+  /// Position on the subject's path.
+  order      Int
+  /// When it was marked finished; null = not finished.
+  finishedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user    User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject StudySubject       @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  links   StudyChapterLink[]
+
+  @@index([userId])
+  @@index([subjectId, order])
+}
+
+/// A Notes page or a Resource attached to a chapter. Exactly one of the two is set.
+/// Deleting the page or resource removes the link, never the chapter.
+model StudyChapterLink {
+  id         String   @id @default(cuid())
+  userId     String
+  chapterId  String
+  notePageId String?
+  resourceId String?
+  createdAt  DateTime @default(now())
+
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chapter  StudyChapter @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  notePage NotePage?    @relation(fields: [notePageId], references: [id], onDelete: Cascade)
+  resource Resource?    @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@unique([chapterId, notePageId])
+  @@unique([chapterId, resourceId])
+  @@index([userId])
+  @@index([notePageId])
+  @@index([resourceId])
 }

@@ -46,16 +46,18 @@
     ├── components.json        shadcn config (utils alias → @/components/cn)
     ├── prisma/
     │   ├── schema.prisma      the data model (§5)
-    │   ├── migrations/        migrations from init 2026-09-11 → README descriptions (`github_about`) 2026-12-17
+    │   ├── migrations/        migrations from init 2026-09-11 → study timeline (`study_timeline`) 2026-12-18
     │   └── seed*.ts           seed scripts (§8)
     ├── scripts/
     │   ├── hosted-db.mjs      migrate (+ optional seed) the hosted DB
-    │   └── vercel-build.mjs   Vercel's build: Production migrates, then `next build`
+    │   ├── vercel-build.mjs   Vercel's build: Production migrates, then `next build`
+    │   └── copy-excalidraw-assets.mjs  postinstall: Excalidraw's fonts → public/excalidraw/fonts (git-ignored)
     ├── public/
     │   ├── home/              3D character art: hero-1…4.webp, recap-avatar.webp, auth art
     │   ├── icons/             install icons: 192, 512 and Android maskable 512
     │   ├── sw.js              network-only service worker + offline fallback
-    │   └── offline.html       standalone offline screen (no private data)
+    │   ├── offline.html       standalone offline screen (no private data)
+    │   └── excalidraw/fonts/  copied on install for the Whiteboard (not in git)
     └── src/
         ├── proxy.ts           route protection (§4)
         ├── app/               routes (§3)
@@ -89,6 +91,10 @@ authenticated shell.
 | `/contributions` | `(app)/contributions/page.tsx` | `ContributionsBoard` |
 | `/contributions/[contributionId]` | `(app)/contributions/[contributionId]/page.tsx` | `ContributionDetails` |
 | `/repositories` | `(app)/repositories/page.tsx` | the saved lists (`getGithub`) → `RepositoriesBoard`, which starts a check itself when they are old. The page never calls GitHub, so prefetching it doesn't either; styles `repositories.css` |
+| `/whiteboard` | `(app)/whiteboard/page.tsx` | `WhiteboardLibrary` (`components/whiteboard/`): the boards (no `scene`), and the user's tickets when Tickets is on; styles `whiteboard.css` (shared with the board page) |
+| `/whiteboard/[whiteboardId]` | `(app)/whiteboard/[whiteboardId]/page.tsx` | `WhiteboardEditor` → `excalidraw-canvas.tsx` through `next/dynamic` (`ssr: false`), so Excalidraw loads only here; 404 for a board that isn't the user's |
+| `/study` | `(app)/study/page.tsx` | `StudyOverview` (`components/study/`): subject cards with their chapters and link counts; styles `study.css` (shared with the subject page) |
+| `/study/[subjectId]` | `(app)/study/[subjectId]/page.tsx` | `SubjectPath`: the chapter path, the chosen chapter's panel, and the user's note pages and resources for the link pickers (newest 500 each); 404 for a subject that isn't the user's |
 | `/reports` | `(app)/reports/page.tsx` | `ReportView` (account menu); `?range=YYYY-MM-DD..YYYY-MM-DD`, or `?sprint=YYYY-MM-DD` for a sprint |
 | `/admin` | `(app)/admin/page.tsx` → `components/admin/admin-dashboard.tsx` | Admin-only operations console: totals, searchable account master/detail, password reset, record erasure and account deletion; every action server-guarded by `requireAdmin()` |
 | `/dashboard` | `(app)/dashboard/page.tsx` | landing page (2026-12-11): reads Tracker, logs, tickets, contributions and notes on the server → `DashboardBoard` (`components/dashboard/dashboard-board.tsx`); styles `dashboard.css` + the Tracker's |
@@ -110,6 +116,7 @@ authenticated shell.
 | `POST /api/contributions/check` | route handler | the Mac check's report (JSON, ≤512 KB, `macCheckSchema`) → `{ added, checked }`. Public to the proxy; needs the bearer token from Contributions → Connect your Mac, else 401. Then runs `checkDrupal` with `after()` |
 | `POST /api/work-logs/[workLogId]/ai-refresh` | route handler | with `wait` (Work Logs page after a save; `force` = rewrite anyway) it generates before answering; otherwise the leave-the-editor beacon: 202 now, then `after()` regenerates the AI summary/title if the content changed (not sent after Finish day: the read page's `?finished=1` refreshes a stale summary instead) |
 | `GET /api/attachments/[attachmentId]` | route handler | owner-only download |
+| `PUT /api/whiteboards/[whiteboardId]` | route handler | the board's autosave: `{ scene: { elements, appState, files }, preview }` (`whiteboardSceneSchema`, ≤4 MB, under Vercel's 4.5 MB body limit) → `{ ok }`; 413 with a message when too big. Not an action: pictures pass the 1 MB action limit |
 | `POST /api/achievements/[achievementId]/files` | route handler | certificate upload (field `files`) |
 | `GET /api/achievement-files/[fileId]` | route handler | owner-only certificate download |
 | `POST /api/mobile/connect` | route handler | Kaizen phone link: `{ email, password }` → `{ token, email, name }` (Tracker-only bearer token, no cookie) |
@@ -265,6 +272,12 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `actions/quick-log.ts` | `getWorkLogTemplate`, `draftQuickLog` (no writes; AI failure → `AI_UNAVAILABLE`), `applyQuickLog` (re-validated draft; revalidates work logs, tickets, tracker) |
 | `components/reports/report-format.ts` | client-safe: parse report Markdown → title/sections/groups; `reportToHtml` (doc-styled clipboard HTML), `reportToText`, `reportOutline` (lines for the small pages) |
 | `actions/achievements.ts` | create, update, delete achievement; delete achievement file |
+| `actions/whiteboards.ts` | `createWhiteboard` (name, template key, optional ticket), `updateWhiteboard` (name, ticket), `duplicateWhiteboard`, `deleteWhiteboard`. The drawing saves through `PUT /api/whiteboards/[id]` |
+| `lib/whiteboards.ts` | boards: list (never `scene`), get, create/update (a ticket must be the user's own), `saveWhiteboardScene`, duplicate, delete, `listTicketChoices`; `MAX_WHITEBOARD_BYTES` |
+| `lib/whiteboard-templates.ts` | the six starting layouts as Excalidraw element skeletons, plain data (client + server; the server only checks the key) |
+| `actions/study.ts` | Study timeline: `createStudySubject` (with chapters, one per line), `updateStudySubject`, `deleteStudySubject`, `addStudyChapters`, `renameStudyChapter`, `deleteStudyChapter`, `moveStudyChapter` (swaps with the neighbour), `setStudyChapterFinished`, `linkStudyChapter` (page or resource), `unlinkStudyChapter`; each revalidates `/study` and the subject |
+| `lib/study.ts` | subjects, chapters and links: `listStudySubjects`, `getStudySubject`, `listNotePageChoices`, `listResourceChoices`, the writes above; both ends of a link must be the user's (a trashed notebook's page can't be linked, and its links are hidden) |
+| `lib/study-colors.ts` | the six subject colours (key → hex, data like notebook colours; client + server) |
 | `actions/contributions.ts` | create, get (for the Edit popup), update (the whole popup; `steps` carries only the changed ones, so a step the Mac check turned on meanwhile stays), remove; `createMacToken` (returned once), `disconnectMac`; `checkDrupal`, `saveDrupalAccount` |
 
 Client-safe shared modules outside `lib/`: `components/work-log/day-type.ts`,
@@ -287,6 +300,8 @@ User ─┬─ WorkLog ─┬─ Meeting ── MeetingMinutesLink ──► Fol
       ├─ Note ── NoteSection ── NotePage     (TipTap JSON)
       ├─ NoteArtifact                        (HTML pages; NotePage JSON points at them by id)
       ├─ Achievement ── AchievementFile      (certificate bytes)
+      ├─ Whiteboard ──► Ticket?              (Excalidraw scene JSON; SetNull)
+      ├─ StudySubject ── StudyChapter ── StudyChapterLink ──► NotePage? | Resource?   (Cascade both ways)
       ├─ Resource   ├─ Link   ├─ Task
       └─ Account / Session (Auth.js)         VerificationToken
 ```
@@ -316,6 +331,10 @@ User ─┬─ WorkLog ─┬─ Meeting ── MeetingMinutesLink ──► Fol
 | `SprintReport` | one per `(userId, sprintStart, endDate)` (both `@db.Date`, UTC midnight like `WorkLog.date`; any From–To since 2026-12-17, older rows got their sprint's last day); `content` (Markdown), `model?` (null = built), `generatedAt`, `editedAt?` (owner edited the text; cleared on regenerate) |
 | `Achievement` | `title`, `type` (free text), `status` (`AchievementStatus` InProgress/Completed), `assignedBy?`, `startDate?`/`endDate?` `@db.Date`, `description` |
 | `AchievementFile` | `name`, `mimeType`, `size`, `data Bytes` (≤10 MB); `userId` denormalised for owner-only download. **`data` never selected in lists.** |
+| `Whiteboard` | `title`, `template` (key in `lib/whiteboard-templates.ts`), `scene Json?` (Excalidraw elements, background/grid settings, pictures as data URLs; null until the first save), `preview?` (SVG text for the list, made in the browser, ≤400 KB), `ticketId?` → `Ticket` (`onDelete: SetNull`). **`scene` never selected in lists.** Added 2026-12-18 |
+| `StudySubject` | `name`, `color` (key in `lib/study-colors.ts`), `checkpointLabel?`, `checkpointDate? @db.Date`, `order`. Added 2026-12-18 |
+| `StudyChapter` | `subjectId` → `StudySubject` (Cascade), `title`, `order`, `finishedAt?` (null = not finished; the first unfinished one is "in progress"); `userId` denormalised |
+| `StudyChapterLink` | `chapterId` → `StudyChapter`, exactly one of `notePageId?` → `NotePage` / `resourceId?` → `Resource` (all Cascade; a CHECK constraint in the migration enforces one), unique per chapter and target; `userId` denormalised |
 | `Contribution` | `module`, `project?` (drupal.org machine name), `title`, `issueNumber?` (unique per user; how the Mac check finds its row), `issueUrl?`, `mergeRequest?`, the texts, `folder?`, `branch?`; the steps as dates (`fixedAt`, `pushedAt`, `openedAt`, `commentedAt`, `mergedAt`), `closedAt?`, `heldSteps[]` (unticked by the user), `uncommitted` / `unpushed` (last check), `macSeenAt?`, `removedAt?` (kept as an empty marker so the check doesn't add it back) |
 | `MacConnection` | one per user (`userId` PK): `tokenHash` (unique, SHA-256), `authVersion`, `createdAt`, `lastCheckedAt?` |
 | `DrupalAccount` | one per user (`userId` is the id): `username` on drupal.org, `checkedAt`. Nothing secret |
@@ -398,7 +417,7 @@ App (`/app/package.json`):
 |---|---|
 | `dev` / `build` / `start` / `lint` | Next + ESLint |
 | `typecheck` | `next typegen && tsc --noEmit` — typegen first so `LayoutProps` etc. exist on a fresh clone |
-| `postinstall` | `prisma generate` (required — client is gitignored) |
+| `postinstall` | `prisma generate` (required — client is gitignored), then `scripts/copy-excalidraw-assets.mjs` (Excalidraw's fonts into `public/excalidraw/fonts`, minus the 12 MB CJK family) |
 | `db:migrate` / `db:reset` / `db:studio` | Prisma |
 | `db:seed` | `prisma/seed.ts` — demo user + multi-entry ticket history |
 | `db:seed:bulk`, `db:seed:fill`, `db:seed:notes` | older bulk/fill/notes seeds (`fill [-- email days]` also tops up *empty* auto-created logs in the window) |

@@ -1,0 +1,76 @@
+/* Whiteboard in Graphite and ice (2026-12-18). The list is the Favourites' calm white
+   cards; a board page gives the canvas every pixel the shell leaves. Excalidraw keeps its
+   own look inside `.wb-canvas`. Scoped to `.wb` / `.wb-editor`. */
+.wb { min-width: 0; color: var(--c-text); font-size: var(--text-base); }
+.wb-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+.wb-head p { color: var(--c-text-muted); }
+.app-shell main .wb h1 { font-size: var(--page-title-size); font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
+.wb-new { display: inline-flex; min-height: 2.75rem; flex: none; cursor: pointer; align-items: center; gap: 0.5rem; padding: 0 1.125rem; border-radius: 0.75rem; background: var(--c-primary); color: var(--c-primary-fg); font-weight: 600; transition: background-color 150ms; }
+.wb-new:hover { background: var(--c-primary-hover); }
+.wb-new svg { width: 1.125rem; height: 1.125rem; }
+
+.wb-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.wb-card { position: relative; display: flex; min-width: 0; flex-direction: column; overflow: hidden; border: 1px solid var(--c-tk-rule); border-radius: 1rem; background: var(--c-surface); transition: box-shadow 150ms, border-color 150ms; }
+.wb-card:hover { border-color: var(--c-border-strong); box-shadow: var(--sh-card-hover); }
+.wb-card:focus-within { border-color: var(--c-ring); }
+.wb-thumb { position: relative; display: grid; aspect-ratio: 16 / 9; place-items: center; overflow: hidden; border-bottom: 1px solid var(--c-tk-rule); background: var(--c-card-tint); }
+/* The picture is always drawn light, so it sits on white in both themes. */
+.wb-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #ffffff; }
+.wb-thumb span { color: var(--c-text-muted); font-size: var(--text-sm); }
+.wb-card-body { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 0.25rem; padding: 0.875rem 1rem 0.25rem; }
+.app-shell main .wb-card h2 { font-family: var(--font-heading); font-size: 1.1875rem; font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; overflow-wrap: anywhere; }
+.wb-card h2 a::after { position: absolute; inset: 0; content: ""; }
+.wb-card h2 a:focus-visible { outline: none; }
+.wb-card p { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.625rem; color: var(--c-text-muted); font-size: var(--text-sm); }
+.wb-card-actions { position: relative; z-index: 1; display: flex; justify-content: flex-end; gap: 0.125rem; padding: 0 0.5rem 0.5rem; }
+.wb-card-actions button { display: grid; width: 2.75rem; height: 2.75rem; cursor: pointer; place-items: center; border-radius: 0.75rem; transition: background-color 150ms; }
+.wb-card-actions button:hover { background: var(--c-surface-2); }
+.wb-card-actions svg { width: 1.125rem; height: 1.125rem; }
+
+/* New board: the template tiles. */
+.wb-templates { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+.wb-template { position: relative; display: flex; min-height: 4rem; cursor: pointer; align-items: center; gap: 0.75rem; padding: 0.625rem 2.5rem 0.625rem 0.625rem; border: 1px solid var(--c-tk-rule); border-radius: 0.875rem; background: var(--c-surface); transition: border-color 150ms, background-color 150ms; }
+.wb-template:hover { border-color: var(--c-border-strong); }
+.wb-template:has(:focus-visible) { outline: 2px solid var(--c-ring); outline-offset: 2px; }
+.wb-template.is-on { border-color: var(--c-primary); background: var(--c-primary-subtle); }
+.wb-template b { display: block; color: var(--c-text); font-weight: 600; }
+.wb-template b + span { display: block; color: var(--c-text-muted); font-size: var(--text-sm); }
+.wb-template-icon { display: grid; width: 2.5rem; height: 2.5rem; flex: none; place-items: center; border-radius: 0.75rem; background: var(--c-surface-2); color: var(--c-text); }
+.wb-template.is-on .wb-template-icon { background: var(--c-primary); color: var(--c-primary-fg); }
+.wb-template-icon svg { width: 1.25rem; height: 1.25rem; }
+.wb-template-tick { position: absolute; top: 50%; right: 0.875rem; width: 1.125rem; height: 1.125rem; color: var(--c-accent-text); transform: translateY(-50%); }
+
+/* A board: the bar, then the canvas down to the bottom of the screen. */
+.wb-editor { display: flex; height: calc(100dvh - var(--dock-clearance) - 3rem); min-height: 26rem; flex-direction: column; gap: 0.75rem; color: var(--c-text); }
+.wb-bar { display: flex; min-width: 0; align-items: center; gap: 0.75rem; }
+.app-shell main .wb-bar h1 { font-family: var(--font-heading); font-size: 1.375rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-ticket { display: flex; min-width: 0; align-items: baseline; gap: 0.5rem; color: var(--c-text-muted); font-size: var(--text-sm); }
+.wb-ticket span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-back, .wb-details { display: inline-flex; min-width: 2.75rem; min-height: 2.75rem; flex: none; cursor: pointer; align-items: center; justify-content: center; gap: 0.5rem; border-radius: 0.75rem; color: var(--c-text); font-weight: 600; transition: background-color 150ms; }
+.wb-details { padding: 0 0.875rem; border: 1px solid var(--c-tk-rule); background: var(--c-surface); }
+.wb-back:hover, .wb-details:hover { background: var(--c-surface-2); }
+.wb-back svg, .wb-details svg { width: 1.125rem; height: 1.125rem; }
+.wb-canvas { position: relative; min-height: 0; flex: 1; overflow: hidden; border: 1px solid var(--c-tk-rule); border-radius: 1rem; background: var(--c-surface); }
+.wb-loading { display: flex; height: 100%; align-items: center; justify-content: center; gap: 0.5rem; color: var(--c-text-muted); }
+.wb-loading svg { width: 1.125rem; height: 1.125rem; }
+
+/* Phones: the board needs the room more than the tab bar does (Notes' editor does the same). */
+@media (max-width: 47.99rem) {
+  .app-shell:has(.wb-editor) .app-tabbar { display: none; }
+  .app-shell:has(.wb-editor) main#main { padding-bottom: 0.75rem; }
+  .wb-editor { height: calc(100dvh - var(--dock-clearance) - 2.75rem); }
+}
+@media (min-width: 48rem) {
+  .wb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wb-templates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .wb-editor { height: calc(100dvh - var(--dock-clearance) - var(--tabbar-h) - env(safe-area-inset-bottom) - 4.5rem); }
+}
+@media (min-width: 64rem) {
+  .wb-editor { height: calc(100dvh - 3.5rem); }
+}
+@media (min-width: 80rem) {
+  .wb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .wb-templates { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
