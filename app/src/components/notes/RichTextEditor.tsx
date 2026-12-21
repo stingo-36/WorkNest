@@ -51,6 +51,7 @@ import { ArtifactBlock, ArtifactContext } from "./ArtifactBlock";
 const ArtifactDialog = dynamic(() => import("./ArtifactDialog").then((m) => m.ArtifactDialog));
 import { CodeBlock } from "./CodeBlock";
 import { buildNoteExtensions, EMPTY_NOTE_DOC, type ArtifactAttrs } from "./editor-extensions";
+import { keepRichPaste } from "./rich-paste";
 
 export type RichTextEditorProps = {
   /** TipTap JSON document. Anything falsy starts an empty note. */
@@ -200,6 +201,17 @@ function LinkRow({ editor, onClose }: { editor: Editor; onClose: () => void }) {
   );
 }
 
+/** Takes the innermost card around the caret away, keeping everything that was in it. */
+function unwrapCard(editor: Editor) {
+  const { $from } = editor.state.selection;
+  for (let depth = $from.depth; depth > 0; depth--) {
+    if ($from.node(depth).type.name !== "card") continue;
+    // select the card's whole content, so lifting takes every block out, not just this one
+    editor.chain().focus().setTextSelection({ from: $from.start(depth) + 1, to: $from.end(depth) - 1 }).lift("card").run();
+    return;
+  }
+}
+
 const STYLES = [["p", "Text"], ["1", "Heading 1"], ["2", "Heading 2"], ["3", "Heading 3"]] as const;
 
 /**
@@ -228,6 +240,8 @@ function Toolbar({ editor, compact, onAddArtifact }: { editor: Editor; compact?:
       codeBlock: e.isActive("codeBlock"),
       link: e.isActive("link"),
       inTable: e.isActive("table"),
+      inCard: e.isActive("card"),
+      badge: e.isActive("badge"),
       alignCenter: e.isActive({ textAlign: "center" }),
       alignRight: e.isActive({ textAlign: "right" }),
       canUndo: e.can().undo(),
@@ -300,6 +314,9 @@ function Toolbar({ editor, compact, onAddArtifact }: { editor: Editor; compact?:
           <ToolButton label="Align right" active={s.alignRight} icon={AlignRight} onClick={() => chain().setTextAlign("right").run()} />
           <ToolButton label="Inline code" active={s.code} icon={Code} onClick={() => chain().toggleCode().run()} />
           <TextTool onClick={() => chain().unsetAllMarks().clearNodes().run()}>Clear formatting</TextTool>
+          {/* pasted badges and cards have no button to make them, only to undo them */}
+          {s.badge ? <TextTool onClick={() => chain().extendMarkRange("badge").unsetMark("badge").run()}>Remove badge</TextTool> : null}
+          {s.inCard ? <TextTool onClick={() => unwrapCard(editor)}>Remove box</TextTool> : null}
         </div>
       ) : null}
       {s.inTable ? (
@@ -360,6 +377,8 @@ export function RichTextEditor({
     // synchronously there produces markup the client cannot match.
     immediatelyRender: false,
     editorProps: {
+      // ChatGPT / Claude answers: keep their pills, cards and flows (rich-paste.ts)
+      transformPastedHTML: keepRichPaste,
       attributes: {
         class: "note-prose note-editor-body",
         role: "textbox",

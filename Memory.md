@@ -4,7 +4,7 @@
 > (with the *why*), gotchas that cost time before, and a changelog. Newest first in
 > every section. Update rules are in `AGENTS.md` §2.
 >
-> Last synced with the codebase: **2026-12-18**
+> Last synced with the codebase: **2026-12-21**
 
 ---
 
@@ -24,6 +24,18 @@
   take ~4.5 MB — lower the limit or move files to Vercel Blob (free, hard-capped).
 
 ## Decisions
+
+- **2026-12-21 — Rich pastes from ChatGPT / Claude are mapped onto note nodes, not kept as HTML.** Their pills, cards
+  and flow boxes used to paste as one paragraph per line: the schema has no rule for a styled `div`/`span`, so
+  ProseMirror kept only the text. Chrome copies each element's inline styles (background, border, radius, display,
+  weight) and classes, so `components/notes/rich-paste.ts` reads those before ProseMirror does and rewrites them
+  into two small schema additions: a `badge` mark (tone + `lead`) and a `card` node (tone, `layout` stack/row,
+  `plain`, `align`). Chosen over saving the pasted block whole as an HTML artifact because an artifact would keep the
+  source's own colours (wrong in the other theme), couldn't be edited or searched, and Ask/`read_note` would see only
+  its title. Tones are names that resolve to status tokens with `color-mix`, so pasted content follows light and
+  dark. Trade-offs: icons in the answer are dropped (arrow icons become ↓ →), the muted grey of a description line
+  isn't kept, and Claude's interactive visuals live in iframes that a copy can't reach. If a real paste comes
+  through flat, compare its clipboard HTML with the heuristics in `isBadge` / `isCard` first.
 
 - **2026-12-18 — Study timeline is subject paths, with no time tracking.** From three mockups (journey feed, month
   roadmap, subject paths) the owner picked paths and asked for no hours, durations or streaks. A chapter is just
@@ -1286,6 +1298,12 @@ is done on the real rendered app.
 
 ## Gotchas
 
+- **`--c-info-subtle`, `--c-danger-subtle` and the `--c-status-*-bg` tints stay light in dark Notes.** The light
+  `.app-shell` block sets them and no dark block resets them, so a tint built on them is a pale island on a dark page
+  (fine for the heading bands, wrong for a pill or card). For something that must sit in both themes, mix the
+  strong tone with the surface instead: `color-mix(in srgb, var(--c-status-progress) 16%, var(--c-surface))`, with
+  the ink mixed into `--c-text` (how pasted badges and cards do it, 2026-12-21).
+
 - **`prisma migrate dev` wants to reset the local database after you switch branches.** The local DB had
   `20261217170000_report_date_range` from `feat/report-date-range`, so on `feat/whiteboard` Prisma saw drift and
   asked to wipe everything. Instead (2026-12-18): diff the schema without your change against the schema with it
@@ -1555,6 +1573,7 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-21 — Notes: pasting a ChatGPT/Claude answer keeps method pills, cards, callouts and flows (badge mark + card node, theme tones, Remove badge / Remove box tools; badges read as code in `read_note`) — `app/src/components/notes/{rich-paste.ts,editor-extensions.ts,RichTextEditor.tsx}`, `app/src/lib/claude-read.ts`, `app/src/app/globals.css`
 - 2026-12-18 — Study timeline: subjects as chapter paths up to an exam or deadline, chapters ticked off and linked to Notes pages and Resources; sidebar and phone menu entry — `app/src/app/(app)/study/`, `app/src/components/study/`, `app/src/actions/study.ts`, `app/src/lib/study.ts`, `app/src/lib/study-colors.ts`, `app/src/lib/validation.ts`, `app/src/components/shell/{nav-items.ts,app-nav.tsx}`, `app/src/app/globals.css`, migration `study_timeline`, PRD §5.18
 - 2026-12-18 — Personal to-dos: length cap lifted (1,000 → 500,000) and Markdown rendered in the saved view; Markdown paste kept as written — `app/src/lib/checklist.ts`, `app/src/lib/validation.ts`, `app/src/components/tracker/{markdown-text.tsx,checklist-body.tsx,checklist-editor.tsx,entry-dialog.tsx,kit.tsx,tabs/personal.tsx}`, `app/src/app/globals.css`
 - 2026-12-18 — Whiteboard templates: sticky-note text visible (own label colour), templates converted from a copy; six dummy boards added to the owner's local account — `app/src/lib/whiteboard-templates.ts`, `app/src/components/whiteboard/excalidraw-canvas.tsx`

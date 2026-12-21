@@ -1244,6 +1244,72 @@ html:not(.dark) body:has(.app-shell) { --c-bg: #ffffff; }
   margin-block: 1.8em;
 }
 
+/* pasted badges and cards (rich-paste.ts) ---------------------------------
+
+   Answers pasted from ChatGPT or Claude keep their method pills, cards and flow
+   boxes. Each tone names one status token; the tint and the ink are mixed from it
+   against the surface and the text, so the same rule reads in light and dark. */
+.note-prose :is([data-badge], [data-card]) { --tone: var(--c-text-muted); }
+.note-prose :is([data-badge="info"], [data-card="info"]) { --tone: var(--c-status-progress); }
+.note-prose :is([data-badge="success"], [data-card="success"]) { --tone: var(--c-status-completed); }
+.note-prose :is([data-badge="warning"], [data-card="warning"]) { --tone: var(--c-status-testing); }
+.note-prose :is([data-badge="danger"], [data-card="danger"]) { --tone: var(--c-status-blocked); }
+.note-prose :is([data-badge="accent"], [data-card="accent"]) { --tone: var(--c-primary); }
+
+.note-prose [data-badge] {
+  display: inline-block;
+  padding: 0 0.5em;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tone) 16%, var(--c-surface));
+  color: color-mix(in srgb, var(--tone) 45%, var(--c-text));
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.7;
+  text-indent: 0;
+  white-space: nowrap;
+  vertical-align: 0.08em;
+}
+
+/* A row that starts with a pill ("POST /users", then "Create a user" under it):
+   the pill has a fixed width, and the lines after the first hang under the text. */
+.note-prose [data-badge][data-lead] {
+  width: 4.75rem;
+  margin-right: 0.5rem;
+  text-align: center;
+}
+.note-prose p:has(> [data-badge][data-lead]:first-child) {
+  padding-left: calc(5.25rem + 0.28em);
+  text-indent: calc(-5.25rem - 0.28em);
+}
+
+.note-prose [data-card] {
+  border: 1px solid color-mix(in srgb, var(--tone) 22%, var(--c-border));
+  border-radius: var(--radius-lg);
+  background: var(--c-surface);
+  padding: 0.875rem 1.125rem;
+  line-height: 1.6;
+}
+.note-prose [data-card]:not([data-card="neutral"]) {
+  background: color-mix(in srgb, var(--tone) 9%, var(--c-surface));
+}
+.note-prose [data-card] > * + * { margin-top: 0.6em; }
+.note-prose [data-card] > :where(h1, h2, h3, h4, h5, h6):first-child { margin-top: 0; }
+.note-prose [data-card][data-align="center"] { text-align: center; }
+.note-prose [data-card][data-plain] { border: 0; background: none; padding: 0; }
+
+/* A flow laid left to right: boxes share the line, arrows between them stay
+   narrow, and the row wraps instead of scrolling on a phone. */
+.note-prose [data-card][data-layout="row"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.note-prose [data-card][data-layout="row"] > * { margin: 0; flex: 0 1 auto; }
+.note-prose [data-card][data-layout="row"] > [data-card] { flex: 1 1 6rem; padding: 0.625rem 0.875rem; }
+
 /* code blocks ------------------------------------------------------------- */
 
 /*
