@@ -5,7 +5,7 @@
 > **Update the docs** (`AGENTS.md` §2). If you find a better way, or a new task
 > repeats, add or edit a recipe here.
 >
-> Last synced with the codebase: **2026-11-27**
+> Last synced with the codebase: **2026-12-23**
 
 ## Index
 
@@ -224,17 +224,20 @@ hosted service.
 
 ## 11a. Copy live (Neon) data into the local database
 
-Overwrites the local DB — ask first and back it up. Live runs **Postgres 18**, local
-Docker runs 16 and there is no `pg_dump` on the host, so use the `postgres:18` image:
+`npm run db:pull` does all of it. It **replaces the local database**, so ask first (the Sunday
+run is the owner's own request). Live is only read.
 
-1. Stop the dev server.
-2. Back up local: `docker exec workspace-db pg_dump -U workspace -d workspace --no-owner > local-backup.sql`.
-3. Dump live (read-only), passing `HOSTED_DATABASE_URL` from `app/.env` as an env var, never on the command line:
-   `docker run --rm -e HOSTED_URL -v "$PWD":/dump postgres:18 pg_dump "$HOSTED_URL" --no-owner --no-privileges --schema=public -f /dump/live.sql`
-4. Replace local: `DROP SCHEMA public CASCADE; CREATE SCHEMA public;` then
-   `docker exec -i workspace-db psql -U workspace -d workspace < live.sql`. Two errors are
-   expected and harmless: `schema "public" already exists` and `transaction_timeout`.
-5. `npx prisma migrate status` (in `app/`) must say up to date; `npx prisma generate`; restart.
+1. `npm run db:pull -- --dry-run`: builds the copy, shows the rows per table that differ, changes nothing.
+2. `npm run db:pull`: the same, then saves the local database to `backups/local-before-live-copy-<when>.dump`
+   and swaps the copy in. Restart the dev server if it was on.
+3. Undo: the `pg_restore` line at the top of `scripts/pull-live-db.mjs`.
+
+Every Sunday at 10:00 (or when the Mac wakes): `npm run db:pull -- install`, off with `-- uninstall`.
+Results go to `backups/pull-live-db.log`; a failure also shows a Mac notification. Anything kept
+only in the local database is gone from it after a run, except in the backup.
+
+Live runs **Postgres 18**, local Docker runs 16 and there is no `pg_dump` on the host, so the
+script uses the `postgres:18` image.
 
 ## 11b. Push specific local rows to live (Neon)
 
