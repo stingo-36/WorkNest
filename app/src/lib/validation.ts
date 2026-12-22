@@ -883,7 +883,7 @@ export const drupalAccountSchema = z.object({ username: z.string().trim().regex(
 
 export const drupalCheckSchema = z.object({ restore: z.boolean().default(false) });
 
-/** What the Mac check sends (public/mac-check.mjs): one entry per issue branch. */
+/** What the Mac check sends (public/mac-check.mjs): one entry per issue branch, and what docs/issues.md says about each issue. */
 export const macCheckSchema = z.object({
   contributions: z
     .array(
@@ -901,6 +901,8 @@ export const macCheckSchema = z.object({
       }),
     )
     .max(300),
+  /** Missing from a script installed before 2026-12-22: then the saved write-ups stay. */
+  writeUps: z.array(z.object({ issueNumber: z.number().int().min(1_000).max(999_999_999), text: z.string().trim().min(1).max(20_000) })).max(300).optional(),
 });
 
 /** Ask your workspace: one question, plus a few earlier turns for follow-ups. */

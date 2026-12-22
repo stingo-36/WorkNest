@@ -115,8 +115,14 @@ export function ContributionForm({ saved, onClose }: { saved?: ContributionDetai
         {field("issue", "Issue link or number (optional)", { placeholder: "https://www.drupal.org/project/…" })}
         {saved ? (
           <>
-            {field("problem", "Problem and fix", { rows: 3, placeholder: "What was wrong, and how you fixed it" })}
-            {field("commentDraft", "Issue comment", { rows: 5, placeholder: "Draft the comment you'll post on the issue" })}
+            {saved.writeUp ? (
+              <p className="text-sm text-text-muted">The write-up comes from docs/issues.md on your Mac. Change it there and the next check brings it over.</p>
+            ) : (
+              <>
+                {field("problem", "Problem and fix", { rows: 3, placeholder: "What was wrong, and how you fixed it" })}
+                {field("commentDraft", "Issue comment", { rows: 5, placeholder: "Draft the comment you'll post on the issue" })}
+              </>
+            )}
             {field("commitMessage", "Commit message", { rows: 2, placeholder: "Issue #1234567: What changed" })}
             {field("notes", "Your notes", { rows: 3, placeholder: "Anything to remember" })}
             {saved.fromMac ? null : (

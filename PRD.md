@@ -4,7 +4,7 @@
 > changes scope, or is retired, update the matching section here (see
 > `AGENTS.md → Keeping the docs current`).
 >
-> Last synced with the codebase: **2026-12-21**
+> Last synced with the codebase: **2026-12-22**
 
 ---
 
@@ -900,12 +900,20 @@ type anything"): the Mac reports local work, drupal.org the rest.
   reports that issue.
 - **Details page:** problem and fix, a draft of the issue comment and the commit message (each
   with Copy), notes, the steps, links, folder and branch. To read; Remove is here too.
+- **Write-ups from `docs/issues.md`** (2026-12-22): the owner logs every fix in one file on the Mac. The
+  Mac check sends each `## ` entry that has an `**Issue:**` line with a drupal.org link, and a fix's details page shows
+  only its own entry, in the file's order: the labelled lines as boxes with links on the cover (commits link to the
+  issue fork), then a panel per `### ` heading with Copy, which leaves out the `>` marks. It takes the place of
+  problem, comment and commit message there; notes still show. The file is the original: Edit doesn't
+  offer those texts, a change arrives with the next check, and an entry taken out of the file goes
+  from the page too. An issue the list doesn't have is added, with Fixed locally on, and Pushed when the entry
+  links its fork branch. Removed fixes stay removed. Fixes with no entry look as before.
 - **Connect your Mac:** the user names the folder holding their Drupal project and gets one
   command for Terminal. It installs a small script that checks straight away and every 15
   minutes. The line under the list says when it last checked.
 - **What the check looks at:** git checkouts whose remote is on drupal.org, and in them the
   branches with an issue number in the name. Any other repository is ignored and never sent. It
-  sends the project, issue number, branch, folder, the user's commit message and counts, never
+  sends the project, issue number, branch, folder, the user's commit message, counts and the `docs/issues.md` entries, never
   code, and it changes nothing on the Mac.
 - **What the check does:** adds a missing issue once there's work on it, ticks *Fixed locally*
   (changed files, or a commit by the user) and *Pushed* (none of their commits are left on the

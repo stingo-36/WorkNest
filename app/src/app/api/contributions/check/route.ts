@@ -1,14 +1,14 @@
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 
-import { applyMacCheck } from "@/lib/contributions";
+import { applyMacCheck, applyWriteUps } from "@/lib/contributions";
 import { checkDrupal } from "@/lib/drupal-check";
 import { syncGmail } from "@/lib/gmail";
 import { markMacChecked, verifyMacToken } from "@/lib/mac-check";
 import { parseOrFail } from "@/lib/result";
 import { macCheckSchema } from "@/lib/validation";
 
-const MAX_BYTES = 512 * 1024;
+const MAX_BYTES = 2 * 1024 * 1024;
 
 /**
  * Where the owner's Mac reports its git work (public/mac-check.mjs). The token
@@ -29,6 +29,8 @@ export async function POST(request: Request) {
   if (!parsed.ok) return Response.json({ error: `The report couldn't be read: ${parsed.error.message}` }, { status: 400 });
 
   const result = await applyMacCheck(userId, parsed.data.contributions);
+  // After the branches: a commit names a new row better than the file does.
+  if (parsed.data.writeUps) result.added += await applyWriteUps(userId, parsed.data.writeUps);
   await markMacChecked(userId);
   revalidatePath("/contributions", "layout");
   // The steps the Mac can't see, without making it wait.

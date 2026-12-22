@@ -10,7 +10,7 @@ description: File-level map of the WorkNest codebase — which route, action, li
 > section in the last column if you need the *why*. `npm run docs:check` fails when a
 > file is missing from this map or a listed path no longer exists — keep it green.
 >
-> Last synced with the codebase: **2026-12-21**
+> Last synced with the codebase: **2026-12-22**
 
 Paths are relative to `app/src/` unless they start with `app/` or `/`.
 Docs: **PRD** = `PRD.md`, **Arch** = `Architecture.md`, **DS** = `Design-System.md`,
@@ -104,8 +104,8 @@ Models: `Achievement`, `AchievementFile`
 
 ### Contributions — PRD §5.15 · DS page table
 Models: `Contribution`, `MacConnection`, `DrupalAccount`
-- Routes: `app/(app)/contributions/page.tsx`, `app/(app)/contributions/[contributionId]/page.tsx` · Actions: `actions/contributions.ts` · Lib: `lib/contributions.ts` (data, `applyMacCheck`), `lib/contribution-steps.ts` (the six steps, `nextStep`; shared)
-- UI: `components/contributions/contributions-board.tsx` (the tracks, read-only), `contribution-panel.tsx` (a fix opened beside them), `contribution-details.tsx`, `contribution-form.tsx` (the Add / Edit popup), `step-icon.tsx` (one icon per step), `mac-connect.tsx`, `drupal-status.tsx`, `copy-button.tsx`, `use-drupal-check.ts` (Refresh, and the check on opening), `use-refresh-on-return.ts`, `types.ts`
+- Routes: `app/(app)/contributions/page.tsx`, `app/(app)/contributions/[contributionId]/page.tsx` · Actions: `actions/contributions.ts` · Lib: `lib/contributions.ts` (data, `applyMacCheck`), `lib/contribution-steps.ts` (the six steps, `nextStep`; shared), `lib/contribution-writeup.ts` (reads an entry of the owner's issues file; shared)
+- UI: `components/contributions/contributions-board.tsx` (the tracks, read-only), `contribution-panel.tsx` (a fix opened beside them), `contribution-details.tsx`, `contribution-writeup.tsx` (its facts and panels, from the owner's issues file), `contribution-form.tsx` (the Add / Edit popup), `step-icon.tsx` (one icon per step), `mac-connect.tsx`, `drupal-status.tsx`, `copy-button.tsx`, `use-drupal-check.ts` (Refresh, and the check on opening), `use-refresh-on-return.ts`, `types.ts`
 - drupal.org check: `lib/drupal-check.ts` → `applyDrupalCheck`, `applyActivity` (replies, issue status)
 - Mac check: `app/public/mac-check.mjs` (the script on the owner's Mac) → `app/api/contributions/check/route.ts` → `lib/mac-check.ts` (its token)
 
