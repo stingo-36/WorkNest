@@ -4,7 +4,7 @@
 > delete a module, route, model or script, update the relevant section in the same
 > change.
 >
-> Last synced with the codebase: **2026-12-22**
+> Last synced with the codebase: **2026-12-23**
 
 ---
 
@@ -37,6 +37,7 @@
 ├── .claude/settings.json      Stop hook → scripts/check-docs.mjs --hook
 ├── README.md                  clone → `npm run dev` quick start
 ├── scripts/setup.mjs          one-command, idempotent local setup (zero deps)
+├── scripts/pull-live-db.mjs   `npm run db:pull`: live database → local, by hand or every Sunday (§8)
 ├── scripts/check-docs.mjs     `npm run docs:check`: code map ↔ codebase drift check (also the Stop hook)
 ├── package.json               root convenience scripts → delegate to app/
 ├── docker-compose.yml         Postgres 16, container workspace-db, host port 5434
@@ -411,7 +412,12 @@ lock changed → `docker compose up -d --wait` → `prisma migrate deploy` → `
 then app dev), `build`, `start`, `lint`, `typecheck`,
 `install:app`, `db:up`, `db:down`, `db:seed`, `db:studio`, `db:migrate`, `docs:check`
 (`scripts/check-docs.mjs`: every `app/src` file is in the code map skill and every map
-path exists; `--hook` also flags code changes with no doc change).
+path exists; `--hook` also flags code changes with no doc change), `db:pull`
+(`scripts/pull-live-db.mjs`: replaces the local database with a copy of `HOSTED_DATABASE_URL`,
+which it only reads. Builds the copy as `workspace_incoming`, runs `migrate deploy` on it, saves
+the local one to `backups/` (newest 8 kept), then swaps by renaming. `-- --dry-run` stops before
+the swap and shows the row differences; `-- install` / `-- uninstall` turn the Sunday 10:00
+launchd timer `app.worknest.pull-live-db` on and off).
 
 App (`/app/package.json`):
 

@@ -18,6 +18,7 @@
     "db:down": "docker compose down",
     "db:seed": "npm --prefix app run db:seed",
     "db:studio": "npm --prefix app run db:studio",
-    "db:migrate": "npm --prefix app run db:migrate --"
+    "db:migrate": "npm --prefix app run db:migrate --",
+    "db:pull": "node scripts/pull-live-db.mjs"
   }
 }

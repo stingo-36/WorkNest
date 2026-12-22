@@ -104,6 +104,7 @@ Run from the repo root.
 | `npm run db:studio` | Browse the database in Prisma Studio |
 | `npm run db:migrate` | Create + apply a migration after editing `app/prisma/schema.prisma` |
 | `npm run db:up` · `npm run db:down` | Start · stop the Postgres container (data is kept) |
+| `npm run db:pull` | ⚠️ Replace the local database with a copy of the live one (backs it up first); `-- install` does it every Sunday |
 
 More scripts (extra seeds, hosted DB) are listed in [Architecture.md](Architecture.md#8-scripts).
 

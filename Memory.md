@@ -4,7 +4,7 @@
 > (with the *why*), gotchas that cost time before, and a changelog. Newest first in
 > every section. Update rules are in `AGENTS.md` §2.
 >
-> Last synced with the codebase: **2026-12-22**
+> Last synced with the codebase: **2026-12-23**
 
 ---
 
@@ -24,6 +24,11 @@
   take ~4.5 MB — lower the limit or move files to Vercel Blob (free, hard-capped).
 
 ## Decisions
+
+- **2026-12-23 — The live database replaces the local one every Sunday, whole.** The owner asked for it. The copy is built
+  beside the local database and swapped in by renaming, so a failed download or restore leaves local as it was, and the old one
+  is dumped to `backups/` first. A launchd timer, like the Mac check: it needs this Mac's Docker, which a cloud job can't reach.
+  *Rejected:* merging rows (local test data would pile up, and conflicts need rules).
 
 - **2026-12-22 — A fix's write-up comes from `docs/issues.md`, through the Mac check.** The owner keeps one file with every
   issue and wants its sections on the details page, only the matching one. WorkNest runs on Vercel and can't read the
@@ -1462,6 +1467,8 @@ is done on the real rendered app.
 - **Live Neon is Postgres 18, local Docker is 16** — `pg_dump` must be ≥ the server, so dump
   live with the `postgres:18` image (skills.md §11a). Empty migration folders (no
   `migration.sql`) break `migrate deploy`; two such leftovers were moved out on 2026-10-09.
+- **A Neon dump sets `pg_attver` on some columns** (seen 2026-12-23), Neon's own option that plain Postgres refuses
+  (`unrecognized parameter`). `scripts/pull-live-db.mjs` leaves those lines out, and `transaction_timeout`, which 16 lacks.
 - **Lucide icons ignore `currentColor` inside `.app-shell`** — the global icon-colour
   map (`svg.lucide-star { color: amber }` etc., unlayered) beats Tailwind text
   utilities. On a coloured fill (note covers) set `style={{ color: "inherit" }}` on the
@@ -1597,6 +1604,7 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-23 — `npm run db:pull` copies the live database into the local one, with a backup, a dry run and a Sunday 10:00 timer — `scripts/pull-live-db.mjs`, `package.json`
 - 2026-12-22 — Contributions: the details page shows the issue's own part of `docs/issues.md` as facts with links and panels with Copy, sent by the Mac check, which also adds issues the list doesn't have; the page takes the look of the list's side panel (status-colour cover, ice panels, steps in the light shade) after the owner found white bordered cards off-theme — `lib/contribution-writeup.ts`, `lib/contributions.ts` (`applyWriteUps`), `components/contributions/{contribution-writeup,contribution-details,contribution-form,mac-connect}.tsx`, `public/mac-check.mjs`, `api/contributions/check`, migration `contribution_writeup`, `globals.css` (`.cd-*`, replaces `.ct-detail` / `.ct-card`)
 - 2026-12-21 — Notes paste: any small box-only diagram from ChatGPT's copy (e.g. a "Without / With" comparison, title-only boxes) becomes nested cards, panels side by side — `app/src/components/notes/rich-paste.ts`, `app/src/app/globals.css`
 - 2026-12-21 — Notes paste: ChatGPT's real clipboard has no styles, so its step-box diagrams are now recognised by structure (top-to-bottom flow card, ↓ between steps) and bare HTTP method words become badges — `app/src/components/notes/{rich-paste.ts,editor-extensions.ts}`, `app/src/app/globals.css`
