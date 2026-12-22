@@ -182,8 +182,12 @@ and pushed, merge request opened, comment posted, got a reply, merged.
 _Avoid_: patch, issue (that's the drupal.org page it fixes), ticket
 
 **Mac check**:
-The script on the **Owner**'s Mac that reports which **Contributions** are fixed and pushed.
+The script on the **Owner**'s Mac that reports which **Contributions** are fixed and pushed, and sends their **Write-ups**.
 _Avoid_: sync, scanner, agent
+
+**Write-up**:
+What the **Owner**'s `docs/issues.md` says about one **Contribution**.
+_Avoid_: entry, log
 
 **Repository**:
 A GitHub repository the **Owner** can see through a connected token. WorkNest only lists it.

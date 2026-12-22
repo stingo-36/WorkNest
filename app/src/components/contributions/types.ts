@@ -19,6 +19,7 @@ export type ContributionDetail = ContributionRow & {
   commentDraft: string;
   commitMessage: string;
   notes: string;
+  writeUp: string;
   folder: string | null;
   fromMac: boolean;
 };

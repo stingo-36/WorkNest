@@ -9,9 +9,12 @@
  *   check --dry-run   shows what it would report, and sends nothing
  *   uninstall      stops the timer and deletes the settings and this script
  *
- * It only reads git. It never changes, fetches or pushes anything, and never
- * sends code: only the project, issue number, branch, folder, your commit
- * message, and counts. Settings live in ~/.worknest/mac-check.json.
+ * It also reads docs/issues.md files in that folder, and sends each entry that
+ * has an "**Issue:**" line with a drupal.org link, so WorkNest can show it.
+ *
+ * It only reads. It never changes, fetches or pushes anything, and never sends
+ * code: only the project, issue number, branch, folder, your commit message,
+ * counts, and those entries. Settings live in ~/.worknest/mac-check.json.
  */
 import { execFile, execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -53,6 +56,41 @@ async function findRepos(folder, depth = 0) {
   if (depth >= MAX_DEPTH) return found;
   const nested = await Promise.all(entries.filter((entry) => entry.isDirectory() && !SKIP.has(entry.name)).map((entry) => findRepos(join(folder, entry.name), depth + 1)));
   return found.concat(...nested);
+}
+
+/** Every docs/issues.md under a folder. */
+async function findIssueFiles(folder, depth = 0) {
+  let entries;
+  try { entries = await readdir(folder, { withFileTypes: true }); } catch { return []; }
+  const nested = await Promise.all(entries.filter((entry) => entry.isDirectory() && !SKIP.has(entry.name)).map(async (entry) => {
+    const path = join(folder, entry.name);
+    const here = entry.name === "docs" && existsSync(join(path, "issues.md")) ? [join(path, "issues.md")] : [];
+    return depth >= MAX_DEPTH ? here : here.concat(await findIssueFiles(path, depth + 1));
+  }));
+  return nested.flat();
+}
+
+/** An entry is about the issue its "- **Issue:** [...](drupal.org link)" line names, whatever else it mentions. */
+const ISSUE_LINE = /^\s*[-*]\s+\*\*Issue(?::\*\*|\*\*:).*?drupal\.org\/(?:project\/[a-z0-9_]+\/issues|node)\/(\d{4,9})/im;
+
+/** The file cut at its "## " headings, one text per issue. Two entries for one issue stay together. */
+async function readWriteUps(folder) {
+  const byIssue = new Map();
+  for (const path of (await findIssueFiles(folder)).sort()) {
+    const entries = [];
+    let fenced = false;
+    for (const line of (await readFile(path, "utf8")).replaceAll("\r\n", "\n").split("\n")) {
+      if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+      if (!fenced && /^## /.test(line)) entries.push([line]);
+      else entries.at(-1)?.push(line);
+    }
+    for (const entry of entries) {
+      const text = entry.join("\n").trim();
+      const issue = Number(ISSUE_LINE.exec(text)?.[1]);
+      if (issue) byIssue.set(issue, byIssue.has(issue) ? `${byIssue.get(issue)}\n\n${text}` : text);
+    }
+  }
+  return [...byIssue].slice(0, 300).map(([issueNumber, text]) => ({ issueNumber, text: text.slice(0, 20_000) }));
 }
 
 /** Issue number in a branch or remote name, e.g. "3575564-select-arrow". */
@@ -122,18 +160,19 @@ async function check({ dryRun }) {
   const settings = JSON.parse(await readFile(SETTINGS, "utf8").catch(() => { throw new Error("Not set up yet. Get the command from WorkNest: Contributions, Connect your Mac."); }));
   // A missing folder (an unplugged disk, say) must not read as "nothing left to push".
   if (!existsSync(settings.folder)) throw new Error(`The folder is missing: ${settings.folder}`);
-  const contributions = await readFolder(settings.folder);
+  const [contributions, writeUps] = await Promise.all([readFolder(settings.folder), readWriteUps(settings.folder)]);
   for (const item of contributions) {
     const state = item.pushed && !item.uncommitted ? "pushed" : item.fixed ? `on your Mac (${item.uncommitted} files not committed, ${item.unpushed} commits not pushed)` : "nothing of yours yet";
     console.log(`${item.project} #${item.issueNumber}: ${state}`);
   }
   if (!contributions.length) console.log("No drupal.org issue branches found.");
+  if (writeUps.length) console.log(`From docs/issues.md: ${writeUps.map((item) => `#${item.issueNumber}`).join(", ")}`);
   if (dryRun) { console.log("Dry run: nothing was sent."); return; }
 
   const response = await fetch(`${settings.url}/api/contributions/check`, {
     method: "POST",
     headers: { Authorization: `Bearer ${settings.token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ contributions }),
+    body: JSON.stringify({ contributions, writeUps }),
     signal: AbortSignal.timeout(30_000),
   });
   const result = await response.json().catch(() => ({}));

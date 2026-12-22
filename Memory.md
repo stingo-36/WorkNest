@@ -4,7 +4,7 @@
 > (with the *why*), gotchas that cost time before, and a changelog. Newest first in
 > every section. Update rules are in `AGENTS.md` §2.
 >
-> Last synced with the codebase: **2026-12-21**
+> Last synced with the codebase: **2026-12-22**
 
 ---
 
@@ -24,6 +24,12 @@
   take ~4.5 MB — lower the limit or move files to Vercel Blob (free, hard-capped).
 
 ## Decisions
+
+- **2026-12-22 — A fix's write-up comes from `docs/issues.md`, through the Mac check.** The owner keeps one file with every
+  issue and wants its sections on the details page, only the matching one. WorkNest runs on Vercel and can't read the
+  file, and pasting it in would go stale, so the Mac check sends it and WorkNest mirrors it: the page never edits it, and an entry
+  taken out of the file is cleared. The Markdown is stored as written and read when shown, so any new label or heading works
+  without a migration. Matching needs the `**Issue:**` line, because modules ship their own `docs/issues.md` that mention other issues.
 
 - **2026-12-21 — Rich pastes from ChatGPT / Claude are mapped onto note nodes, not kept as HTML.** Their pills, cards
   and flow boxes used to paste as one paragraph per line: the schema has no rule for a styled `div`/`span`, so
@@ -1584,6 +1590,7 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-22 — Contributions: the details page shows the issue's own part of `docs/issues.md` as facts with links and panels with Copy, sent by the Mac check, which also adds issues the list doesn't have; the page takes the look of the list's side panel (status-colour cover, ice panels, steps in the light shade) after the owner found white bordered cards off-theme — `lib/contribution-writeup.ts`, `lib/contributions.ts` (`applyWriteUps`), `components/contributions/{contribution-writeup,contribution-details,contribution-form,mac-connect}.tsx`, `public/mac-check.mjs`, `api/contributions/check`, migration `contribution_writeup`, `globals.css` (`.cd-*`, replaces `.ct-detail` / `.ct-card`)
 - 2026-12-21 — Notes paste: any small box-only diagram from ChatGPT's copy (e.g. a "Without / With" comparison, title-only boxes) becomes nested cards, panels side by side — `app/src/components/notes/rich-paste.ts`, `app/src/app/globals.css`
 - 2026-12-21 — Notes paste: ChatGPT's real clipboard has no styles, so its step-box diagrams are now recognised by structure (top-to-bottom flow card, ↓ between steps) and bare HTTP method words become badges — `app/src/components/notes/{rich-paste.ts,editor-extensions.ts}`, `app/src/app/globals.css`
 - 2026-12-21 — Notes: pasting a ChatGPT/Claude answer keeps method pills, cards, callouts and flows (badge mark + card node, theme tones, Remove badge / Remove box tools; badges read as code in `read_note`) — `app/src/components/notes/{rich-paste.ts,editor-extensions.ts,RichTextEditor.tsx}`, `app/src/lib/claude-read.ts`, `app/src/app/globals.css`
