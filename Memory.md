@@ -54,6 +54,13 @@
   panels side by side are columns, a run of one-line boxes is tinted in turn. The comparison rule was built from a
   reconstruction in ChatGPT's copy format (the real copy wasn't on the clipboard), so check a real one if it misses.
 
+- **2026-12-21 — Claude can make Study timeline subjects (`create_study_subject`).** Owner wanted their Express
+  notes turned into a study timeline through the MCP. One tool makes the whole subject — chapters and their note
+  page links — rather than tools per chapter or link, so one call is one result. Every name is looked up before
+  anything is written and a miss fails the call naming what exists (like `read_note`), so a typo never leaves a
+  half-made subject. It only creates: no edit, finish or delete over MCP, keeping "Claude never changes what you
+  wrote". It always makes a new subject, so the tool tells Claude to check before repeating a name.
+
 - **2026-12-18 — Study timeline is subject paths, with no time tracking.** From three mockups (journey feed, month
   roadmap, subject paths) the owner picked paths and asked for no hours, durations or streaks. A chapter is just
   finished or not (`finishedAt`); "in progress" is derived (first unfinished), not stored, so reordering or
@@ -1594,6 +1601,7 @@ is done on the real rendered app.
 - 2026-12-21 — Notes paste: any small box-only diagram from ChatGPT's copy (e.g. a "Without / With" comparison, title-only boxes) becomes nested cards, panels side by side — `app/src/components/notes/rich-paste.ts`, `app/src/app/globals.css`
 - 2026-12-21 — Notes paste: ChatGPT's real clipboard has no styles, so its step-box diagrams are now recognised by structure (top-to-bottom flow card, ↓ between steps) and bare HTTP method words become badges — `app/src/components/notes/{rich-paste.ts,editor-extensions.ts}`, `app/src/app/globals.css`
 - 2026-12-21 — Notes: pasting a ChatGPT/Claude answer keeps method pills, cards, callouts and flows (badge mark + card node, theme tones, Remove badge / Remove box tools; badges read as code in `read_note`) — `app/src/components/notes/{rich-paste.ts,editor-extensions.ts,RichTextEditor.tsx}`, `app/src/lib/claude-read.ts`, `app/src/app/globals.css`
+- 2026-12-21 — Claude MCP: `create_study_subject` makes a Study timeline subject with chapters linked to note pages (a section's pages or named pages) — `lib/claude-study.ts`, `lib/claude-tools.ts`, `lib/validation.ts` (`claudeStudySubjectSchema`)
 - 2026-12-18 — Study timeline: subjects as chapter paths up to an exam or deadline, chapters ticked off and linked to Notes pages and Resources; sidebar and phone menu entry — `app/src/app/(app)/study/`, `app/src/components/study/`, `app/src/actions/study.ts`, `app/src/lib/study.ts`, `app/src/lib/study-colors.ts`, `app/src/lib/validation.ts`, `app/src/components/shell/{nav-items.ts,app-nav.tsx}`, `app/src/app/globals.css`, migration `study_timeline`, PRD §5.18
 - 2026-12-18 — Personal to-dos: length cap lifted (1,000 → 500,000) and Markdown rendered in the saved view; Markdown paste kept as written — `app/src/lib/checklist.ts`, `app/src/lib/validation.ts`, `app/src/components/tracker/{markdown-text.tsx,checklist-body.tsx,checklist-editor.tsx,entry-dialog.tsx,kit.tsx,tabs/personal.tsx}`, `app/src/app/globals.css`
 - 2026-12-18 — Whiteboard templates: sticky-note text visible (own label colour), templates converted from a copy; six dummy boards added to the owner's local account — `app/src/lib/whiteboard-templates.ts`, `app/src/components/whiteboard/excalidraw-canvas.tsx`

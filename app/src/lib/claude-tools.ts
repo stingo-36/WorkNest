@@ -6,15 +6,17 @@ import { z } from "zod";
 
 import { planArtifactSave, saveArtifactPage } from "@/lib/claude-artifacts";
 import { saveNotePage } from "@/lib/claude-notes";
+import { createStudySubjectForClaude } from "@/lib/claude-study";
 import { MAX_READ_CHARS, readForClaude } from "@/lib/claude-read";
 import { type ClaudeCaller, createUploadPass, UPLOAD_PASS_MINUTES } from "@/lib/claude-connection";
 import { listNotebookOutline } from "@/lib/note-store";
-import { type ArtifactDestination, artifactDestinationSchema } from "@/lib/validation";
+import { type ArtifactDestination, artifactDestinationSchema, claudeStudySubjectSchema } from "@/lib/validation";
 
 /**
  * What Claude can do in WorkNest, and all of it: see the names of notebooks and
  * sections, read a notebook's pages (read_note, added 2026-12-17 at the owner's
- * request), and save a note or an artifact to a page. Nothing here deletes or
+ * request), save a note or an artifact to a page, and make a Study timeline subject
+ * from notebook pages (create_study_subject, 2026-12-21). Nothing here deletes or
  * edits what the user wrote.
  */
 
@@ -46,7 +48,7 @@ async function saveNoteForClaude(caller: ClaudeCaller, to: Omit<ArtifactDestinat
 export function createClaudeServer(caller: ClaudeCaller, origin: string) {
   const server = new McpServer(
     { name: "worknest", title: "WorkNest", version: "1.0.0" },
-    { instructions: "WorkNest is the user's personal workspace. Use it to keep notes and artifacts in their notebooks, when they ask to save one: markdown or plain text goes in with save_note (an editable page), and only a finished self-contained HTML page goes in with save_artifact. Notebooks hold sections, and sections hold pages; each artifact goes on its own page. To see what a page says, use read_note." },
+    { instructions: "WorkNest is the user's personal workspace. Use it to keep notes and artifacts in their notebooks, when they ask to save one: markdown or plain text goes in with save_note (an editable page), and only a finished self-contained HTML page goes in with save_artifact. Notebooks hold sections, and sections hold pages; each artifact goes on its own page. To see what a page says, use read_note. To turn notes into a study plan, use create_study_subject: a subject on the Study timeline whose chapters link to note pages." },
   );
 
   server.registerTool(
@@ -123,6 +125,26 @@ export function createClaudeServer(caller: ClaudeCaller, origin: string) {
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
     },
     async ({ markdown, ...to }) => saveNoteForClaude(caller, { ...to, title: to.page_title }, markdown, origin),
+  );
+
+  server.registerTool(
+    "create_study_subject",
+    {
+      title: "Create study subject",
+      description:
+        "Make a new subject on the user's Study timeline (/study): chapters in study order, ending at an optional checkpoint such as an exam. " +
+        "A chapter can link to note pages: give its notebook and a section (every page in it) or the pages. Use read_note first to see the sections and pages. " +
+        "It always makes a new subject, so check with the user before making a second one with the same name. Every chapter starts not finished.",
+      inputSchema: claudeStudySubjectSchema,
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (input) => {
+      const made = await createStudySubjectForClaude(caller.userId, input);
+      if (!made.ok) return text(made.error.message, true);
+      revalidatePath("/study");
+      const { id, chapters, links } = made.data;
+      return text(`Made "${input.name}" on the Study timeline with ${chapters} chapter${chapters === 1 ? "" : "s"} and ${links} linked note page${links === 1 ? "" : "s"}: ${origin}/study/${id}`);
+    },
   );
 
   return server;

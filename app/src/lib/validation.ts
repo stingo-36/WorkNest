@@ -1079,6 +1079,30 @@ const studySubjectFields = {
 
 export const createStudySubjectSchema = z.object({ ...studySubjectFields, chapters: chapterLines });
 
+/**
+ * A subject Claude makes over MCP (lib/claude-study.ts), with each chapter's note pages.
+ * Snake case like the other MCP tools; notebook, section and pages go by title or id.
+ */
+export const claudeStudySubjectSchema = z.object({
+  name: cleanLine(120).describe("The subject's name, e.g. the course or topic."),
+  color: z.enum(STUDY_COLOR_KEYS).optional().describe("The card's colour. Left out, it is blue."),
+  checkpoint_label: optionalCleanLine(60).describe('What the path ends at, e.g. "Final exam" or "Interview". Leave out if the user named none.'),
+  checkpoint_date: optionalDayKey.describe("The checkpoint's day as YYYY-MM-DD. Leave out if the user gave none."),
+  chapters: z
+    .array(
+      z.object({
+        title: cleanLine(120).describe("The chapter's name."),
+        notebook: z.string().trim().min(1).max(200).optional().describe("The notebook (title or id) its pages are in."),
+        section: z.string().trim().min(1).max(200).optional().describe("A section (title or id) in that notebook. With no pages, every page in it is linked."),
+        pages: z.array(z.string().trim().min(1).max(200)).max(100).optional().describe("Page titles or ids to link, inside that section if one is given, else anywhere in the notebook."),
+      }),
+    )
+    .min(1, "Give at least one chapter")
+    .max(60, "Up to 60 chapters")
+    .describe("The chapters in study order. Each may link to note pages; finished state starts empty."),
+});
+export type ClaudeStudySubject = z.infer<typeof claudeStudySubjectSchema>;
+
 export const updateStudySubjectSchema = z.object({ subjectId: idSchema, ...studySubjectFields });
 
 export const studySubjectIdSchema = z.object({ subjectId: idSchema });

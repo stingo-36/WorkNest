@@ -591,7 +591,9 @@ with nothing starred at all, one panel explains what can be starred and where.
   shows the one command to run in the terminal; it is shown once. Then *"Save this artifact to
   WorkNest, in AI Agents, section Lectures"* adds a page holding the artifact, and Claude
   gives back its link. Claude sees the names of notebooks and sections, can read a notebook's
-  pages as Markdown (2026-12-17), and can add notes and add or update artifacts. It can't
+  pages as Markdown (2026-12-17), can add notes and add or update artifacts, and can make a
+  **Study timeline** subject whose chapters link to note pages, e.g. from a notebook's sections
+  (2026-12-21, §5.18). It can't
   delete or edit anything already written in WorkNest. It asks when the
   notebook or section isn't found or the page already exists; updating keeps the page's
   notes. The card shows when it was last used, **New token** and **Disconnect**; changing the
@@ -1017,6 +1019,8 @@ didn't want time tracking.
   linked are left out), remove a link, **Mark as finished** / **Mark not finished**, rename, move up or
   down, delete. **Add chapters** under the path takes several, one per line, at the end.
 - Links to a trashed notebook's pages are hidden; deleting the page or resource removes the link.
+- Claude Code can make a subject over MCP (`create_study_subject`, 2026-12-21): chapters in order, each
+  linked to a notebook section's pages or named pages; every chapter starts not finished.
 - Not in Ask, the Dashboard, Favourites or the Kaizen API yet.
 
 ## 6. Non-functional requirements
