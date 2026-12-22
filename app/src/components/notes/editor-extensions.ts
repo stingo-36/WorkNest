@@ -1,5 +1,5 @@
 import type { Extensions, JSONContent, NodeViewRenderer } from "@tiptap/core";
-import { mergeAttributes, Node } from "@tiptap/core";
+import { Mark, mergeAttributes, Node } from "@tiptap/core";
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import { Heading } from "@tiptap/extension-heading";
 import { Highlight } from "@tiptap/extension-highlight";
@@ -81,6 +81,68 @@ const Artifact = Node.create({
   },
   renderHTML({ node, HTMLAttributes }) {
     return ["div", HTMLAttributes, String(node.attrs.title)];
+  },
+});
+
+/**
+ * The colours a pasted badge or card can take. Names, not colours: each resolves
+ * to a theme token in `.note-prose`, so pasted content follows light and dark.
+ */
+export const CARD_TONES = ["neutral", "info", "success", "warning", "danger", "accent"] as const;
+export type CardTone = (typeof CARD_TONES)[number];
+const asTone = (value: unknown): CardTone => (CARD_TONES.includes(value as CardTone) ? (value as CardTone) : "neutral");
+
+/**
+ * A small coloured label: an HTTP method pill, a status tag. Pasted ones come from
+ * `keepRichPaste`; `lead` marks one that starts a row, which lines the row's
+ * second line up under the text after it.
+ */
+const Badge = Mark.create({
+  name: "badge",
+  // typing after a pill writes plain text, not more pill
+  inclusive: false,
+  priority: 1100,
+  addAttributes() {
+    return {
+      tone: { default: "neutral", parseHTML: (el) => asTone(el.dataset.badge), renderHTML: (attrs) => ({ "data-badge": asTone(attrs.tone) }) },
+      lead: { default: false, parseHTML: (el) => el.hasAttribute("data-lead"), renderHTML: (attrs) => (attrs.lead ? { "data-lead": "" } : {}) },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "span[data-badge]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["span", HTMLAttributes, 0];
+  },
+});
+
+const CARD_LAYOUTS = ["stack", "row", "flow"] as const;
+const asLayout = (value: unknown) => (CARD_LAYOUTS.includes(value as (typeof CARD_LAYOUTS)[number]) ? (value as string) : "stack");
+
+/**
+ * A framed block of other blocks: a pasted card, callout or flow step. `layout:
+ * "row"` sets its children side by side (a left-to-right flow), `"flow"` stacks
+ * them in a centred column (a top-to-bottom flow, step cards joined by arrows),
+ * and `plain` drops the frame, for a row that only arranges the cards inside it.
+ */
+const Card = Node.create({
+  name: "card",
+  group: "block",
+  content: "block+",
+  defining: true,
+  addAttributes() {
+    return {
+      tone: { default: "neutral", parseHTML: (el) => asTone(el.dataset.card), renderHTML: (attrs) => ({ "data-card": asTone(attrs.tone) }) },
+      layout: { default: "stack", parseHTML: (el) => asLayout(el.dataset.layout), renderHTML: (attrs) => ({ "data-layout": asLayout(attrs.layout) }) },
+      plain: { default: false, parseHTML: (el) => el.hasAttribute("data-plain"), renderHTML: (attrs) => (attrs.plain ? { "data-plain": "" } : {}) },
+      align: { default: null, parseHTML: (el) => (el.dataset.align === "center" ? "center" : null), renderHTML: (attrs) => (attrs.align === "center" ? { "data-align": "center" } : {}) },
+    };
+  },
+  parseHTML() {
+    return [{ tag: "div[data-card]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["div", HTMLAttributes, 0];
   },
 });
 
@@ -167,6 +229,8 @@ export function buildNoteExtensions({
     artifactNodeView ? Artifact.extend({ addNodeView: () => artifactNodeView }) : Artifact,
     TextStyle,
     Highlight,
+    Badge,
+    Card,
     NoteHeading,
     TextAlign.configure({ types: ["heading", "paragraph"] }),
     TaskList,

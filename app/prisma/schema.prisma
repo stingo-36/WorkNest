@@ -711,6 +711,8 @@ model Contribution {
   commentDraft  String    @default("") @db.Text
   commitMessage String    @default("") @db.Text
   notes         String    @default("") @db.Text
+  /// This issue's part of docs/issues.md, as the Mac check last read it (Markdown). Empty = not in the file.
+  writeUp       String    @default("") @db.Text
   folder        String?
   branch        String?
   /// The six steps: when each was ticked, null = not done

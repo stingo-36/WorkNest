@@ -4,7 +4,7 @@
 > delete a module, route, model or script, update the relevant section in the same
 > change.
 >
-> Last synced with the codebase: **2026-12-21**
+> Last synced with the codebase: **2026-12-22**
 
 ---
 
@@ -46,7 +46,7 @@
     ├── components.json        shadcn config (utils alias → @/components/cn)
     ├── prisma/
     │   ├── schema.prisma      the data model (§5)
-    │   ├── migrations/        migrations from init 2026-09-11 → study timeline (`study_timeline`) 2026-12-18
+    │   ├── migrations/        migrations from init 2026-09-11 → contribution write-up (`contribution_writeup`) 2026-12-22
     │   └── seed*.ts           seed scripts (§8)
     ├── scripts/
     │   ├── hosted-db.mjs      migrate (+ optional seed) the hosted DB
@@ -113,7 +113,7 @@ authenticated shell.
 | `GET /api/shared-notes/[token]/[artifactId]` | route handler | public; the same response, only for an artifact that a page of that shared, untrashed notebook holds (`getSharedArtifact`) |
 | `/api/mcp` | route handler | where Claude Code connects (MCP over HTTP, stateless, `@modelcontextprotocol/server`). Public to the proxy; every request needs the bearer token from Profile → Claude, else 401. Tools: `list_notebooks`, `read_note`, `save_note`, `save_artifact`, `create_study_subject` |
 | `POST /api/mcp/upload` | route handler | the artifact file as raw bytes (≤4 MB), with a 15-minute upload pass from `save_artifact` as the bearer → plain text with the page's link |
-| `POST /api/contributions/check` | route handler | the Mac check's report (JSON, ≤512 KB, `macCheckSchema`) → `{ added, checked }`. Public to the proxy; needs the bearer token from Contributions → Connect your Mac, else 401. Then runs `checkDrupal` with `after()` |
+| `POST /api/contributions/check` | route handler | the Mac check's report (JSON, ≤2 MB, `macCheckSchema`: branches, and `writeUps` from `docs/issues.md`, optional for older scripts) → `{ added, checked }`. Public to the proxy; needs the bearer token from Contributions → Connect your Mac, else 401. Then runs `checkDrupal` with `after()` |
 | `POST /api/work-logs/[workLogId]/ai-refresh` | route handler | with `wait` (Work Logs page after a save; `force` = rewrite anyway) it generates before answering; otherwise the leave-the-editor beacon: 202 now, then `after()` regenerates the AI summary/title if the content changed (not sent after Finish day: the read page's `?finished=1` refreshes a stale summary instead) |
 | `GET /api/attachments/[attachmentId]` | route handler | owner-only download |
 | `PUT /api/whiteboards/[whiteboardId]` | route handler | the board's autosave: `{ scene: { elements, appState, files }, preview }` (`whiteboardSceneSchema`, ≤4 MB, under Vercel's 4.5 MB body limit) → `{ ok }`; 413 with a message when too big. Not an action: pictures pass the 1 MB action limit |
@@ -220,6 +220,7 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `lib/claude-connection.ts` | Claude's token: `createClaudeToken` (SHA-256 stored, shown once, replaces the old one), `verifyClaudeToken`, `removeClaudeConnection`, and upload passes (`createUploadPass` / `verifyUploadPass`: one destination, 15 minutes, HMAC off `AUTH_SECRET`, dead once the connection is) |
 | `lib/claude-tools.ts`, `lib/claude-artifacts.ts`, `lib/claude-read.ts`, `lib/claude-study.ts` | everything Claude can do: the MCP server with its five tools; making a Study timeline subject (`createStudySubjectForClaude`: looks up every chapter's notebook, section and pages first, then creates the subject, chapters and page links in one nested write); reading (`readForClaude`: a notebook's outline, a section's pages or one page as Markdown via `docToMarkdown`, capped at 60,000 characters, artifacts shown only as their title); and saving (`planArtifactSave` finds the notebook, section and page by title or id and explains what to ask when it can't; `saveArtifactPage` adds a page, or swaps the artifact and keeps the notes) |
 | `lib/note-import.ts` | a pasted document → notebook pages (`marked` lexer → TipTap JSON); the AI in `lib/ask.ts` decides where it goes. `splitMessage` (instruction vs document), `parseDocument` (`#` = the document's own title, `##` = a page, `###`+ headings inside the page), `documentOutline` (what the AI sees), `planDocumentSave` (pages new/changed/removed, `reshaped`) and `saveDocument` (new notebook with one section, or reshape notebook `noteId` to match: pages matched by title anywhere, ignoring case and a leading number; pages and sections not in the document are deleted by `updateNote`). Saved via `importNotebook` in `actions/notes.ts`; title/description/icon-only changes via `saveNotebookDetails` (`updateNoteDetails` in `lib/note-store.ts`); icons found by `findIcon` in `lib/note-icons.ts` |
+| `components/notes/rich-paste.ts` | client: `keepRichPaste`, the Notes editor's `transformPastedHTML`. Reads the inline styles and classes Chrome copies with a ChatGPT or Claude answer and rewrites short rounded filled labels into `span[data-badge]` (tone from the HTTP method or the hue), a row led by one into a paragraph with a lead badge, rounded framed or tinted blocks into `div[data-card]`, side-by-side boxes into a row card, arrow icons into arrow characters. ChatGPT's own copy has no styles, so a structural pass also turns a bare `div` of step boxes into a `flow` card, any other small box-only `div` tree into nested cards (panels side by side), and a bare HTTP method word into a badge. The schema side (`badge` mark, `card` node, `CARD_TONES`) is in `editor-extensions.ts`; no new server path, pages still save through `saveNote` |
 | `components/notes/smooth-scroll.ts`, `components/notes/doc-height.ts` | client: frame-by-frame smooth jump that follows a moving target and pauses lazy page mounting while in flight (`isJumping`, `NOTE_SCROLL_END`); estimated height for an unmounted page body. Used by the reader and the editor |
 | `lib/content.ts` | resources (+ favourite, `findResourceByUrl` duplicate check, `mergeResourceTypes` / `restoreResourceTypes`) |
 | `components/shell/page-head.tsx` | the shared page header (`PageHead`), `SearchPill`, `primaryPill` / `outlinePill` — every list page except Work Logs |
@@ -232,7 +233,8 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `lib/user-lists.ts` | Profile-editable lists: `DEFAULT_LISTS`, ordered lists, project options/suggestions, tag usage + rename/delete (raw SQL, user-scoped) |
 | `lib/reports.ts` | `resolveRange` (`?range=from..to`, else the sprint of `?sprint=`), `listReportPages` (the shelf: every report under its own dates, this sprint, earlier sprints with logs and the opened range; plus every day with a log for New report's count), report data per range (`getReport`), "5-15 Report" by AI (`generateReport` → ok or failure reason; `normalizeReportBody` tolerates bold/other-level section headings and `*`/`•` bullets), staleness (not for hand-written ones); `saveReport` (an edit, or a new report typed by hand with `model = "you"`; refuses dates that haven't started; regenerate clears `editedAt`); `blankReport` (the empty template); model-less (old code-built) reports ignored |
 | `lib/achievements.ts` | achievements + certificate files (bytes only read by the download route) |
-| `lib/contributions.ts` | contributions: list, details, writes, and `applyMacCheck` (adds rows and ticks only; respects `heldSteps` and `removedAt`) |
+| `lib/contributions.ts` | contributions: list, details, writes, `applyMacCheck` (adds rows and ticks only; respects `heldSteps` and `removedAt`), and `applyWriteUps` (mirrors `docs/issues.md` into `writeUp`, adds missing issues) |
+| `lib/contribution-writeup.ts` | shared (client + server): reads one issue's entry of `docs/issues.md` into facts and sections (`readWriteUp`), links its commits, and makes a new row from it (`rowFromWriteUp`) |
 | `lib/contribution-steps.ts` | shared (client + server): the six steps, `nextStep` (whose turn it is), `localWork` |
 | `lib/mac-check.ts` | the Mac's token, same pattern as `lib/claude-connection.ts` but its own table and `wnm_` prefix: it reaches `/api/contributions/check` only |
 | `lib/drupal-check.ts` | `checkDrupal`: reads the user's public merge requests (GitLab API on git.drupalcode.org) and comments (drupal.org api-d7, and GitLab events for issues that moved), no login, then `applyDrupalCheck` in `lib/contributions.ts`. Then, per followed fix, who replied and the issue's status (GitLab GraphQL, since its REST notes need a login, plus api-d7) → `applyActivity`. `findUsername` works out the account from the Mac's branches. Throws when drupal.org can't be reached; comments failing alone is fine |
@@ -335,7 +337,7 @@ User ─┬─ WorkLog ─┬─ Meeting ── MeetingMinutesLink ──► Fol
 | `StudySubject` | `name`, `color` (key in `lib/study-colors.ts`), `checkpointLabel?`, `checkpointDate? @db.Date`, `order`. Added 2026-12-18 |
 | `StudyChapter` | `subjectId` → `StudySubject` (Cascade), `title`, `order`, `finishedAt?` (null = not finished; the first unfinished one is "in progress"); `userId` denormalised |
 | `StudyChapterLink` | `chapterId` → `StudyChapter`, exactly one of `notePageId?` → `NotePage` / `resourceId?` → `Resource` (all Cascade; a CHECK constraint in the migration enforces one), unique per chapter and target; `userId` denormalised |
-| `Contribution` | `module`, `project?` (drupal.org machine name), `title`, `issueNumber?` (unique per user; how the Mac check finds its row), `issueUrl?`, `mergeRequest?`, the texts, `folder?`, `branch?`; the steps as dates (`fixedAt`, `pushedAt`, `openedAt`, `commentedAt`, `mergedAt`), `closedAt?`, `heldSteps[]` (unticked by the user), `uncommitted` / `unpushed` (last check), `macSeenAt?`, `removedAt?` (kept as an empty marker so the check doesn't add it back) |
+| `Contribution` | `module`, `project?` (drupal.org machine name), `title`, `issueNumber?` (unique per user; how the Mac check finds its row), `issueUrl?`, `mergeRequest?`, the texts, `writeUp` (its part of `docs/issues.md`, Markdown, written by the Mac check only), `folder?`, `branch?`; the steps as dates (`fixedAt`, `pushedAt`, `openedAt`, `commentedAt`, `mergedAt`), `closedAt?`, `heldSteps[]` (unticked by the user), `uncommitted` / `unpushed` (last check), `macSeenAt?`, `removedAt?` (kept as an empty marker so the check doesn't add it back) |
 | `MacConnection` | one per user (`userId` PK): `tokenHash` (unique, SHA-256), `authVersion`, `createdAt`, `lastCheckedAt?` |
 | `DrupalAccount` | one per user (`userId` is the id): `username` on drupal.org, `checkedAt`. Nothing secret |
 | `Task`, `Link` | exist with actions; no UI yet |

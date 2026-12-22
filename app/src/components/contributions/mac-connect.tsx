@@ -81,7 +81,7 @@ export function MacConnect({ connection }: { connection: MacConnectionView | nul
         ) : (
           <form onSubmit={create} className="flex flex-col gap-5">
             <p className="text-md text-text-muted">
-              A small script looks for issue branches in one folder and sends their names, your commit message and how far each has got. It never sends your code or changes your files. It needs Node and git.
+              A small script looks for issue branches in one folder and sends their names, your commit message and how far each has got. It also sends the entries in <code className="font-mono text-sm">docs/issues.md</code>, so each fix shows its own write-up. It never sends your code or changes your files. It needs Node and git.
             </p>
             <Field label="Folder to check" htmlFor="mac-folder" hint="The folder that holds your Drupal project.">
               <Input id="mac-folder" value={folder} onChange={(event) => setFolder(event.target.value)} placeholder="~/Work/my-drupal-site" autoComplete="off" spellCheck={false} aria-describedby="mac-folder-hint" required />

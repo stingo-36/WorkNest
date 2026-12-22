@@ -4,7 +4,7 @@
 > (with the *why*), gotchas that cost time before, and a changelog. Newest first in
 > every section. Update rules are in `AGENTS.md` §2.
 >
-> Last synced with the codebase: **2026-12-21**
+> Last synced with the codebase: **2026-12-22**
 
 ---
 
@@ -24,6 +24,35 @@
   take ~4.5 MB — lower the limit or move files to Vercel Blob (free, hard-capped).
 
 ## Decisions
+
+- **2026-12-22 — A fix's write-up comes from `docs/issues.md`, through the Mac check.** The owner keeps one file with every
+  issue and wants its sections on the details page, only the matching one. WorkNest runs on Vercel and can't read the
+  file, and pasting it in would go stale, so the Mac check sends it and WorkNest mirrors it: the page never edits it, and an entry
+  taken out of the file is cleared. The Markdown is stored as written and read when shown, so any new label or heading works
+  without a migration. Matching needs the `**Issue:**` line, because modules ship their own `docs/issues.md` that mention other issues.
+
+- **2026-12-21 — Rich pastes from ChatGPT / Claude are mapped onto note nodes, not kept as HTML.** Their pills, cards
+  and flow boxes used to paste as one paragraph per line: the schema has no rule for a styled `div`/`span`, so
+  ProseMirror kept only the text. Chrome copies each element's inline styles (background, border, radius, display,
+  weight) and classes, so `components/notes/rich-paste.ts` reads those before ProseMirror does and rewrites them
+  into two small schema additions: a `badge` mark (tone + `lead`) and a `card` node (tone, `layout` stack/row,
+  `plain`, `align`). Chosen over saving the pasted block whole as an HTML artifact because an artifact would keep the
+  source's own colours (wrong in the other theme), couldn't be edited or searched, and Ask/`read_note` would see only
+  its title. Tones are names that resolve to status tokens with `color-mix`, so pasted content follows light and
+  dark. Trade-offs: icons in the answer are dropped (arrow icons become ↓ →), the muted grey of a description line
+  isn't kept, and Claude's interactive visuals live in iframes that a copy can't reach. If a real paste comes
+  through flat, compare its clipboard HTML with the heuristics in `isBadge` / `isCard` first.
+  **Same day, after a real copy:** ChatGPT's own Cmd+C writes bare `div`/`p`/`span`/`strong` with **no `style` or
+  `class` at all** (no colours, no frames, no arrow icons), so the style reading never fires on it. A structural pass
+  was added: a bare `div` of ≥2 step boxes (bold title line + one or two short lines) becomes a `layout: "flow"`
+  card (centred column, ↓ between steps, steps tinted neutral → info → accent → warning → success, since the real
+  colours aren't on the clipboard); a `span`/`strong` that is only an HTTP method becomes a method badge. To read a
+  real clipboard on macOS: `osascript -e 'the clipboard as «class HTML»'` (hex; strip `«data HTML` and `xxd -r -p`).
+  **Later the same day:** step boxes alone missed other diagram shapes (a "Without SoC / With SoC" comparison with
+  title-only boxes and a panel of four lines). Rather than one rule per shape, any small bare-`div` tree of short
+  lines (≤800 chars, every line ≤140, no code/table/list/heading) now becomes nested cards: two or more multi-line
+  panels side by side are columns, a run of one-line boxes is tinted in turn. The comparison rule was built from a
+  reconstruction in ChatGPT's copy format (the real copy wasn't on the clipboard), so check a real one if it misses.
 
 - **2026-12-21 — Claude can make Study timeline subjects (`create_study_subject`).** Owner wanted their Express
   notes turned into a study timeline through the MCP. One tool makes the whole subject — chapters and their note
@@ -1293,6 +1322,12 @@ is done on the real rendered app.
 
 ## Gotchas
 
+- **`--c-info-subtle`, `--c-danger-subtle` and the `--c-status-*-bg` tints stay light in dark Notes.** The light
+  `.app-shell` block sets them and no dark block resets them, so a tint built on them is a pale island on a dark page
+  (fine for the heading bands, wrong for a pill or card). For something that must sit in both themes, mix the
+  strong tone with the surface instead: `color-mix(in srgb, var(--c-status-progress) 16%, var(--c-surface))`, with
+  the ink mixed into `--c-text` (how pasted badges and cards do it, 2026-12-21).
+
 - **`prisma migrate dev` wants to reset the local database after you switch branches.** The local DB had
   `20261217170000_report_date_range` from `feat/report-date-range`, so on `feat/whiteboard` Prisma saw drift and
   asked to wipe everything. Instead (2026-12-18): diff the schema without your change against the schema with it
@@ -1562,6 +1597,10 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-22 — Contributions: the details page shows the issue's own part of `docs/issues.md` as facts with links and panels with Copy, sent by the Mac check, which also adds issues the list doesn't have; the page takes the look of the list's side panel (status-colour cover, ice panels, steps in the light shade) after the owner found white bordered cards off-theme — `lib/contribution-writeup.ts`, `lib/contributions.ts` (`applyWriteUps`), `components/contributions/{contribution-writeup,contribution-details,contribution-form,mac-connect}.tsx`, `public/mac-check.mjs`, `api/contributions/check`, migration `contribution_writeup`, `globals.css` (`.cd-*`, replaces `.ct-detail` / `.ct-card`)
+- 2026-12-21 — Notes paste: any small box-only diagram from ChatGPT's copy (e.g. a "Without / With" comparison, title-only boxes) becomes nested cards, panels side by side — `app/src/components/notes/rich-paste.ts`, `app/src/app/globals.css`
+- 2026-12-21 — Notes paste: ChatGPT's real clipboard has no styles, so its step-box diagrams are now recognised by structure (top-to-bottom flow card, ↓ between steps) and bare HTTP method words become badges — `app/src/components/notes/{rich-paste.ts,editor-extensions.ts}`, `app/src/app/globals.css`
+- 2026-12-21 — Notes: pasting a ChatGPT/Claude answer keeps method pills, cards, callouts and flows (badge mark + card node, theme tones, Remove badge / Remove box tools; badges read as code in `read_note`) — `app/src/components/notes/{rich-paste.ts,editor-extensions.ts,RichTextEditor.tsx}`, `app/src/lib/claude-read.ts`, `app/src/app/globals.css`
 - 2026-12-21 — Claude MCP: `create_study_subject` makes a Study timeline subject with chapters linked to note pages (a section's pages or named pages) — `lib/claude-study.ts`, `lib/claude-tools.ts`, `lib/validation.ts` (`claudeStudySubjectSchema`)
 - 2026-12-18 — Study timeline: subjects as chapter paths up to an exam or deadline, chapters ticked off and linked to Notes pages and Resources; sidebar and phone menu entry — `app/src/app/(app)/study/`, `app/src/components/study/`, `app/src/actions/study.ts`, `app/src/lib/study.ts`, `app/src/lib/study-colors.ts`, `app/src/lib/validation.ts`, `app/src/components/shell/{nav-items.ts,app-nav.tsx}`, `app/src/app/globals.css`, migration `study_timeline`, PRD §5.18
 - 2026-12-18 — Personal to-dos: length cap lifted (1,000 → 500,000) and Markdown rendered in the saved view; Markdown paste kept as written — `app/src/lib/checklist.ts`, `app/src/lib/validation.ts`, `app/src/components/tracker/{markdown-text.tsx,checklist-body.tsx,checklist-editor.tsx,entry-dialog.tsx,kit.tsx,tabs/personal.tsx}`, `app/src/app/globals.css`

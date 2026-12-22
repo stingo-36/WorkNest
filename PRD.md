@@ -4,7 +4,7 @@
 > changes scope, or is retired, update the matching section here (see
 > `AGENTS.md → Keeping the docs current`).
 >
-> Last synced with the codebase: **2026-12-21**
+> Last synced with the codebase: **2026-12-22**
 
 ---
 
@@ -452,7 +452,15 @@ inline (Tab/Enter accepts), while still accepting a new name.
   (also ⌘S / Ctrl+S). Sections are tabs with **+ Section**; **one page is open at a time** on the
   white sheet. Its tools stick to the top in one row: text style, bold to highlight, lists,
   quote, link, code block, table, divider, Claude artifact, undo and redo; *More tools* has
-  alignment, inline code and *Clear formatting*; row and column tools appear inside a table.
+  alignment, inline code and *Clear formatting* (plus *Remove badge* / *Remove box* when the caret is in one);
+  row and column tools appear inside a table. **Pasting a ChatGPT or Claude answer (2026-12-21)** keeps its
+  look: coloured method pills (POST, GET, PUT, PATCH, DELETE…) stay pills, a row led by one keeps its path and
+  description lined up beside it, cards and callouts stay framed (tinted ones keep a tone), and flow boxes keep
+  their arrows, top to bottom or left to right. ChatGPT's own copy carries no colours, so its step diagrams
+  ("How it works") are recognised by shape and drawn as a column of tinted boxes joined by ↓, and other
+  box diagrams (a "Without / With" comparison) as boxes inside boxes, side by side where there's room. Colours follow
+  the theme, so they read in light and dark.
+  Icons inside the answer are not kept, and Claude's interactive visuals (drawn in a frame) can't be copied.
   **Page options** moves the page to another section, duplicates or deletes it; moving and
   deleting offer **Undo**. Beside the sheet: the section's name, its options (move left or right,
   duplicate, delete, which asks first), its pages (drag, or the arrows on the open one) and
@@ -894,12 +902,20 @@ type anything"): the Mac reports local work, drupal.org the rest.
   reports that issue.
 - **Details page:** problem and fix, a draft of the issue comment and the commit message (each
   with Copy), notes, the steps, links, folder and branch. To read; Remove is here too.
+- **Write-ups from `docs/issues.md`** (2026-12-22): the owner logs every fix in one file on the Mac. The
+  Mac check sends each `## ` entry that has an `**Issue:**` line with a drupal.org link, and a fix's details page shows
+  only its own entry, in the file's order: the labelled lines as boxes with links on the cover (commits link to the
+  issue fork), then a panel per `### ` heading with Copy, which leaves out the `>` marks. It takes the place of
+  problem, comment and commit message there; notes still show. The file is the original: Edit doesn't
+  offer those texts, a change arrives with the next check, and an entry taken out of the file goes
+  from the page too. An issue the list doesn't have is added, with Fixed locally on, and Pushed when the entry
+  links its fork branch. Removed fixes stay removed. Fixes with no entry look as before.
 - **Connect your Mac:** the user names the folder holding their Drupal project and gets one
   command for Terminal. It installs a small script that checks straight away and every 15
   minutes. The line under the list says when it last checked.
 - **What the check looks at:** git checkouts whose remote is on drupal.org, and in them the
   branches with an issue number in the name. Any other repository is ignored and never sent. It
-  sends the project, issue number, branch, folder, the user's commit message and counts, never
+  sends the project, issue number, branch, folder, the user's commit message, counts and the `docs/issues.md` entries, never
   code, and it changes nothing on the Mac.
 - **What the check does:** adds a missing issue once there's work on it, ticks *Fixed locally*
   (changed files, or a commit by the user) and *Pushed* (none of their commits are left on the

@@ -4,6 +4,7 @@ import type { z } from "zod";
 
 import type { Prisma } from "@/generated/prisma/client";
 import { CONTRIBUTION_STEP_KEYS, type ContributionProgress, type ContributionStep, type IssueState } from "@/lib/contribution-steps";
+import { rowFromWriteUp } from "@/lib/contribution-writeup";
 import { prisma } from "@/lib/prisma";
 import type { createContributionSchema, macCheckSchema, updateContributionSchema } from "@/lib/validation";
 
@@ -21,7 +22,7 @@ const ROW_SELECT = {
 } as const satisfies Prisma.ContributionSelect;
 
 const DETAIL_SELECT = {
-  ...ROW_SELECT, problem: true, commentDraft: true, commitMessage: true, notes: true, folder: true, macSeenAt: true,
+  ...ROW_SELECT, problem: true, commentDraft: true, commitMessage: true, notes: true, writeUp: true, folder: true, macSeenAt: true,
 } as const satisfies Prisma.ContributionSelect;
 
 export type ContributionRow = ContributionProgress & {
@@ -42,6 +43,8 @@ export type ContributionDetail = ContributionRow & {
   commentDraft: string;
   commitMessage: string;
   notes: string;
+  /** This issue's part of docs/issues.md, or "". */
+  writeUp: string;
   folder: string | null;
   /** The Mac check keeps folder and branch for this one. */
   fromMac: boolean;
@@ -83,8 +86,8 @@ export async function listContributions(userId: string): Promise<ContributionRow
 export async function getContribution(userId: string, id: string): Promise<ContributionDetail | null> {
   const row = await prisma.contribution.findFirst({ where: { id, userId, removedAt: null }, select: DETAIL_SELECT });
   if (!row) return null;
-  const { problem, commentDraft, commitMessage, notes, folder, macSeenAt } = row;
-  return { ...toRow(row), problem, commentDraft, commitMessage, notes, folder, fromMac: macSeenAt !== null };
+  const { problem, commentDraft, commitMessage, notes, writeUp, folder, macSeenAt } = row;
+  return { ...toRow(row), problem, commentDraft, commitMessage, notes, writeUp, folder, fromMac: macSeenAt !== null };
 }
 
 /** Whether another of the user's contributions has this issue. A removed one gives its number up. */
@@ -146,7 +149,7 @@ export async function removeContribution(userId: string, id: string) {
   if (gone.count) return true;
   const marked = await prisma.contribution.updateMany({
     where: { id, userId, removedAt: null },
-    data: { removedAt: new Date(), problem: "", commentDraft: "", commitMessage: "", notes: "", folder: null, branch: null },
+    data: { removedAt: new Date(), problem: "", commentDraft: "", commitMessage: "", notes: "", writeUp: "", folder: null, branch: null },
   });
   return marked.count > 0;
 }
@@ -216,6 +219,46 @@ export async function applyMacCheck(userId: string, reports: z.output<typeof mac
     data: { uncommitted: 0, unpushed: 0 },
   });
   return { added, checked: reports.length };
+}
+
+/**
+ * What docs/issues.md on the Mac says about each issue. The file is the original:
+ * its part is saved as written and replaces the last one, and an issue taken out
+ * of the file loses its write-up. An issue that isn't in the table yet is added;
+ * one already there keeps its steps and the user's own text.
+ */
+export async function applyWriteUps(userId: string, writeUps: NonNullable<z.output<typeof macCheckSchema>["writeUps"]>) {
+  const now = new Date();
+  const issueNumbers = writeUps.map((item) => item.issueNumber);
+  const rows = await prisma.contribution.findMany({ where: { userId, issueNumber: { in: issueNumbers } }, select: { id: true, issueNumber: true, writeUp: true, removedAt: true } });
+  const byIssue = new Map(rows.map((row) => [row.issueNumber, row]));
+  const created: Prisma.ContributionCreateManyInput[] = [];
+  const updates: Prisma.PrismaPromise<unknown>[] = [
+    prisma.contribution.updateMany({ where: { userId, writeUp: { not: "" }, OR: [{ issueNumber: null }, { issueNumber: { notIn: issueNumbers } }] }, data: { writeUp: "" } }),
+  ];
+
+  for (const { issueNumber, text } of writeUps) {
+    const found = byIssue.get(issueNumber);
+    if (found) {
+      if (!found.removedAt && found.writeUp !== text) updates.push(prisma.contribution.updateMany({ where: { id: found.id, userId }, data: { writeUp: text } }));
+      continue;
+    }
+    const row = rowFromWriteUp(text);
+    if (!row) continue;
+    const { module, title, pushed, date, ...fields } = row;
+    created.push({
+      ...fields,
+      userId,
+      issueNumber,
+      module: module ?? moduleName(row.project),
+      title: title ?? `Issue #${issueNumber}`,
+      writeUp: text,
+      fixedAt: date ?? now,
+      pushedAt: pushed ? date ?? now : null,
+    });
+  }
+  await prisma.$transaction(updates);
+  return created.length ? (await prisma.contribution.createMany({ data: created, skipDuplicates: true })).count : 0;
 }
 
 /** One of the user's merge requests, as lib/drupal-check.ts reads it. */

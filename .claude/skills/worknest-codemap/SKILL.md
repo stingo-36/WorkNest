@@ -10,7 +10,7 @@ description: File-level map of the WorkNest codebase — which route, action, li
 > section in the last column if you need the *why*. `npm run docs:check` fails when a
 > file is missing from this map or a listed path no longer exists — keep it green.
 >
-> Last synced with the codebase: **2026-12-18**
+> Last synced with the codebase: **2026-12-22**
 
 Paths are relative to `app/src/` unless they start with `app/` or `/`.
 Docs: **PRD** = `PRD.md`, **Arch** = `Architecture.md`, **DS** = `Design-System.md`,
@@ -77,7 +77,7 @@ Models: `Note` → `NoteSection` → `NotePage` (TipTap JSON), `NoteArtifact` (H
 - Public link: `app/share/[token]/page.tsx` + `not-found.tsx`, `app/api/shared-notes/[token]/[artifactId]/route.ts`, `components/notes/ShareDialog.tsx` (popup), `components/notes/reader-props.tsx` (note → `NoteReader` props), `getSharedNote` / `setNoteShared` in `lib/note-store.ts`
 - Actions: `actions/notes.ts` (incl. `importNotebook` and `saveNotebookDetails` for Ask) · Lib: `lib/note-store.ts` (data), `lib/notes.ts` (shapes/schemas), `lib/note-import.ts` (pasted document → pages), `lib/note-icons.ts`, `lib/note-colors.ts`
 - List: `components/notes/NoteLibrary.tsx` · Section tabs for reading and editing: `SectionTabs.tsx` · Read: `NoteReader.tsx`, `NoteViewer.tsx`, `smooth-scroll.ts`, `doc-height.ts` · `PageTitle.tsx` (an agent's dot at the start of a page title shown as its logo)
-- Edit: `components/notes/NoteForm.tsx`, `SectionPanel.tsx` (section name, its pages), `PageEditor.tsx`, `RichTextEditor.tsx`, `editor-extensions.ts`, `CodeBlock.tsx`, `NoteIcon.tsx`, `NoteIconPicker.tsx`
+- Edit: `components/notes/NoteForm.tsx`, `SectionPanel.tsx` (section name, its pages), `PageEditor.tsx`, `RichTextEditor.tsx`, `editor-extensions.ts` (schema, incl. `badge` mark and `card` node), `rich-paste.ts` (ChatGPT/Claude paste: pills, cards, flows → badge/card), `CodeBlock.tsx`, `NoteIcon.tsx`, `NoteIconPicker.tsx`
 - Artifacts (Claude HTML exports): `components/notes/ArtifactBlock.tsx` (editor block + reading card), `ArtifactDialog.tsx` (add / replace), `ArtifactStudy.tsx` (artifact beside My notes, full screen), `page-notes.ts` (page text apart from its artifacts) · Lib: `lib/note-artifacts.ts` (sandbox, limits, helper script), `lib/note-artifact-store.ts` · Routes: `app/api/note-artifacts/route.ts`, `app/api/note-artifacts/[artifactId]/route.ts`
 - Claude saves artifacts itself (MCP, PRD §5.7): `app/api/mcp/route.ts` (the address), `app/api/mcp/upload/route.ts` (the exact file) · Lib: `lib/claude-connection.ts` (token, upload passes), `lib/claude-tools.ts` (the five tools), `lib/claude-artifacts.ts` (which notebook, section, page), `lib/claude-read.ts` (`read_note`: pages as Markdown, `docToMarkdown`), `lib/claude-notes.ts` (`markdownToDoc`, `saveNotePage`: Markdown saved as an editable page), `lib/claude-study.ts` (`create_study_subject`: a Study timeline subject from notebook pages) · Profile card: `components/profile/claude-settings.tsx`, `actions/claude.ts` · Model: `ClaudeConnection`
 
@@ -104,8 +104,8 @@ Models: `Achievement`, `AchievementFile`
 
 ### Contributions — PRD §5.15 · DS page table
 Models: `Contribution`, `MacConnection`, `DrupalAccount`
-- Routes: `app/(app)/contributions/page.tsx`, `app/(app)/contributions/[contributionId]/page.tsx` · Actions: `actions/contributions.ts` · Lib: `lib/contributions.ts` (data, `applyMacCheck`), `lib/contribution-steps.ts` (the six steps, `nextStep`; shared)
-- UI: `components/contributions/contributions-board.tsx` (the tracks, read-only), `contribution-panel.tsx` (a fix opened beside them), `contribution-details.tsx`, `contribution-form.tsx` (the Add / Edit popup), `step-icon.tsx` (one icon per step), `mac-connect.tsx`, `drupal-status.tsx`, `copy-button.tsx`, `use-drupal-check.ts` (Refresh, and the check on opening), `use-refresh-on-return.ts`, `types.ts`
+- Routes: `app/(app)/contributions/page.tsx`, `app/(app)/contributions/[contributionId]/page.tsx` · Actions: `actions/contributions.ts` · Lib: `lib/contributions.ts` (data, `applyMacCheck`), `lib/contribution-steps.ts` (the six steps, `nextStep`; shared), `lib/contribution-writeup.ts` (reads an entry of the owner's issues file; shared)
+- UI: `components/contributions/contributions-board.tsx` (the tracks, read-only), `contribution-panel.tsx` (a fix opened beside them), `contribution-details.tsx`, `contribution-writeup.tsx` (its facts and panels, from the owner's issues file), `contribution-form.tsx` (the Add / Edit popup), `step-icon.tsx` (one icon per step), `mac-connect.tsx`, `drupal-status.tsx`, `copy-button.tsx`, `use-drupal-check.ts` (Refresh, and the check on opening), `use-refresh-on-return.ts`, `types.ts`
 - drupal.org check: `lib/drupal-check.ts` → `applyDrupalCheck`, `applyActivity` (replies, issue status)
 - Mac check: `app/public/mac-check.mjs` (the script on the owner's Mac) → `app/api/contributions/check/route.ts` → `lib/mac-check.ts` (its token)
 
