@@ -178,8 +178,9 @@ _Avoid_: badge, credential
 
 **Contribution**:
 One open-source fix the **Owner** is getting merged, with six steps: fixed locally, committed
-and pushed, merge request opened, comment posted, got a reply, merged.
-_Avoid_: patch, issue (that's the drupal.org page it fixes), ticket
+and pushed, merge request opened, comment posted, got a reply, merged. An issue the **Owner** opened
+counts too: "your issue" until they start a fix for it.
+_Avoid_: patch, ticket; issue for a fix (that's the drupal.org page it fixes)
 
 **Mac check**:
 The script on the **Owner**'s Mac that reports which **Contributions** are fixed and pushed, and sends their **Write-ups**.

@@ -3099,8 +3099,10 @@ a.rf-sheet-top:hover h3 { text-decoration: underline 3px var(--fo-back); text-un
   .ct-steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-bottom: 0.5rem; }
   /* Dotted lines mark the step columns; they sit behind the words. */
   .ct-track { gap: 0; padding: 0.5rem 1.5rem; background: radial-gradient(circle at calc(100% - 1px) 50%, var(--tr-line) 1px, transparent 1.5px) 0 0 / calc(100% / 6) 7px, var(--tr-light); }
+  .ct-track[data-issue] { background: var(--tr-light); } /* no step columns: an issue has no fix */
   .ct-open { min-height: 2.5rem; flex: none; flex-direction: row; align-items: center; gap: 1rem; }
   .ct-name { display: flex; align-items: baseline; gap: 0.875rem; width: calc(clamp(50%, var(--ct-reach), 80%) - 3rem); }
+  .ct-track[data-issue] .ct-name { width: calc(80% - 3rem); }
   .ct-name b { flex: none; }
   .ct-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ct-end { margin-left: auto; padding-right: 0.875rem; white-space: nowrap; }

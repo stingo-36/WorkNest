@@ -4,7 +4,7 @@
 > changes scope, or is retired, update the matching section here (see
 > `AGENTS.md → Keeping the docs current`).
 >
-> Last synced with the codebase: **2026-12-22**
+> Last synced with the codebase: **2026-12-23**
 
 ---
 
@@ -60,7 +60,7 @@ placeholder page) · **Retired** (redirects).
 | Notes | `/notes`, `/notes/new`, `/notes/[id]`, `/notes/[id]/edit`, public `/share/[token]` | Live | Notebooks: note → sections → pages, with Claude artifacts kept inside pages and an optional public link — see §5.4. |
 | Resources | `/resources`, `/resources/<type>` | Live | Typed personal library, one page per type. Gmail imports use their source email dates — see §5.5. |
 | Favourites | `/favourites` | Live | Everything starred in one place — see §5.6. |
-| Contributions | `/contributions`, `/contributions/<id>` | Live | Open-source fixes and the six steps each goes through; filled in from the owner's Mac and drupal.org — see §5.15. |
+| Contributions | `/contributions`, `/contributions/<id>` | Live | Open-source fixes and the six steps each goes through, and issues the owner opened; filled in from the owner's Mac and drupal.org — see §5.15. |
 | Whiteboard | `/whiteboard`, `/whiteboard/[id]` | Live (2026-12-18) | Drawing boards (Excalidraw): start blank or from six templates, link a board to a ticket, everything saves as you draw — see §5.17. |
 | Study timeline | `/study`, `/study/[subjectId]` | Live (2026-12-18) | Subjects as paths of chapters that end at an exam or deadline; tick chapters off and link each to Notes pages and Resources — see §5.18. |
 | Repositories | `/repositories` | Live | Every public and private GitHub repository the owner's read-only tokens can see; links to GitHub — see §5.16. |
@@ -889,19 +889,26 @@ type anything"): the Mac reports local work, drupal.org the rest.
   - Otherwise the next step: *Post your comment* is the user's, *Waiting for a reply* the others'.
 - **The list is tracks** (2026-12-10, replaced the table): one bar per fix, filled as far as its last
   ticked step under six step headings with their counts. Bars are grouped and coloured by status:
-  Someone replied and Your turn (orange), Waiting for others (ice blue), Merged (green), Closed without merging
+  Someone replied and Your turn (orange), Waiting for others (ice blue), Merged (green), Closed
   (grey); empty groups don't show. Inside each group the newest date comes first (2026-12-17): the
   date the bar shows, or the merge / close date. Search covers module, title, issue, merge request and branch.
   A bar opens the fix **beside the list**: links, the newest reply with a link to answer it, the six steps, commit message, branch, a link to
   its notes and drafts, and Edit. Nothing changes from the bars or the panel (owner's request,
   2026-12-10: a click on a tick changed a row by accident). **Add contribution** takes a module,
   what was fixed, an optional issue link or number and merge request number, and what's done so
-  far. An issue can be in the list once. Typing a merge request number turns that step on.
+  far. An issue can be in the list once (the same number in another project is another issue). Typing a merge request number turns that step on.
 - **Edit** (in the panel and on the details page) opens one popup with every field
   and the steps. Nothing is kept until Save. Folder and branch are left to the Mac check when it
   reports that issue.
 - **Details page:** problem and fix, a draft of the issue comment and the commit message (each
   with Copy), notes, the steps, links, folder and branch. To read; Remove is here too.
+- **Issues the owner opened** (2026-12-23) are contributions too, with or without a fix. The drupal.org check
+  adds every issue they opened on git.drupalcode.org, in any project, open or closed. One without a fix is a
+  plain bar marked *Your issue #2*, with three steps of its own: Issue opened → Got a reply → Closed. It waits
+  for others until somebody replies, says *Changes asked for* when it's marked needs work, and moves to Closed
+  with the issue. Once the owner works on a fix for it, the same row becomes a fix with the six steps. Its
+  details page shows the issue's text. A removed one stays removed. Issues still on the old drupal.org tracker
+  aren't read. It reads the newest 100.
 - **Write-ups from `docs/issues.md`** (2026-12-22): the owner logs every fix in one file on the Mac. The
   Mac check sends each `## ` entry that has an `**Issue:**` line with a drupal.org link, and a fix's details page shows
   only its own entry, in the file's order: the labelled lines as boxes with links on the cover (commits link to the
@@ -940,7 +947,7 @@ type anything"): the Mac reports local work, drupal.org the rest.
   from the user's first comment on the issue. Fixes done over a month ago are read too until they
   have a problem text.
 - **When it runs:** after each Mac check, when the page is opened and the last one is over 10
-  minutes old, and with **Refresh** at the top of the page, which says how many fixes changed. Refresh also
+  minutes old, and with **Refresh** at the top of the page, which says how many contributions changed. Refresh also
   turns steps the user unticked back on when drupal.org shows they're done (2026-12-10); the
   automatic checks leave those off. The username is worked out from the branches the Mac
   reported; **Add username** / **Change account** sets it.

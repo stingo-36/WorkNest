@@ -25,6 +25,10 @@
 
 ## Decisions
 
+- **2026-12-23 — Issues the owner opened are contributions, in the same list.** They asked for them "as well in
+  contributions", so they sit in the same groups by whose turn it is, not on a page of their own. The six steps are a
+  fix's, so an issue shows three of its own and no filled bar. It's a date on the row (`reportedAt`), not a type: a fix
+  for the same issue turns the row into a fix by itself.
 - **2026-12-23 — The live database replaces the local one every Sunday, whole.** The owner asked for it. The copy is built
   beside the local database and swapped in by renaming, so a failed download or restore leaves local as it was, and the old one
   is dumped to `backups/` first. A launchd timer, like the Mac check: it needs this Mac's Docker, which a cloud job can't reach.
@@ -1327,6 +1331,9 @@ is done on the real rendered app.
 
 ## Gotchas
 
+- **A drupal.org issue number doesn't name one issue** (2026-12-23): GitLab counts per project, from 1 in a new one and
+  from the last old number in a moved one, so `projectapplications#3634215` is another module's issue on the old
+  tracker. Match by project and number, and read an old thread only when the node's URL has the same project.
 - **`--c-info-subtle`, `--c-danger-subtle` and the `--c-status-*-bg` tints stay light in dark Notes.** The light
   `.app-shell` block sets them and no dark block resets them, so a tint built on them is a pale island on a dark page
   (fine for the heading bands, wrong for a pill or card). For something that must sit in both themes, mix the
@@ -1604,6 +1611,7 @@ is done on the real rendered app.
 
 ## Changelog
 
+- 2026-12-23 — Contributions: issues the owner opened on git.drupalcode.org show too, with their own three steps; rows are matched by project and number, and replies no longer come from another module's issue with the same number — `lib/{contributions,contribution-steps,drupal-check,validation}.ts`, `components/contributions/*`, `globals.css`, migration `contribution_reported`
 - 2026-12-23 — `npm run db:pull` copies the live database into the local one, with a backup, a dry run and a Sunday 10:00 timer — `scripts/pull-live-db.mjs`, `package.json`
 - 2026-12-22 — Contributions: the details page shows the issue's own part of `docs/issues.md` as facts with links and panels with Copy, sent by the Mac check, which also adds issues the list doesn't have; the page takes the look of the list's side panel (status-colour cover, ice panels, steps in the light shade) after the owner found white bordered cards off-theme — `lib/contribution-writeup.ts`, `lib/contributions.ts` (`applyWriteUps`), `components/contributions/{contribution-writeup,contribution-details,contribution-form,mac-connect}.tsx`, `public/mac-check.mjs`, `api/contributions/check`, migration `contribution_writeup`, `globals.css` (`.cd-*`, replaces `.ct-detail` / `.ct-card`)
 - 2026-12-21 — Notes paste: any small box-only diagram from ChatGPT's copy (e.g. a "Without / With" comparison, title-only boxes) becomes nested cards, panels side by side — `app/src/components/notes/rich-paste.ts`, `app/src/app/globals.css`

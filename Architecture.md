@@ -47,7 +47,7 @@
     ├── components.json        shadcn config (utils alias → @/components/cn)
     ├── prisma/
     │   ├── schema.prisma      the data model (§5)
-    │   ├── migrations/        migrations from init 2026-09-11 → contribution write-up (`contribution_writeup`) 2026-12-22
+    │   ├── migrations/        migrations from init 2026-09-11 → contribution issues (`contribution_reported`) 2026-12-23
     │   └── seed*.ts           seed scripts (§8)
     ├── scripts/
     │   ├── hosted-db.mjs      migrate (+ optional seed) the hosted DB
@@ -236,9 +236,9 @@ browser ──► proxy.ts ──► (app)/layout.tsx ──► page.tsx (Server
 | `lib/achievements.ts` | achievements + certificate files (bytes only read by the download route) |
 | `lib/contributions.ts` | contributions: list, details, writes, `applyMacCheck` (adds rows and ticks only; respects `heldSteps` and `removedAt`), and `applyWriteUps` (mirrors `docs/issues.md` into `writeUp`, adds missing issues) |
 | `lib/contribution-writeup.ts` | shared (client + server): reads one issue's entry of `docs/issues.md` into facts and sections (`readWriteUp`), links its commits, and makes a new row from it (`rowFromWriteUp`) |
-| `lib/contribution-steps.ts` | shared (client + server): the six steps, `nextStep` (whose turn it is), `localWork` |
+| `lib/contribution-steps.ts` | shared (client + server): the six steps, `nextStep` (whose turn it is), `isIssueOnly` (an opened issue with no fix), `localWork` |
 | `lib/mac-check.ts` | the Mac's token, same pattern as `lib/claude-connection.ts` but its own table and `wnm_` prefix: it reaches `/api/contributions/check` only |
-| `lib/drupal-check.ts` | `checkDrupal`: reads the user's public merge requests (GitLab API on git.drupalcode.org) and comments (drupal.org api-d7, and GitLab events for issues that moved), no login, then `applyDrupalCheck` in `lib/contributions.ts`. Then, per followed fix, who replied and the issue's status (GitLab GraphQL, since its REST notes need a login, plus api-d7) → `applyActivity`. `findUsername` works out the account from the Mac's branches. Throws when drupal.org can't be reached; comments failing alone is fine |
+| `lib/drupal-check.ts` | `checkDrupal`: reads the user's public merge requests and the issues they opened (GitLab API on git.drupalcode.org) and comments (drupal.org api-d7, and GitLab events for issues that moved), no login, then `applyDrupalCheck` in `lib/contributions.ts`. Then, per followed fix, who replied and the issue's status (GitLab GraphQL, since its REST notes need a login, plus api-d7) → `applyActivity`. `findUsername` works out the account from the Mac's branches. Throws when drupal.org can't be reached; comments failing alone is fine |
 | `lib/user-settings.ts` | profile settings (name, sprint config, `ticketsEnabled`), request-memoised |
 | `lib/admin.ts` | persisted-role admin guard, cross-account statistics, password reset, whole-workspace erasure and account deletion; destructive calls verify the target email |
 | `lib/account-security.ts` | self-service password change: verifies the current bcrypt hash, writes a new cost-12 hash and increments `authVersion` |
@@ -338,7 +338,7 @@ User ─┬─ WorkLog ─┬─ Meeting ── MeetingMinutesLink ──► Fol
 | `StudySubject` | `name`, `color` (key in `lib/study-colors.ts`), `checkpointLabel?`, `checkpointDate? @db.Date`, `order`. Added 2026-12-18 |
 | `StudyChapter` | `subjectId` → `StudySubject` (Cascade), `title`, `order`, `finishedAt?` (null = not finished; the first unfinished one is "in progress"); `userId` denormalised |
 | `StudyChapterLink` | `chapterId` → `StudyChapter`, exactly one of `notePageId?` → `NotePage` / `resourceId?` → `Resource` (all Cascade; a CHECK constraint in the migration enforces one), unique per chapter and target; `userId` denormalised |
-| `Contribution` | `module`, `project?` (drupal.org machine name), `title`, `issueNumber?` (unique per user; how the Mac check finds its row), `issueUrl?`, `mergeRequest?`, the texts, `writeUp` (its part of `docs/issues.md`, Markdown, written by the Mac check only), `folder?`, `branch?`; the steps as dates (`fixedAt`, `pushedAt`, `openedAt`, `commentedAt`, `mergedAt`), `closedAt?`, `heldSteps[]` (unticked by the user), `uncommitted` / `unpushed` (last check), `macSeenAt?`, `removedAt?` (kept as an empty marker so the check doesn't add it back) |
+| `Contribution` | `module`, `project?` (drupal.org machine name), `title`, `issueNumber?` (unique per user and project; the checks find their row by both), `reportedAt?` (the user opened the issue; with no fix steps the row is that issue, `isIssueOnly`), `issueUrl?`, `mergeRequest?`, the texts, `writeUp` (its part of `docs/issues.md`, Markdown, written by the Mac check only), `folder?`, `branch?`; the steps as dates (`fixedAt`, `pushedAt`, `openedAt`, `commentedAt`, `mergedAt`), `closedAt?`, `heldSteps[]` (unticked by the user), `uncommitted` / `unpushed` (last check), `macSeenAt?`, `removedAt?` (kept as an empty marker so the check doesn't add it back) |
 | `MacConnection` | one per user (`userId` PK): `tokenHash` (unique, SHA-256), `authVersion`, `createdAt`, `lastCheckedAt?` |
 | `DrupalAccount` | one per user (`userId` is the id): `username` on drupal.org, `checkedAt`. Nothing secret |
 | `Task`, `Link` | exist with actions; no UI yet |

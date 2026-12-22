@@ -43,7 +43,8 @@ function boldHeading(token: Token): string | null {
   return inner.length === 1 && inner[0].type === "strong" ? (inner[0] as Tokens.Strong).text : null;
 }
 
-function readParts(body: string): WriteUpPart[] {
+/** Text under its small headings, for a panel. */
+export function readParts(body: string): WriteUpPart[] {
   const parts: { heading: string | null; tokens: Token[] }[] = [{ heading: null, tokens: [] }];
   for (const token of lex(body)) {
     const heading = boldHeading(token) ?? (token.type === "heading" ? (token as Tokens.Heading).text : null);

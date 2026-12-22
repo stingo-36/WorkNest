@@ -815,7 +815,7 @@ export const whiteboardSceneSchema = z.object({
 
 // --- contributions -----------------------------------------------------------
 
-/** A drupal.org issue as a link, or just its number ("#3575564"). Blank = none. */
+/** A drupal.org issue as a link, or just its number ("#3575564"). Blank = none. A GitLab link can end in a short number: new projects count from 1. */
 const issueRefSchema = z
   .string()
   .trim()
@@ -826,7 +826,7 @@ const issueRefSchema = z
     if (bare) return { number: Number(bare[1]), url: `https://www.drupal.org/node/${bare[1]}`, project: null };
     let link: URL | null = null;
     try { link = new URL(value); } catch { /* reported below */ }
-    const number = link && /^https?:$/.test(link.protocol) ? /\/(\d{4,9})(?:\/|$)/.exec(link.pathname)?.[1] : undefined;
+    const number = link && /^https?:$/.test(link.protocol) ? /\/-\/(?:issues|work_items)\/(\d{1,9})(?:\/|$)/.exec(link.pathname)?.[1] ?? /\/(\d{4,9})(?:\/|$)/.exec(link.pathname)?.[1] : undefined;
     if (!link || !number) {
       ctx.addIssue({ code: "custom", message: "Paste the issue link, or its number" });
       return z.NEVER;
