@@ -9,14 +9,14 @@ import { useState } from "react";
 import { removeContribution } from "@/actions/contributions";
 import { ContributionForm } from "@/components/contributions/contribution-form";
 import { Facts, SectionPanel } from "@/components/contributions/contribution-writeup";
-import { NextStepLabel, STEP_ICON } from "@/components/contributions/step-icon";
+import { IssueTicks, NextStepLabel, STEP_ICON } from "@/components/contributions/step-icon";
 import type { ContributionDetail } from "@/components/contributions/types";
 import { useRefreshOnReturn } from "@/components/contributions/use-refresh-on-return";
 import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { toast } from "@/components/ui/toast";
-import { CONTRIBUTION_STEPS, localWork, nextStep, statusOf } from "@/lib/contribution-steps";
-import { linkCommits, readWriteUp, type WriteUpField, type WriteUpSection } from "@/lib/contribution-writeup";
+import { CONTRIBUTION_STEPS, isIssueOnly, localWork, nextStep, statusOf } from "@/lib/contribution-steps";
+import { linkCommits, readParts, readWriteUp, type WriteUpField, type WriteUpSection } from "@/lib/contribution-writeup";
 
 const day = (iso: string) => format(new Date(iso), "d MMM yyyy");
 const section = (title: string, text: string): WriteUpSection => ({ title, fields: [], body: text, parts: [{ heading: null, text }] });
@@ -42,6 +42,7 @@ export function ContributionDetails({ contribution: item }: { contribution: Cont
   useRefreshOnReturn();
 
   const next = nextStep(item);
+  const issueOnly = isIssueOnly(item);
   const local = item.steps.merged || item.closed ? null : localWork(item);
   const [entry, ...later] = readWriteUp(item.writeUp);
   const facts = entry ? linkCommits(entry) : ownFacts(item);
@@ -93,7 +94,7 @@ export function ContributionDetails({ contribution: item }: { contribution: Cont
             </>
           ) : (
             <>
-              {item.problem ? <SectionPanel section={section("Problem and fix", item.problem)} copy={false} /> : null}
+              {item.problem ? <SectionPanel section={issueOnly ? { ...section("The issue", item.problem), parts: readParts(item.problem) } : section("Problem and fix", item.problem)} copy={false} /> : null}
               {item.commentDraft ? <SectionPanel section={section("Issue comment", item.commentDraft)} /> : null}
               {item.commitMessage ? <SectionPanel section={section("Commit message", item.commitMessage)} raw /> : null}
             </>
@@ -106,7 +107,7 @@ export function ContributionDetails({ contribution: item }: { contribution: Cont
           <h2>Progress</h2>
           <NextStepLabel next={next} />
           {local ? <p>On your Mac: {local}.</p> : null}
-          <ul className="ct-ticks">
+          {issueOnly ? <IssueTicks item={item} next={next} dateFormat="d MMM yyyy" /> : <ul className="ct-ticks">
             {CONTRIBUTION_STEPS.map(({ key, label }) => {
               const Icon = STEP_ICON[key];
               return (
@@ -117,8 +118,8 @@ export function ContributionDetails({ contribution: item }: { contribution: Cont
                 </li>
               );
             })}
-          </ul>
-          {item.closed && item.doneAt ? <p suppressHydrationWarning>Closed {day(item.doneAt)}</p> : null}
+          </ul>}
+          {item.closed && item.doneAt && !issueOnly ? <p suppressHydrationWarning>Closed {day(item.doneAt)}</p> : null}
           {item.reply ? (
             <section className="ct-reply" aria-label="Newest reply">
               <h3>{item.reply.by ?? "Reply"} <span suppressHydrationWarning>{day(item.reply.at)}</span></h3>

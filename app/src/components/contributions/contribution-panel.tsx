@@ -7,11 +7,11 @@ import { useEffect, useRef, useState } from "react";
 
 import { getContribution } from "@/actions/contributions";
 import { CopyButton } from "@/components/contributions/copy-button";
-import { STEP_ICON } from "@/components/contributions/step-icon";
+import { IssueTicks, STEP_ICON } from "@/components/contributions/step-icon";
 import type { ContributionDetail, ContributionRow } from "@/components/contributions/types";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
-import { CONTRIBUTION_STEPS, localWork, nextStep } from "@/lib/contribution-steps";
+import { CONTRIBUTION_STEPS, isIssueOnly, localWork, nextStep } from "@/lib/contribution-steps";
 
 /**
  * One fix, opened beside the tracks: its links, its six steps and the commit
@@ -58,7 +58,7 @@ export function ContributionPanel({ item, status, onClose, onEdit }: { item: Con
         </section>
       ) : null}
 
-      <ul className="ct-ticks" aria-label="Steps">
+      {isIssueOnly(item) ? <IssueTicks item={item} next={next} dateFormat="d MMM" /> : <ul className="ct-ticks" aria-label="Steps">
         {CONTRIBUTION_STEPS.map(({ key, label }) => {
           const Icon = STEP_ICON[key];
           const done = item.steps[key];
@@ -70,7 +70,7 @@ export function ContributionPanel({ item, status, onClose, onEdit }: { item: Con
             </li>
           );
         })}
-      </ul>
+      </ul>}
 
       {detail?.commitMessage ? (
         <div className="ct-code">

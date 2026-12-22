@@ -30,7 +30,7 @@ export function useDrupalCheck(account: DrupalAccountView | null) {
       const result = await checkDrupal({ restore: true });
       if (!result.ok) toast.error(result.error.message);
       else if (!result.data.known) toast.error("Add your drupal.org username first, under the list.");
-      else toast.success(result.data.changed ? `${result.data.changed} ${result.data.changed === 1 ? "fix" : "fixes"} updated from drupal.org` : "Nothing new on drupal.org");
+      else toast.success(result.data.changed ? `${result.data.changed} ${result.data.changed === 1 ? "contribution" : "contributions"} updated from drupal.org` : "Nothing new on drupal.org");
     });
   }
 

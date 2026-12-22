@@ -20,6 +20,8 @@ export type ContributionProgress = {
   /** When each step happened (ISO), null when it hasn't. Replied: the newest reply. */
   dates: Record<ContributionStep, string | null>;
   closed: boolean;
+  /** When the owner opened the issue themself (ISO), else null. */
+  reportedAt: string | null;
   /** Changed files not committed, and commits not pushed, at the last Mac check. */
   uncommitted: number;
   unpushed: number;
@@ -38,7 +40,19 @@ export type ContributionGroup = "replied" | "you" | "wait" | "done";
 /** `step` is the one it's about; none once it's merged or closed. */
 export type NextStep = { group: ContributionGroup; label: string; step?: ContributionStep; closed?: boolean };
 
-export function nextStep({ steps, closed, uncommitted, unpushed, reply, issueState }: ContributionProgress): NextStep {
+/** An issue the owner opened, with no fix of theirs yet: only its replies and its end count. */
+export function isIssueOnly({ reportedAt, steps }: Pick<ContributionProgress, "reportedAt" | "steps">): boolean {
+  return reportedAt !== null && !steps.fixed && !steps.pushed && !steps.opened && !steps.merged;
+}
+
+export function nextStep(row: ContributionProgress): NextStep {
+  const { steps, closed, uncommitted, unpushed, reply, issueState } = row;
+  if (isIssueOnly(row)) {
+    if (closed || issueState === "closed") return { group: "done", label: "Issue closed", closed: true };
+    if (issueState === "work") return { group: "you", label: "Changes asked for", step: "replied" };
+    if (steps.replied && reply?.open) return { group: "replied", label: reply.by ? `${reply.by} replied` : "Read the reply", step: "replied" };
+    return { group: "wait", label: steps.replied ? "Waiting for an answer" : "Waiting for a reply", step: "replied" };
+  }
   if (steps.merged) return { group: "done", label: "Nothing left" };
   if (closed) return { group: "done", label: "Closed without merging", closed: true };
   if (issueState === "closed") return { group: "done", label: "Issue closed", closed: true };
@@ -54,8 +68,8 @@ export function nextStep({ steps, closed, uncommitted, unpushed, reply, issueSta
 }
 
 /** The day of the newest thing that happened on it (ISO). */
-export function lastActivity({ dates }: Pick<ContributionProgress, "dates">): string | null {
-  return Object.values(dates).reduce<string | null>((last, at) => (at && (!last || at > last) ? at : last), null);
+export function lastActivity({ dates, reportedAt }: Pick<ContributionProgress, "dates" | "reportedAt">): string | null {
+  return [reportedAt, ...Object.values(dates)].reduce<string | null>((last, at) => (at && (!last || at > last) ? at : last), null);
 }
 
 /** The headings the list is grouped under, in the order they need attention. */
@@ -64,7 +78,7 @@ export const CONTRIBUTION_STATUSES = [
   { key: "you", label: "Your turn" },
   { key: "wait", label: "Waiting for others" },
   { key: "merged", label: "Merged" },
-  { key: "closed", label: "Closed without merging" },
+  { key: "closed", label: "Closed" },
 ] as const;
 
 export function statusOf(next: NextStep): (typeof CONTRIBUTION_STATUSES)[number]["key"] {

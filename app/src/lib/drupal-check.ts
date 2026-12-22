@@ -3,12 +3,13 @@ import "server-only";
 import { z } from "zod";
 
 import type { IssueState } from "@/lib/contribution-steps";
-import { applyActivity, applyDrupalCheck, listFollowed, type ActivityFact, type MergeRequestFact } from "@/lib/contributions";
+import { applyActivity, applyDrupalCheck, listFollowed, type ActivityFact, type IssueFact, type MergeRequestFact } from "@/lib/contributions";
 import { prisma } from "@/lib/prisma";
 
 /**
  * Fills in what the Mac can't see: which of the user's drupal.org merge requests
- * are open, merged or closed, whether they commented, and who replied. Reads public pages
+ * are open, merged or closed, which issues they opened, whether they commented, and who
+ * replied. Reads public pages
  * only, with no login: nothing but the username is sent.
  *
  * Issues live in two places while drupal.org moves them to GitLab, so comments
@@ -33,8 +34,20 @@ const mergeRequestsSchema = z.array(
     references: z.object({ full: z.string() }),
   }),
 );
+const issuesSchema = z.array(
+  z.object({
+    iid: z.number().int(),
+    project_id: z.number().int(),
+    title: z.string(),
+    web_url: z.url({ protocol: /^https$/ }),
+    created_at: date,
+    updated_at: date,
+    closed_at: date.nullable(),
+    references: z.object({ full: z.string() }),
+  }),
+);
 const usersSchema = z.array(z.object({ id: z.number().int(), username: z.string() }));
-const eventsSchema = z.array(z.object({ note: z.object({ body: z.string(), created_at: date, noteable_type: z.string().nullable(), noteable_iid: z.number().int().nullish() }).nullish() }));
+const eventsSchema = z.array(z.object({ project_id: z.number().int().nullish(), note: z.object({ body: z.string(), created_at: date, noteable_type: z.string().nullable(), noteable_iid: z.number().int().nullish() }).nullish() }));
 const drupalUsersSchema = z.object({ list: z.array(z.object({ uid: z.string() })) });
 // An empty body comes as [] instead of an object.
 const commentsSchema = z.object({ list: z.array(z.object({ node: z.object({ id: z.string() }), created: z.string(), comment_body: z.object({ value: z.string() }).nullish().catch(null) })) });
@@ -81,6 +94,28 @@ async function readMergeRequests(username: string): Promise<MergeRequestFact[]> 
   return facts.filter((fact, index) => fact.issueNumber === null || facts.findIndex((other) => other.issueNumber === fact.issueNumber) === index);
 }
 
+type GitlabComment = { projectId: number | null; issue: number; at: Date };
+
+/** The issues the user opened. Comments on them count by project too, since GitLab numbers issues per project. */
+async function readIssues(username: string, comments: GitlabComment[]): Promise<IssueFact[]> {
+  const list = await read(issuesSchema, `${GITLAB}/issues?${query({ scope: "all", state: "all", author_username: username, per_page: "100" })}`);
+  return list.flatMap((issue): IssueFact[] => {
+    const project = /^project\/([a-z0-9_]+)#/.exec(issue.references.full)?.[1];
+    if (!project) return []; // not a drupal.org project
+    const said = comments.filter((comment) => comment.projectId === issue.project_id && comment.issue === issue.iid).map(({ at }) => at.getTime());
+    return [{
+      project,
+      number: issue.iid,
+      title: issue.title.slice(0, 300),
+      url: issue.web_url,
+      createdAt: issue.created_at,
+      updatedAt: issue.updated_at,
+      closedAt: issue.closed_at,
+      commentedAt: said.length ? new Date(Math.min(...said)) : null,
+    }];
+  });
+}
+
 /** Comments still on drupal.org. It also posts some by itself in the user's name, and status changes with no text. */
 async function readDrupalComments(username: string): Promise<Array<[number, Date]>> {
   const uid = (await read(drupalUsersSchema, `${DRUPAL}/user.json?${query({ name: username })}`)).list[0]?.uid;
@@ -94,24 +129,24 @@ async function readDrupalComments(username: string): Promise<Array<[number, Date
 }
 
 /** Comments on issues that moved to GitLab. Label changes are notes too, and so are the old comments it copied. */
-async function readGitlabComments(username: string): Promise<Array<[number, Date]>> {
+async function readGitlabComments(username: string): Promise<GitlabComment[]> {
   const user = (await read(usersSchema, `${GITLAB}/users?${query({ username })}`))[0];
   if (!user) return [];
   const events = await read(eventsSchema, `${GITLAB}/users/${user.id}/events?${query({ action: "commented", per_page: "100" })}`);
-  return events.flatMap(({ note }): Array<[number, Date]> => {
+  return events.flatMap(({ project_id, note }): GitlabComment[] => {
     if (!note?.noteable_iid || !["Issue", "WorkItem"].includes(note.noteable_type ?? "")) return [];
     const body = note.body.trim();
-    return /^(\*Updated the labels|<!-- Migrated|~\S*$|\/\w+)/.test(body) ? [] : [[note.noteable_iid, note.created_at]];
+    return /^(\*Updated the labels|<!-- Migrated|~\S*$|\/\w+)/.test(body) ? [] : [{ projectId: project_id ?? null, issue: note.noteable_iid, at: note.created_at }];
   });
 }
 
 const threadSchema = z.object({ list: z.array(z.object({ name: z.string().nullish(), created: z.string(), comment_body: z.object({ value: z.string() }).nullish().catch(null) })) });
-const nodeSchema = z.object({ field_issue_status: z.string().nullish(), body: z.object({ value: z.string() }).nullish().catch(null) });
+const nodeSchema = z.object({ list: z.array(z.object({ url: z.string(), field_issue_status: z.string().nullish(), body: z.object({ value: z.string() }).nullish().catch(null) })) });
 const notesSchema = z.object({ nodes: z.array(z.object({ createdAt: date, system: z.boolean(), body: z.string(), author: z.object({ username: z.string() }).nullable() })) });
 const activitySchema = z.object({
   data: z.object({
     project: z.object({
-      issue: z.object({ description: z.string().nullish(), state: z.string(), labels: z.object({ nodes: z.array(z.object({ title: z.string() })) }), notes: notesSchema }).nullish(),
+      issue: z.object({ createdAt: date, author: z.object({ username: z.string() }).nullable(), description: z.string().nullish(), state: z.string(), labels: z.object({ nodes: z.array(z.object({ title: z.string() })) }), notes: notesSchema }).nullish(),
       mergeRequest: z.object({ createdAt: date, title: z.string(), description: z.string().nullish(), commits: z.object({ nodes: z.array(z.object({ authoredDate: date.nullish() })) }).nullish(), notes: notesSchema }).nullish(),
     }).nullable(),
   }),
@@ -119,7 +154,7 @@ const activitySchema = z.object({
 
 // GitLab's REST notes need a login; the same notes are public here.
 const ACTIVITY = `query($path: ID!, $issue: String!, $mr: String!) { project(fullPath: $path) {
-  issue(iid: $issue) { description state labels { nodes { title } } notes(last: 50) { nodes { createdAt system body author { username } } } }
+  issue(iid: $issue) { createdAt author { username } description state labels { nodes { title } } notes(last: 50) { nodes { createdAt system body author { username } } } }
   mergeRequest(iid: $mr) { createdAt title description commits(last: 100) { nodes { authoredDate } } notes(last: 50) { nodes { createdAt system body author { username } } } }
 } }`;
 
@@ -162,22 +197,30 @@ function problemAndFix(issue: string, mergeRequest: { title: string; description
   return [problem && `Problem\n${problem}`, fix && `Fix\n${fix}`].filter(Boolean).join("\n\n");
 }
 
+/** An issue with no fix, as its author wrote it: Markdown, or HTML when it came from drupal.org. */
+const issueText = (body: string) => (/<(?:p|h\d)\b/i.test(body) ? plainText(body, 5_000) : body.replace(/<!--[\s\S]*?-->/g, "").trim().slice(0, 5_000));
+
 type Said = { by: string; at: Date; text: string; onIssue: boolean };
 
 /** Who said what on one issue and its merge request, and what state the issue is in. */
-async function readActivity(username: string, row: { project: string; issueNumber: number; mergeRequest: number | null }): Promise<ActivityFact> {
-  const response = await fetch("https://git.drupalcode.org/api/graphql", {
+async function readActivity(username: string, row: { project: string; issueNumber: number; mergeRequest: number | null; issueOnly: boolean }): Promise<ActivityFact> {
+  const [response, nodes] = await Promise.all([fetch("https://git.drupalcode.org/api/graphql", {
     method: "POST",
     cache: "no-store",
     headers: { "Content-Type": "application/json", "User-Agent": "WorkNest" },
     body: JSON.stringify({ query: ACTIVITY, variables: { path: `project/${row.project}`, issue: String(row.issueNumber), mr: String(row.mergeRequest ?? 0) } }),
     signal: AbortSignal.timeout(15_000),
-  });
+  }), read(nodeSchema, `${DRUPAL}/node.json?${query({ nid: String(row.issueNumber) })}`)]);
   if (!response.ok) throw new Error(`git.drupalcode.org answered ${response.status}`);
   const { issue, mergeRequest } = activitySchema.parse(await response.json()).data.project ?? {};
 
-  // An issue that moved keeps its old comments on drupal.org too, with their real dates.
-  const thread = await read(threadSchema, `${DRUPAL}/comment.json?${query({ node: String(row.issueNumber), limit: "50", sort: "created", direction: "DESC" })}`);
+  // An issue that moved keeps its old comments on drupal.org too, with their real dates. One opened
+  // on GitLab was never there, and the same number can be another module's issue.
+  const node = nodes.list[0];
+  if (!issue && !node) throw new Error("drupal.org doesn't have this issue");
+  const thread = !issue || node?.url.includes(`/project/${row.project}/issues/`)
+    ? await read(threadSchema, `${DRUPAL}/comment.json?${query({ node: String(row.issueNumber), limit: "50", sort: "created", direction: "DESC" })}`)
+    : { list: [] };
   const old = thread.list.map((comment): Said => ({ by: comment.name ?? "", at: new Date(Number(comment.created) * 1000), text: plainText(comment.comment_body?.value ?? "", 5_000), onIssue: true }))
     .filter(({ by, text }) => !(text.startsWith(`${by} `) && /^(made their first commit|created an issue|opened merge request|changed the visibility|committed)/.test(text.slice(by.length + 1))));
   const notes = [...(issue?.notes.nodes ?? []).map((note) => ({ ...note, onIssue: true })), ...(mergeRequest?.notes.nodes ?? []).map((note) => ({ ...note, onIssue: false }))];
@@ -188,7 +231,7 @@ async function readActivity(username: string, row: { project: string; issueNumbe
   const isMe = (name: string | undefined) => name?.toLowerCase() === username.toLowerCase();
   const mine = said.filter(({ by }) => isMe(by)).map(({ at }) => at.getTime());
   const pushes = notes.filter((note) => note.system && isMe(note.author?.username) && /^added \d+ commit/.test(note.body)).map((note) => note.createdAt.getTime());
-  const opened = mergeRequest ? [mergeRequest.createdAt.getTime()] : [];
+  const opened = [...(mergeRequest ? [mergeRequest.createdAt.getTime()] : []), ...(issue && isMe(issue.author?.username) ? [issue.createdAt.getTime()] : [])];
   // Only what came after the user joined in is a reply to them.
   const joined = Math.min(...mine, ...opened);
   const reply = said.find(({ by, at, text }) => by && text && !isMe(by) && !BOTS.has(by) && at.getTime() > joined) ?? null;
@@ -204,9 +247,9 @@ async function readActivity(username: string, row: { project: string; issueNumbe
     const state = issue.labels.nodes.map(({ title }) => /^state::(.+)$/.exec(title)?.[1]?.toLowerCase()).find(Boolean) ?? "";
     issueState = issue.state === "closed" ? "closed" : state === "needswork" ? "work" : state === "rtbc" ? "ready" : null;
   } else {
-    const { field_issue_status: status, body } = await read(nodeSchema, `${DRUPAL}/node/${row.issueNumber}.json`);
+    const status = node?.field_issue_status;
     issueState = (status && NODE_STATE[status]) || null;
-    about = body?.value ?? "";
+    about = node?.body?.value ?? "";
   }
   return {
     reply: reply && { by: reply.by, at: reply.at, text: reply.text.slice(0, 1_000) },
@@ -214,7 +257,7 @@ async function readActivity(username: string, row: { project: string; issueNumbe
     issueState,
     fixedAt: commits.length ? new Date(Math.min(...commits)) : null,
     commentedAt: first?.at ?? null,
-    problem: problemAndFix(about, mergeRequest),
+    problem: row.issueOnly ? issueText(about) : problemAndFix(about, mergeRequest),
     comment: first?.text ?? "",
   };
 }
@@ -225,7 +268,7 @@ async function checkActivity(userId: string, username: string, restore: boolean)
   for (let start = 0; start < rows.length; start += 4) {
     await Promise.all(rows.slice(start, start + 4).map(async (row) => {
       try {
-        await applyActivity(userId, row.id, await readActivity(username, { project: row.project!, issueNumber: row.issueNumber!, mergeRequest: row.mergeRequest }), restore);
+        await applyActivity(userId, row.id, await readActivity(username, { project: row.project!, issueNumber: row.issueNumber!, mergeRequest: row.mergeRequest, issueOnly: !!row.reportedAt && !row.fixedAt && !row.mergeRequest }), restore);
       } catch (error) {
         console.error(`drupal.org replies for #${row.issueNumber} failed`, error);
       }
@@ -272,14 +315,17 @@ export async function checkDrupal(userId: string, { restore = false } = {}): Pro
     await prisma.drupalAccount.upsert({ where: { userId }, create: { userId, username }, update: {} });
   }
   // Comments are extra: without them the merge requests still count.
-  const [mergeRequests, ...comments] = await Promise.all([
+  const [mergeRequests, drupalComments, gitlabComments] = await Promise.all([
     readMergeRequests(username),
     readDrupalComments(username).catch(() => []),
     readGitlabComments(username).catch(() => []),
   ]);
+  const issues = await readIssues(username, gitlabComments);
   const first = new Map<number, Date>();
-  for (const [issue, at] of comments.flat()) if (!first.has(issue) || at < first.get(issue)!) first.set(issue, at);
-  await applyDrupalCheck(userId, mergeRequests, first, restore);
+  // A short number is a new project's own count, not one that names an issue by itself.
+  const named = gitlabComments.filter(({ issue }) => issue >= 100_000).map(({ issue, at }): [number, Date] => [issue, at]);
+  for (const [issue, at] of [...drupalComments, ...named]) if (!first.has(issue) || at < first.get(issue)!) first.set(issue, at);
+  await applyDrupalCheck(userId, mergeRequests, issues, first, restore);
   await checkActivity(userId, username, restore);
   await prisma.drupalAccount.updateMany({ where: { userId }, data: { checkedAt: new Date() } });
   return true;

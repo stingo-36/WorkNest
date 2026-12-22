@@ -18,7 +18,7 @@ const STEP_COLUMN = { fixed: "fixedAt", pushed: "pushedAt", opened: "openedAt", 
 const ROW_SELECT = {
   id: true, module: true, project: true, title: true, issueNumber: true, issueUrl: true, mergeRequest: true, branch: true,
   fixedAt: true, pushedAt: true, openedAt: true, commentedAt: true, mergedAt: true, closedAt: true, uncommitted: true, unpushed: true,
-  repliedAt: true, repliedBy: true, replyText: true, answeredAt: true, issueState: true,
+  repliedAt: true, repliedBy: true, replyText: true, answeredAt: true, issueState: true, reportedAt: true,
 } as const satisfies Prisma.ContributionSelect;
 
 const DETAIL_SELECT = {
@@ -64,6 +64,7 @@ function toRow(row: Prisma.ContributionGetPayload<{ select: typeof ROW_SELECT }>
     steps: Object.fromEntries(CONTRIBUTION_STEP_KEYS.map((key) => [key, row[STEP_COLUMN[key]] !== null])) as ContributionRow["steps"],
     dates: Object.fromEntries(CONTRIBUTION_STEP_KEYS.map((key) => [key, row[STEP_COLUMN[key]]?.toISOString() ?? null])) as ContributionRow["dates"],
     closed: row.closedAt !== null,
+    reportedAt: row.reportedAt?.toISOString() ?? null,
     uncommitted: row.uncommitted,
     unpushed: row.unpushed,
     reply: row.repliedAt && {
@@ -90,16 +91,23 @@ export async function getContribution(userId: string, id: string): Promise<Contr
   return { ...toRow(row), problem, commentDraft, commitMessage, notes, writeUp, folder, fromMac: macSeenAt !== null };
 }
 
+/** The row for one issue. GitLab numbers issues per project, so the project counts too where both are known. */
+function rowOf<T extends { project: string | null; issueNumber: number | null }>(rows: T[], issueNumber: number, project: string | null): T | undefined {
+  const same = rows.filter((row) => row.issueNumber === issueNumber);
+  return same.find((row) => row.project === project) ?? same.find((row) => !row.project || !project);
+}
+
 /** Whether another of the user's contributions has this issue. A removed one gives its number up. */
-async function issueTaken(userId: string, issueNumber: number, exceptId?: string) {
-  await prisma.contribution.deleteMany({ where: { userId, issueNumber, removedAt: { not: null } } });
-  return (await prisma.contribution.count({ where: { userId, issueNumber, id: { not: exceptId } } })) > 0;
+async function issueTaken(userId: string, issue: { number: number; project: string | null }, exceptId?: string) {
+  const where = { userId, issueNumber: issue.number, ...(issue.project ? { OR: [{ project: issue.project }, { project: null }] } : {}) };
+  await prisma.contribution.deleteMany({ where: { ...where, removedAt: { not: null } } });
+  return (await prisma.contribution.count({ where: { ...where, id: { not: exceptId } } })) > 0;
 }
 
 /** Null when the issue is already in the table. */
 export async function createContribution(userId: string, input: z.output<typeof createContributionSchema>) {
   const { issue, steps, ...fields } = input;
-  if (issue && (await issueTaken(userId, issue.number))) return null;
+  if (issue && (await issueTaken(userId, issue))) return null;
   const now = new Date();
   return prisma.contribution.create({
     data: {
@@ -124,7 +132,7 @@ export async function updateContribution(userId: string, input: z.output<typeof 
   const where = { id: contributionId, userId, removedAt: null };
   const row = await prisma.contribution.findFirst({ where, select: { heldSteps: true, closedAt: true } });
   if (!row) return "missing";
-  if (issue && (await issueTaken(userId, issue.number, contributionId))) return "taken";
+  if (issue && (await issueTaken(userId, issue, contributionId))) return "taken";
 
   const now = new Date();
   const changed = CONTRIBUTION_STEP_KEYS.filter((key) => steps[key] !== undefined);
@@ -168,14 +176,13 @@ export async function applyMacCheck(userId: string, reports: z.output<typeof mac
     where: { userId, issueNumber: { in: issueNumbers } },
     select: { id: true, issueNumber: true, project: true, title: true, commitMessage: true, fixedAt: true, pushedAt: true, heldSteps: true, removedAt: true },
   });
-  const byIssue = new Map(rows.map((row) => [row.issueNumber, row]));
   const created: Prisma.ContributionCreateManyInput[] = [];
   const updates: Prisma.PrismaPromise<unknown>[] = [];
 
   for (const report of reports) {
     const { issueNumber, project, branch, folder, uncommitted, unpushed } = report;
     const fixed = report.fixed || report.pushed;
-    const found = byIssue.get(issueNumber);
+    const found = rowOf(rows, issueNumber, project);
     const untitled = `Issue #${issueNumber}`; // until there's a commit to name it
     const seen = { branch, folder, uncommitted, unpushed, macSeenAt: now };
 
@@ -230,20 +237,19 @@ export async function applyMacCheck(userId: string, reports: z.output<typeof mac
 export async function applyWriteUps(userId: string, writeUps: NonNullable<z.output<typeof macCheckSchema>["writeUps"]>) {
   const now = new Date();
   const issueNumbers = writeUps.map((item) => item.issueNumber);
-  const rows = await prisma.contribution.findMany({ where: { userId, issueNumber: { in: issueNumbers } }, select: { id: true, issueNumber: true, writeUp: true, removedAt: true } });
-  const byIssue = new Map(rows.map((row) => [row.issueNumber, row]));
+  const rows = await prisma.contribution.findMany({ where: { userId, issueNumber: { in: issueNumbers } }, select: { id: true, project: true, issueNumber: true, writeUp: true, removedAt: true } });
   const created: Prisma.ContributionCreateManyInput[] = [];
   const updates: Prisma.PrismaPromise<unknown>[] = [
     prisma.contribution.updateMany({ where: { userId, writeUp: { not: "" }, OR: [{ issueNumber: null }, { issueNumber: { notIn: issueNumbers } }] }, data: { writeUp: "" } }),
   ];
 
   for (const { issueNumber, text } of writeUps) {
-    const found = byIssue.get(issueNumber);
+    const row = rowFromWriteUp(text);
+    const found = rowOf(rows, issueNumber, row?.project ?? null);
     if (found) {
       if (!found.removedAt && found.writeUp !== text) updates.push(prisma.contribution.updateMany({ where: { id: found.id, userId }, data: { writeUp: text } }));
       continue;
     }
-    const row = rowFromWriteUp(text);
     if (!row) continue;
     const { module, title, pushed, date, ...fields } = row;
     created.push({
@@ -276,26 +282,40 @@ export type MergeRequestFact = {
   closedAt: Date | null;
 };
 
+/** An issue the user opened, as lib/drupal-check.ts reads it. */
+export type IssueFact = {
+  project: string;
+  number: number;
+  title: string;
+  url: string;
+  createdAt: Date;
+  updatedAt: Date;
+  closedAt: Date | null;
+  /** The user's first comment on it. */
+  commentedAt: Date | null;
+};
+
 /**
- * What drupal.org shows: adds merge requests the table doesn't have yet, and
- * fills in the steps. Like the Mac check it never takes a step away, and leaves
+ * What drupal.org shows: adds merge requests and the user's own issues the table
+ * doesn't have yet, and fills in the steps. Like the Mac check it never takes a step away, and leaves
  * removed rows and text the user wrote. Steps the user turned off stay off too,
  * unless `restore`: they pressed Refresh, so what drupal.org shows counts.
  * `comments` is when the user first commented, by issue number.
  */
-export async function applyDrupalCheck(userId: string, mergeRequests: MergeRequestFact[], comments: Map<number, Date>, restore = false) {
+export async function applyDrupalCheck(userId: string, mergeRequests: MergeRequestFact[], issues: IssueFact[], comments: Map<number, Date>, restore = false) {
   const rows = await prisma.contribution.findMany({
     where: { userId },
     select: {
       id: true, project: true, issueNumber: true, mergeRequest: true, branch: true, commitMessage: true, heldSteps: true, removedAt: true,
-      fixedAt: true, pushedAt: true, openedAt: true, commentedAt: true, repliedAt: true, mergedAt: true, closedAt: true,
+      reportedAt: true, fixedAt: true, pushedAt: true, openedAt: true, commentedAt: true, repliedAt: true, mergedAt: true, closedAt: true,
     },
   });
   const matched = new Map<string, MergeRequestFact>();
+  const reported = new Map<string, IssueFact>();
   const created: Prisma.ContributionCreateManyInput[] = [];
 
   for (const mr of mergeRequests) {
-    const found = rows.find((row) => mr.issueNumber !== null && row.issueNumber === mr.issueNumber) ?? rows.find((row) => row.project === mr.project && row.mergeRequest === mr.number);
+    const found = (mr.issueNumber !== null && rowOf(rows, mr.issueNumber, mr.project)) || rows.find((row) => row.project === mr.project && row.mergeRequest === mr.number);
     if (found) { matched.set(found.id, mr); continue; }
     created.push({
         userId,
@@ -316,16 +336,36 @@ export async function applyDrupalCheck(userId: string, mergeRequests: MergeReque
         createdAt: mr.createdAt,
     });
   }
+  for (const issue of issues) {
+    const found = rowOf(rows, issue.number, issue.project);
+    if (found) { reported.set(found.id, issue); continue; }
+    // The user's fix for it was just added above.
+    const fix = created.find((row) => row.project === issue.project && row.issueNumber === issue.number);
+    if (fix) { fix.reportedAt = issue.createdAt; continue; }
+    created.push({
+        userId,
+        module: moduleName(issue.project),
+        project: issue.project,
+        title: issue.title,
+        issueNumber: issue.number,
+        issueUrl: issue.url,
+        reportedAt: issue.createdAt,
+        commentedAt: issue.commentedAt,
+        closedAt: issue.closedAt,
+        createdAt: issue.createdAt,
+    });
+  }
   if (created.length) await prisma.contribution.createMany({ data: created, skipDuplicates: true });
 
   const updates: Prisma.PrismaPromise<unknown>[] = [];
   for (const row of rows) {
     if (row.removedAt) continue;
     const mr = matched.get(row.id);
+    const issue = reported.get(row.id);
     const when: Partial<Record<ContributionStep, Date | null | undefined>> = {
       // A merge request can't exist without a pushed fix.
       fixed: mr?.createdAt, pushed: mr?.createdAt, opened: mr?.createdAt, merged: mr?.mergedAt,
-      commented: row.issueNumber ? comments.get(row.issueNumber) : null,
+      commented: issue?.commentedAt ?? (row.issueNumber ? comments.get(row.issueNumber) : null),
     };
     const data: Prisma.ContributionUpdateManyMutationInput = {};
     for (const step of CONTRIBUTION_STEP_KEYS) {
@@ -346,6 +386,15 @@ export async function applyDrupalCheck(userId: string, mergeRequests: MergeReque
       if (mr.state === "closed" && !row.closedAt) data.closedAt = mr.closedAt ?? mr.updatedAt;
       // Opened again since it was closed.
       if (mr.state !== "closed" && row.closedAt && mr.updatedAt > row.closedAt) data.closedAt = null;
+    }
+    if (issue) {
+      if (!row.reportedAt) data.reportedAt = issue.createdAt;
+      if (!row.project) data.project = issue.project;
+      // A fix ends with its merge request; without one, the issue's own end counts.
+      if (!mr && !row.fixedAt) {
+        if (issue.closedAt && !row.closedAt) data.closedAt = issue.closedAt;
+        if (!issue.closedAt && row.closedAt && issue.updatedAt > row.closedAt) data.closedAt = null;
+      }
     }
     if (Object.keys(data).length) updates.push(prisma.contribution.updateMany({ where: { id: row.id, userId }, data }));
   }
@@ -379,7 +428,7 @@ export function listFollowed(userId: string) {
         { AND: [{ OR: [{ mergedAt: null }, { mergedAt: { gt: since } }] }, { OR: [{ closedAt: null }, { closedAt: { gt: since } }] }] },
       ],
     },
-    select: { id: true, project: true, issueNumber: true, mergeRequest: true },
+    select: { id: true, project: true, issueNumber: true, mergeRequest: true, reportedAt: true, fixedAt: true },
     orderBy: { createdAt: "desc" },
     take: 40,
   });

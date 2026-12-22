@@ -11,7 +11,7 @@ import { Field, FormError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Textarea } from "@/components/ui/textarea";
-import { CONTRIBUTION_STEPS, type ContributionStep } from "@/lib/contribution-steps";
+import { CONTRIBUTION_STEPS, isIssueOnly, type ContributionStep } from "@/lib/contribution-steps";
 
 const NO_STEPS = { fixed: true, pushed: false, opened: false, commented: false, replied: false, merged: false };
 
@@ -39,6 +39,8 @@ export function ContributionForm({ saved, onClose }: { saved?: ContributionDetai
   const [closed, setClosed] = useState(saved?.closed ?? false);
   const [error, setError] = useState<{ message: string; fields?: Record<string, string> } | null>(null);
   const [pending, startTransition] = useTransition();
+
+  const issueOnly = !!saved && isIssueOnly(saved);
 
   function set(name: keyof typeof values, value: string) {
     // A merge request number means it's open.
@@ -104,10 +106,10 @@ export function ContributionForm({ saved, onClose }: { saved?: ContributionDetai
           <legend className="mb-2 text-sm font-semibold text-text">Done so far</legend>
           <div className="flex flex-wrap gap-2">
             {CONTRIBUTION_STEPS.map(({ key, label }) => <Choice key={key} step={key} icon={STEP_ICON[key]} label={label} on={steps[key]} onClick={() => toggle(key)} />)}
-            {saved && !steps.merged ? <Choice icon={GitPullRequestClosed} label="Closed without merging" on={closed} onClick={() => setClosed((current) => !current)} /> : null}
+            {saved && !steps.merged ? <Choice icon={GitPullRequestClosed} label={issueOnly ? "Issue closed" : "Closed without merging"} on={closed} onClick={() => setClosed((current) => !current)} /> : null}
           </div>
         </fieldset>
-        {field("title", "What you fixed", { placeholder: "Select arrow stays on the right in Arabic forms", required: true })}
+        {field("title", issueOnly ? "Title" : "What you fixed", { placeholder: "Select arrow stays on the right in Arabic forms", required: true })}
         <div className="grid gap-5 md:grid-cols-2">
           {field("module", "Module", { placeholder: "Tagify", required: true })}
           {field("mergeRequest", "Merge request number (optional)", { placeholder: "287" })}
@@ -119,7 +121,7 @@ export function ContributionForm({ saved, onClose }: { saved?: ContributionDetai
               <p className="text-sm text-text-muted">The write-up comes from docs/issues.md on your Mac. Change it there and the next check brings it over.</p>
             ) : (
               <>
-                {field("problem", "Problem and fix", { rows: 3, placeholder: "What was wrong, and how you fixed it" })}
+                {field("problem", issueOnly ? "The issue" : "Problem and fix", { rows: 3, placeholder: "What was wrong, and how you fixed it" })}
                 {field("commentDraft", "Issue comment", { rows: 5, placeholder: "Draft the comment you'll post on the issue" })}
               </>
             )}

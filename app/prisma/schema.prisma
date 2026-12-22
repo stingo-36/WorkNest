@@ -703,7 +703,7 @@ model Contribution {
   project       String?
   /// What was fixed, one line
   title         String
-  /// drupal.org issue number. The Mac check finds its row by it.
+  /// drupal.org issue number, unique within its project only. The checks find their row by both.
   issueNumber   Int?
   issueUrl      String?
   mergeRequest  Int?
@@ -715,6 +715,8 @@ model Contribution {
   writeUp       String    @default("") @db.Text
   folder        String?
   branch        String?
+  /// When the user opened the issue themself. Without a fix, the row is that issue.
+  reportedAt    DateTime?
   /// The six steps: when each was ticked, null = not done
   fixedAt       DateTime?
   pushedAt      DateTime?
@@ -744,7 +746,7 @@ model Contribution {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, issueNumber])
+  @@unique([userId, project, issueNumber])
   @@index([userId, removedAt, createdAt])
 }
 
